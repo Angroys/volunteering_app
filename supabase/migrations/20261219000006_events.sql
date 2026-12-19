@@ -184,6 +184,9 @@ end $$;
 
 
 -- Location data retention: the main sweep now also handles pings.
+-- Drop the old 2-column version first; Postgres refuses to change RETURNS TABLE
+-- shape with CREATE OR REPLACE.
+drop function if exists public.gdpr_retention_sweep();
 create or replace function public.gdpr_retention_sweep()
 returns table(blanked int, deleted int, locations_deleted int)
 language plpgsql security definer set search_path = public, pg_temp as $$
