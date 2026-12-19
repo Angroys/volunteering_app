@@ -7,85 +7,136 @@ import { Input, Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { CapacityBar } from '../../components/ui/CapacityBar';
 import { Icon } from '../../components/ui/Icon';
-import { PageTransition } from '../../components/ui/Overlays';
-import { INITIAL_CANDIDATES } from '../../data/mockData';
+import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { formatAvailabilitySlots } from '../../utils/notifications';
 
 export const ShiftsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { shifts } = useApp();
+  const { shifts, events, activeEventId } = useApp();
+  const [showAll, setShowAll] = useState(false);
+
+  const activeEvent = events.find((e) => e.id === activeEventId) ?? events[0];
+  const visibleShifts = showAll
+    ? shifts
+    : shifts.filter((s) => s.eventId === activeEvent?.id);
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Shifts" onBack={() => navigate('/organizer/event/valea-morilor')} />
+      <TopBar
+        title="Shifts"
+        onBack={() => navigate(activeEvent ? `/organizer/event/${activeEvent.id}` : '/organizer')}
+      />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[980px] md:w-full md:px-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <div className="flex items-baseline justify-between">
-          <h1 className="font-display text-[36px] leading-none text-[#102D24]">SHIFTS</h1>
-          <span className="text-[14px] font-semibold text-[#52665D]">Sat, 19 Dec</span>
-        </div>
-        <p className="mt-1 text-[14px] font-medium text-[#52665D]">Valea Morilor cleanup</p>
-
-        <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF] md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-none">
-          {shifts.map((s) => {
-            const need = s.min - s.registered;
-            const badge =
-              s.registered >= s.max
-                ? { text: 'Full', tone: 'restricted' as const }
-                : need > 0
-                ? { text: `Need ${need}`, tone: 'error' as const }
-                : { text: 'Covered', tone: 'confirmed' as const };
-            return (
-              <motion.button
-                key={s.id}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="font-display text-[36px] leading-none text-[#102D24]">SHIFTS</h1>
+              <p className="mt-1 text-[14px] font-medium text-[#52665D]">
+                {showAll ? 'All events' : activeEvent?.title ?? 'Event'}
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              <button
                 type="button"
-                whileTap={{ scale: 0.985 }}
-                onClick={() => navigate(`/organizer/shift/${s.id}`)}
-                className="flex flex-col gap-1.5 py-4 text-left md:rounded-[20px] md:border md:border-[#DDE8DF] md:bg-[#F3F8F0]/55 md:p-5 md:hover:bg-[#E3F5CE]/40 transition-colors cursor-pointer"
+                onClick={() => setShowAll(false)}
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-bold cursor-pointer ${
+                  !showAll
+                    ? 'bg-[#00543B] text-white'
+                    : 'bg-[#F3F8F0] text-[#52665D] border border-[#DDE8DF]'
+                }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-[17px] font-bold tracking-[-0.02em] text-[#102D24]">
-                    {s.role}
-                  </span>
-                  <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
-                </div>
-                <div className="flex items-center justify-between text-[13px] font-medium text-[#52665D]">
-                  <span>{s.startTime} – {s.endTime}</span>
-                  <span className="font-semibold text-[#102D24]">
-                    {s.registered} / {s.max}  ·  Min {s.min}
-                  </span>
-                </div>
-              </motion.button>
-            );
-          })}
-        </div>
+                This event
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className={`rounded-full px-3.5 py-1.5 text-[12px] font-bold cursor-pointer ${
+                  showAll
+                    ? 'bg-[#00543B] text-white'
+                    : 'bg-[#F3F8F0] text-[#52665D] border border-[#DDE8DF]'
+                }`}
+              >
+                All ({shifts.length})
+              </button>
+            </div>
+          </div>
 
-        <div className="mt-auto flex flex-col gap-2.5 pt-8">
-          <div className="grid grid-cols-2 gap-2.5">
+          {visibleShifts.length === 0 ? (
+            <div className="mt-6 rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-6 text-center">
+              <p className="text-[15px] font-bold text-[#102D24]">No shifts for this event yet</p>
+              <p className="mt-1 text-[13px] font-medium text-[#52665D]">
+                Tap "+ Add shift" below to create one.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF] md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-none">
+              {visibleShifts.map((s) => {
+                const need = s.min - s.registered;
+                const badge =
+                  s.registered >= s.max
+                    ? { text: 'Full', tone: 'restricted' as const }
+                    : need > 0
+                    ? { text: `Need ${need}`, tone: 'error' as const }
+                    : { text: 'Covered', tone: 'confirmed' as const };
+                const ev = events.find((e) => e.id === s.eventId);
+                return (
+                  <motion.button
+                    key={s.id}
+                    type="button"
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => navigate(`/organizer/shift/${s.id}`)}
+                    className="flex flex-col gap-1.5 py-4 text-left md:rounded-[20px] md:border md:border-[#DDE8DF] md:bg-[#F3F8F0]/55 md:p-5 md:hover:bg-[#E3F5CE]/40 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[17px] font-bold tracking-[-0.02em] text-[#102D24]">
+                        {s.role}
+                      </span>
+                      <StatusBadge tone={badge.tone}>{badge.text}</StatusBadge>
+                    </div>
+                    {showAll && ev && (
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#00543B]">
+                        {ev.title}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between text-[13px] font-medium text-[#52665D]">
+                      <span>{s.date} · {s.startTime} – {s.endTime}</span>
+                      <span className="font-semibold text-[#102D24]">
+                        {s.registered} / {s.max}  ·  Min {s.min}
+                      </span>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="mt-auto flex flex-col gap-2.5 pt-8">
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button
+                size="md"
+                variant="primary"
+                onClick={() => navigate('/organizer/shift/new/settings')}
+              >
+                + Add shift
+              </Button>
+              <Button
+                size="md"
+                variant="outline"
+                onClick={() => navigate('/organizer/import')}
+              >
+                Import CSV
+              </Button>
+            </div>
             <Button
-              size="md"
-              variant="primary"
-              onClick={() => navigate('/organizer/shift/new/settings')}
+              size="lg"
+              variant="secondary"
+              onClick={() => navigate('/organizer/auto-assign')}
             >
-              + Add shift
-            </Button>
-            <Button
-              size="md"
-              variant="outline"
-              onClick={() => navigate('/organizer/import')}
-            >
-              Import CSV
+              Auto-assign volunteers
             </Button>
           </div>
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() => navigate('/organizer/auto-assign')}
-          >
-            Auto-assign volunteers
-          </Button>
-        </div>
         </div>
       </main>
     </PageTransition>
@@ -95,35 +146,47 @@ export const ShiftsPage: React.FC = () => {
 export const ShiftSettingsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { shifts, updateShift, addShift, showToast } = useApp();
+  const {
+    shifts,
+    coordinators,
+    activeEventId,
+    events,
+    updateShift,
+    addShift,
+    deleteShift,
+    showToast,
+  } = useApp();
+
   const isNew = id === 'new';
   const existing = shifts.find((s) => s.id === id) ?? shifts[0];
+  const activeEvent = events.find((e) => e.id === activeEventId) ?? events[0];
 
-  const [role, setRole] = useState(isNew ? 'Support' : existing.role);
-  const [startDate, setStartDate] = useState(existing.startDate);
-  const [endDate, setEndDate] = useState(existing.endDate);
-  const [startTime, setStartTime] = useState(isNew ? '10:00' : existing.startTime);
-  const [endTime, setEndTime] = useState(isNew ? '14:00' : existing.endTime);
-  const [min, setMin] = useState(String(existing.min));
-  const [max, setMax] = useState(String(existing.max));
-  const [task, setTask] = useState(existing.task);
-  const [coordinator, setCoordinator] = useState(existing.coordinator);
-  const [allowSplit, setAllowSplit] = useState(existing.allowSplit);
+  const [role, setRole] = useState(isNew ? 'Support' : existing?.role ?? 'Support');
+  const [startDate, setStartDate] = useState(existing?.startDate ?? '19 Dec 2026');
+  const [endDate, setEndDate] = useState(existing?.endDate ?? '19 Dec 2026');
+  const [startTime, setStartTime] = useState(isNew ? '10:00' : existing?.startTime ?? '08:00');
+  const [endTime, setEndTime] = useState(isNew ? '14:00' : existing?.endTime ?? '12:00');
+  const [min, setMin] = useState(String(isNew ? 4 : existing?.min ?? 6));
+  const [max, setMax] = useState(String(isNew ? 8 : existing?.max ?? 10));
+  const [task, setTask] = useState(isNew ? 'Support shift team operations.' : existing?.task ?? '');
+  const [coordinator, setCoordinator] = useState(existing?.coordinator ?? coordinators[0]?.name ?? 'Irina P.');
+  const [allowSplit, setAllowSplit] = useState(isNew ? true : existing?.allowSplit ?? true);
+  const [deleteSheet, setDeleteSheet] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (isNew) {
       addShift({
-        eventId: 'valea-morilor',
+        eventId: activeEvent?.id ?? 'valea-morilor',
         role,
-        date: 'Sat, 19 Dec',
+        date: activeEvent?.dateShort ?? 'Sat, 19 Dec',
         startDate,
         endDate,
         startTime,
         endTime,
         registered: 0,
-        min: Number(min) || 6,
-        max: Number(max) || 10,
+        min: Number(min) || 4,
+        max: Number(max) || 8,
         coordinator,
         task,
         allowSplit,
@@ -131,7 +194,7 @@ export const ShiftSettingsPage: React.FC = () => {
       });
       showToast('New shift added');
       navigate('/organizer/shifts');
-    } else {
+    } else if (existing) {
       updateShift({
         ...existing,
         role,
@@ -140,7 +203,7 @@ export const ShiftSettingsPage: React.FC = () => {
         startTime,
         endTime,
         min: Number(min) || existing.min,
-        max: Number(max) || existing.max,
+        max: Math.max(Number(min) || existing.min, Number(max) || existing.max),
         task,
         coordinator,
         allowSplit,
@@ -150,13 +213,23 @@ export const ShiftSettingsPage: React.FC = () => {
     }
   };
 
+  const handleDelete = () => {
+    if (!existing) return;
+    deleteShift(existing.id);
+    setDeleteSheet(false);
+    navigate('/organizer/shifts');
+  };
+
   return (
     <PageTransition className="pb-10">
-      <TopBar title="Shift settings" />
+      <TopBar title={isNew ? 'New shift' : 'Shift settings'} />
 
-      <form onSubmit={handleSave} className="flex flex-col gap-3.5 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
+      <form
+        onSubmit={handleSave}
+        className="flex flex-col gap-3.5 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8"
+      >
         <h1 className="font-display text-[32px] leading-none text-[#102D24]">
-          SHIFT DETAILS
+          {isNew ? 'ADD SHIFT' : 'SHIFT DETAILS'}
         </h1>
         <Input label="Role" value={role} onChange={(e) => setRole(e.target.value)} required />
         <div className="grid grid-cols-2 gap-3">
@@ -164,27 +237,29 @@ export const ShiftSettingsPage: React.FC = () => {
           <Input label="End date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Start time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-          <Input label="End time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          <Input label="Start time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          <Input label="End time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Minimum" type="number" value={min} onChange={(e) => setMin(e.target.value)} />
-          <Input label="Maximum" type="number" value={max} onChange={(e) => setMax(e.target.value)} />
+          <Input label="Minimum" type="number" min={1} value={min} onChange={(e) => setMin(e.target.value)} />
+          <Input label="Maximum" type="number" min={1} value={max} onChange={(e) => setMax(e.target.value)} />
         </div>
         <Input label="Your team’s task" value={task} onChange={(e) => setTask(e.target.value)} />
-        <button
-          type="button"
-          onClick={() => navigate('/organizer/coordinators')}
-          className="text-left cursor-pointer"
-        >
-          <span className="mb-1.5 block text-[13px] font-semibold text-[#102D24]">
-            Coordinator
-          </span>
-          <div className="flex h-[52px] items-center justify-between rounded-[16px] border border-[#CDDCCF] px-4">
-            <span className="text-[15px] font-medium text-[#102D24]">{coordinator}</span>
-            <Icon name="chevron_right" size={20} className="text-[#52665D]" />
-          </div>
-        </button>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-semibold text-[#102D24]">Coordinator</span>
+          <select
+            value={coordinator}
+            onChange={(e) => setCoordinator(e.target.value)}
+            className="h-[52px] rounded-[16px] border border-[#CDDCCF] bg-white px-4 text-[15px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
+          >
+            {coordinators.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.name} ({c.assignment})
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="flex items-center justify-between rounded-[18px] bg-[#F3F8F0] px-4 py-3.5">
           <span className="text-[14px] font-bold text-[#102D24]">Allow split shifts</span>
@@ -192,9 +267,42 @@ export const ShiftSettingsPage: React.FC = () => {
         </div>
 
         <Button type="submit" variant="primary" className="mt-3">
-          Save shift
+          {isNew ? 'Create shift' : 'Save shift'}
         </Button>
+
+        {!isNew && existing && (
+          <button
+            type="button"
+            onClick={() => setDeleteSheet(true)}
+            className="mt-1 flex h-[48px] items-center justify-center gap-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[14px] font-bold text-[#B42318] cursor-pointer"
+          >
+            <Icon name="delete" size={18} />
+            Delete shift
+          </button>
+        )}
       </form>
+
+      <BottomSheet
+        open={deleteSheet}
+        onClose={() => setDeleteSheet(false)}
+        title="DELETE SHIFT?"
+      >
+        <p className="text-[14px] font-medium text-[#52665D]">
+          Remove <strong>{existing?.role}</strong> ({existing?.startTime} – {existing?.endTime}) from this event?
+        </p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={handleDelete}
+            className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
+          >
+            Yes, delete shift
+          </button>
+          <Button variant="outline" size="md" onClick={() => setDeleteSheet(false)}>
+            Cancel
+          </Button>
+        </div>
+      </BottomSheet>
     </PageTransition>
   );
 };
@@ -202,9 +310,37 @@ export const ShiftSettingsPage: React.FC = () => {
 export const ShiftOverviewPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { shifts } = useApp();
+  const { shifts, volunteers, deleteShift } = useApp();
+  const [deleteSheet, setDeleteSheet] = useState(false);
+
   const shift = shifts.find((s) => s.id === id) ?? shifts[0];
+  if (!shift) {
+    return (
+      <PageTransition className="flex flex-col pb-8">
+        <TopBar title="Shift overview" onBack={() => navigate('/organizer/shifts')} />
+        <main className="px-5">
+          <p className="text-[14px] text-[#52665D]">Shift not found.</p>
+        </main>
+      </PageTransition>
+    );
+  }
+
   const need = Math.max(0, shift.min - shift.registered);
+
+  const assignedRecords = shift.volunteersList.map((name) => {
+    const match = volunteers.find(
+      (v) =>
+        v.name.toLowerCase() === name.toLowerCase() ||
+        v.shortName.toLowerCase() === name.toLowerCase() ||
+        v.name.toLowerCase().startsWith(name.toLowerCase().split(' ')[0])
+    );
+    return {
+      display: match?.shortName ?? name,
+      id: match?.id ?? null,
+      status: match?.status ?? 'Assigned',
+      arrival: match?.checkIn ?? shift.startTime,
+    };
+  });
 
   return (
     <PageTransition className="flex flex-col pb-8">
@@ -212,13 +348,23 @@ export const ShiftOverviewPage: React.FC = () => {
         title="Shift overview"
         onBack={() => navigate('/organizer/shifts')}
         right={
-          <button
-            type="button"
-            onClick={() => navigate(`/organizer/shift/${shift.id}/settings`)}
-            className="text-[14px] font-bold text-[#00543B] cursor-pointer"
-          >
-            Edit
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(`/organizer/shift/${shift.id}/settings`)}
+              className="text-[14px] font-bold text-[#00543B] cursor-pointer"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteSheet(true)}
+              aria-label="Delete shift"
+              className="text-[#B42318] cursor-pointer"
+            >
+              <Icon name="delete" size={20} />
+            </button>
+          </div>
         }
       />
 
@@ -264,26 +410,32 @@ export const ShiftOverviewPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {[
-            { name: 'Ana M.', time: '08:00', status: 'Assigned' },
-            { name: 'Victor C.', time: '07:58', status: 'Assigned' },
-            { name: 'Elena R.', time: '08:12', status: 'Assigned' },
-          ].map((v) => (
-            <button
-              key={v.name}
-              type="button"
-              onClick={() => navigate('/organizer/volunteer/ana')}
-              className="flex items-center justify-between py-3.5 text-left cursor-pointer"
-            >
-              <div>
-                <p className="text-[15px] font-bold text-[#102D24]">{v.name}</p>
-                <p className="text-[12px] font-medium text-[#52665D]">{v.time}</p>
-              </div>
-              <StatusBadge tone="confirmed">{v.status}</StatusBadge>
-            </button>
-          ))}
-        </div>
+        {assignedRecords.length === 0 ? (
+          <p className="rounded-[16px] bg-[#F3F8F0] p-4 text-[13px] font-medium text-[#52665D]">
+            No volunteers assigned yet. Add a volunteer or run auto-assign.
+          </p>
+        ) : (
+          <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+            {assignedRecords.map((v, idx) => (
+              <button
+                key={`${v.display}-${idx}`}
+                type="button"
+                onClick={() => {
+                  if (v.id) navigate(`/organizer/volunteer/${v.id}`);
+                }}
+                className="flex items-center justify-between py-3.5 text-left cursor-pointer"
+              >
+                <div>
+                  <p className="text-[15px] font-bold text-[#102D24]">{v.display}</p>
+                  <p className="text-[12px] font-medium text-[#52665D]">{v.arrival}</p>
+                </div>
+                <StatusBadge tone={v.status === 'Present' ? 'checked-in' : 'confirmed'}>
+                  {v.status === 'Present' ? 'Checked in' : 'Assigned'}
+                </StatusBadge>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="mt-auto flex flex-col gap-2.5 pt-6">
           <div className="grid grid-cols-2 gap-2.5">
@@ -311,6 +463,32 @@ export const ShiftOverviewPage: React.FC = () => {
           </Button>
         </div>
       </main>
+
+      <BottomSheet
+        open={deleteSheet}
+        onClose={() => setDeleteSheet(false)}
+        title="DELETE SHIFT?"
+      >
+        <p className="text-[14px] font-medium text-[#52665D]">
+          Delete <strong>{shift.role}</strong> ({shift.startTime} – {shift.endTime})?
+        </p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              deleteShift(shift.id);
+              setDeleteSheet(false);
+              navigate('/organizer/shifts');
+            }}
+            className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
+          >
+            Yes, delete shift
+          </button>
+          <Button variant="outline" size="md" onClick={() => setDeleteSheet(false)}>
+            Cancel
+          </Button>
+        </div>
+      </BottomSheet>
     </PageTransition>
   );
 };
@@ -318,23 +496,47 @@ export const ShiftOverviewPage: React.FC = () => {
 export const AssignVolunteerPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { shifts, events, volunteers } = useApp();
   const [query, setQuery] = useState('');
 
-  const available = INITIAL_CANDIDATES.filter(
-    (c) => c.status === 'Available' && c.name.toLowerCase().includes(query.toLowerCase())
+  const shift = shifts.find((s) => s.id === id) ?? shifts[0];
+  const event = events.find((e) => e.id === shift?.eventId);
+  const ageRestricted = event?.ageRestriction === '18+';
+
+  const alreadyOnShift = new Set(
+    (shift?.volunteersList ?? []).map((n) => n.toLowerCase())
   );
-  const unavailable = INITIAL_CANDIDATES.filter((c) => c.status === 'Unavailable');
+
+  const filtered = volunteers.filter(
+    (v) =>
+      !alreadyOnShift.has(v.shortName.toLowerCase()) &&
+      !alreadyOnShift.has(v.name.toLowerCase()) &&
+      v.name.toLowerCase().includes(query.toLowerCase())
+  );
+
+  const eligible = filtered.filter((v) => {
+    const meetsAge = !ageRestricted || v.age >= 18;
+    const hasAvail = (v.availabilitySlots?.length ?? 0) > 0;
+    return meetsAge && hasAvail;
+  });
+
+  const restricted = filtered.filter((v) => {
+    const meetsAge = !ageRestricted || v.age >= 18;
+    const hasAvail = (v.availabilitySlots?.length ?? 0) > 0;
+    return !meetsAge || !hasAvail;
+  });
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Assign volunteer" onBack={() => navigate(`/organizer/shift/${id ?? 's1'}`)} />
+      <TopBar title="Assign volunteer" onBack={() => navigate(`/organizer/shift/${shift?.id ?? 's1'}`)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           ADD VOLUNTEER
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Logistics  ·  Sat, 19 Dec  ·  08:00 – 12:00
+          {shift?.role}  ·  {shift?.date}  ·  {shift?.startTime} – {shift?.endTime}
+          {ageRestricted ? '  ·  18+ only' : ''}
         </p>
 
         <input
@@ -345,46 +547,67 @@ export const AssignVolunteerPage: React.FC = () => {
         />
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          AVAILABLE
+          AVAILABLE ({eligible.length})
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {available.map((c) => (
+          {eligible.map((v) => (
             <button
-              key={c.id}
+              key={v.id}
               type="button"
-              onClick={() => navigate(`/organizer/shift/${id ?? 's1'}/assign/${encodeURIComponent(c.name)}`)}
+              onClick={() => navigate(`/organizer/shift/${shift?.id ?? 's1'}/assign/${encodeURIComponent(v.name)}`)}
               className="flex items-center justify-between py-4 text-left cursor-pointer"
             >
               <div>
-                <p className="text-[15px] font-bold text-[#102D24]">{c.name}</p>
-                <p className="text-[13px] font-medium text-[#52665D]">{c.info}</p>
+                <p className="text-[15px] font-bold text-[#102D24]">{v.name}</p>
+                <p className="text-[13px] font-medium text-[#52665D]">
+                  {v.preferredRole} · Age {v.age} · {formatAvailabilitySlots(v.availabilitySlots)}
+                </p>
               </div>
-              <StatusBadge tone={c.tag === 'Best fit' ? 'checked-in' : 'confirmed'}>
-                {c.tag}
+              <StatusBadge tone={v.preferredRole === shift?.role ? 'checked-in' : 'confirmed'}>
+                {v.preferredRole === shift?.role ? 'Best fit' : 'Available'}
               </StatusBadge>
             </button>
           ))}
         </div>
 
-        <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          UNAVAILABLE
-        </h2>
-        <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF] opacity-75">
-          {unavailable.map((c) => (
-            <div key={c.id} className="flex items-center justify-between py-4">
-              <div>
-                <p className="text-[15px] font-bold text-[#102D24]">{c.name}</p>
-                <p className="text-[13px] font-medium text-[#52665D]">{c.info}</p>
-              </div>
-              <StatusBadge tone={c.tag === 'Overlap' ? 'error' : 'checked-out'}>
-                {c.tag}
-              </StatusBadge>
+        {restricted.length > 0 && (
+          <>
+            <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
+              UNAVAILABLE / RESTRICTED ({restricted.length})
+            </h2>
+            <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+              {restricted.map((v) => {
+                const tooYoung = ageRestricted && v.age < 18;
+                const noAvail = (v.availabilitySlots?.length ?? 0) === 0;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => navigate(`/organizer/volunteer/${v.id}`)}
+                    className="flex items-center justify-between py-4 text-left cursor-pointer opacity-80"
+                  >
+                    <div>
+                      <p className="text-[15px] font-bold text-[#102D24]">{v.name}</p>
+                      <p className="text-[13px] font-medium text-[#52665D]">
+                        {tooYoung
+                          ? `Age ${v.age} — event requires 18+`
+                          : noAvail
+                          ? 'No availability saved — tap to fill in'
+                          : formatAvailabilitySlots(v.availabilitySlots)}
+                      </p>
+                    </div>
+                    <StatusBadge tone={tooYoung ? 'error' : 'pending'}>
+                      {tooYoung ? 'Under 18' : 'Needs time'}
+                    </StatusBadge>
+                  </button>
+                );
+              })}
             </div>
-          ))}
-        </div>
+          </>
+        )}
 
         <div className="mt-auto pt-8">
-          <Button variant="outline" onClick={() => navigate(`/organizer/shift/${id ?? 's1'}`)}>
+          <Button variant="outline" onClick={() => navigate(`/organizer/shift/${shift?.id ?? 's1'}`)}>
             Back to shift
           </Button>
         </div>
@@ -396,11 +619,21 @@ export const AssignVolunteerPage: React.FC = () => {
 export const AssignmentReviewPage: React.FC = () => {
   const { id, name = 'Sofia Rusu' } = useParams();
   const navigate = useNavigate();
-  const { shifts, assignVolunteerToShift, showToast } = useApp();
+  const { shifts, events, volunteers, assignVolunteerToShift, showToast } = useApp();
   const decodedName = decodeURIComponent(name);
   const shift = shifts.find((s) => s.id === id) ?? shifts[0];
+  const event = events.find((e) => e.id === shift?.eventId);
+  const vol = volunteers.find(
+    (v) =>
+      v.name.toLowerCase() === decodedName.toLowerCase() ||
+      v.shortName.toLowerCase() === decodedName.toLowerCase()
+  );
+
+  const tooYoung = Boolean(event?.ageRestriction === '18+' && vol && vol.age < 18);
+  const isFull = shift ? shift.registered >= shift.max : false;
 
   const handleConfirm = () => {
+    if (!shift || tooYoung || isFull) return;
     assignVolunteerToShift(shift.id, decodedName);
     showToast(`${decodedName} assigned to ${shift.role}`);
     navigate(`/organizer/shift/${shift.id}/team`);
@@ -418,7 +651,9 @@ export const AssignmentReviewPage: React.FC = () => {
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
             <p className="text-[12px] font-semibold text-[#52665D]">Volunteer</p>
-            <p className="text-[16px] font-bold text-[#102D24]">{decodedName}</p>
+            <p className="text-[16px] font-bold text-[#102D24]">
+              {decodedName}{vol ? ` · Age ${vol.age}` : ''}
+            </p>
           </div>
           <div className="py-3.5">
             <p className="text-[12px] font-semibold text-[#52665D]">Shift</p>
@@ -428,7 +663,9 @@ export const AssignmentReviewPage: React.FC = () => {
           </div>
           <div className="py-3.5">
             <p className="text-[12px] font-semibold text-[#52665D]">Availability</p>
-            <p className="text-[16px] font-bold text-[#102D24]">Saturday  ·  08:00 – 16:00</p>
+            <p className="text-[16px] font-bold text-[#102D24]">
+              {vol ? formatAvailabilitySlots(vol.availabilitySlots) : 'Not set'}
+            </p>
           </div>
         </div>
 
@@ -452,19 +689,31 @@ export const AssignmentReviewPage: React.FC = () => {
           className="mt-2"
         />
 
-        <div className="mt-6 flex items-center gap-3 rounded-[18px] bg-[#E3F5CE] p-4">
-          <Icon name="check_circle" size={22} className="shrink-0 text-[#00543B]" filled />
-          <div>
-            <p className="text-[14px] font-bold text-[#102D24]">No scheduling conflicts</p>
-            <p className="text-[12px] font-medium text-[#52665D]">
-              The full shift fits her availability.
-            </p>
+        {tooYoung ? (
+          <div className="mt-6 flex items-center gap-3 rounded-[18px] border border-[#FECACA] bg-[#FEF2F2] p-4">
+            <Icon name="block" size={22} className="shrink-0 text-[#B42318]" />
+            <div>
+              <p className="text-[14px] font-bold text-[#B42318]">Age restriction (18+)</p>
+              <p className="text-[12px] font-medium text-[#7F1D1D]">
+                {decodedName} is {vol?.age} and cannot be assigned to an 18+ event.
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-6 flex items-center gap-3 rounded-[18px] bg-[#E3F5CE] p-4">
+            <Icon name="check_circle" size={22} className="shrink-0 text-[#00543B]" filled />
+            <div>
+              <p className="text-[14px] font-bold text-[#102D24]">No scheduling conflicts</p>
+              <p className="text-[12px] font-medium text-[#52665D]">
+                Ready to assign to {shift.role}.
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="mt-auto pt-8">
-          <Button variant="primary" onClick={handleConfirm}>
-            Confirm assignment
+          <Button variant="primary" disabled={tooYoung || isFull} onClick={handleConfirm}>
+            {tooYoung ? 'Blocked (18+ only)' : isFull ? 'Shift is full' : 'Confirm assignment'}
           </Button>
         </div>
       </main>

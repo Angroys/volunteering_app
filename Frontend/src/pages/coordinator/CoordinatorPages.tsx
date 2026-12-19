@@ -3,45 +3,35 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader, TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
-import { Toggle } from '../../components/ui/Input';
+import { Input, Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { INITIAL_CANDIDATES } from '../../data/mockData';
 import { useApp } from '../../store/AppContext';
+import { getInitials, isPushSupported, requestPushPermission } from '../../utils/notifications';
 
 export const CoordinatorHomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { volunteers } = useApp();
+  const {
+    volunteers,
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useApp();
   const [inboxOpen, setInboxOpen] = useState(false);
 
   const presentCount = volunteers.filter((v) => v.status === 'Present').length;
   const waitingCount = volunteers.filter((v) => v.status === 'Expected').length;
 
-  const inboxItems = [
-    {
-      icon: 'chat_bubble',
-      highlight: true,
-      title: 'Nina P. running late',
-      meta: 'Message · 08:04',
-      badge: 'New',
-      to: '/coordinator/chat/nina',
-    },
-    {
-      icon: 'check_circle',
-      highlight: false,
-      title: 'Ana M. checked in',
-      meta: '08:00 · Main stairs',
-      to: '/coordinator/team',
-    },
-    {
-      icon: 'schedule',
-      highlight: false,
-      title: 'Next team reminder',
-      meta: 'Handover at 11:45',
-      to: '/coordinator/handover',
-    },
-  ];
+  const coordNotifications = notifications.filter((n) => n.audience === 'coordinator');
+  const unreadCount = coordNotifications.filter((n) => !n.read).length;
+
+  const openNotification = (id: string, to: string) => {
+    markNotificationRead(id);
+    setInboxOpen(false);
+    navigate(to);
+  };
 
   return (
     <PageTransition className="pb-32 md:pb-12">
@@ -53,7 +43,7 @@ export const CoordinatorHomePage: React.FC = () => {
             onClick={() => setInboxOpen(true)}
             className="h-[38px] rounded-full bg-[#00543B] px-4 text-[13px] font-bold tracking-[-0.02em] text-white cursor-pointer"
           >
-            Inbox  ·  3
+            Inbox  ·  {unreadCount}
           </motion.button>
         }
       />
@@ -159,85 +149,107 @@ export const CoordinatorHomePage: React.FC = () => {
 
           {/* Desktop Persistent Inline Inbox Card */}
           <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-8 rounded-[28px] border border-[#DDE8DF] bg-white p-6">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="font-display text-[24px] leading-none text-[#102D24]">
                 INBOX
               </h2>
-              <span className="rounded-full bg-[#00543B] px-3 py-1 text-[11px] font-bold text-white">
-                3 updates
-              </span>
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => markAllNotificationsRead('coordinator')}
+                    className="text-[11px] font-bold text-[#00543B] underline cursor-pointer"
+                  >
+                    Read all
+                  </button>
+                )}
+                <span className="rounded-full bg-[#00543B] px-3 py-1 text-[11px] font-bold text-white">
+                  {unreadCount} new
+                </span>
+              </div>
             </div>
             <div className="flex flex-col divide-y divide-[#DDE8DF]">
-              {inboxItems.map((item) => (
-                <button
-                  key={item.title}
-                  type="button"
-                  onClick={() => navigate(item.to)}
-                  className="flex w-full items-center gap-3 py-4 text-left hover:bg-[#F3F8F0]/70 rounded-[16px] px-2 -mx-2 transition-colors cursor-pointer"
-                >
-                  <div
-                    className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full ${
-                      item.highlight
-                        ? 'bg-[#E3F5CE] text-[#00543B]'
-                        : 'bg-[#F3F8F0] text-[#102D24]'
-                    }`}
+              {coordNotifications.length === 0 ? (
+                <p className="py-6 text-center text-[13px] font-medium text-[#52665D]">
+                  No notifications yet.
+                </p>
+              ) : (
+                coordNotifications.slice(0, 8).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openNotification(item.id, item.to)}
+                    className="flex w-full items-center gap-3 py-3.5 text-left hover:bg-[#F3F8F0]/70 rounded-[16px] px-2 -mx-2 transition-colors cursor-pointer"
                   >
-                    <Icon name={item.icon} size={20} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-bold text-[#102D24]">
-                      {item.title}
-                    </p>
-                    <p className="truncate text-[13px] font-medium text-[#52665D]">
-                      {item.meta}
-                    </p>
-                  </div>
-                  {item.badge && (
-                    <span className="text-[12px] font-bold text-[#00543B]">
-                      {item.badge}
-                    </span>
-                  )}
-                  <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
-                </button>
-              ))}
+                    <div
+                      className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full ${
+                        !item.read
+                          ? 'bg-[#E3F5CE] text-[#00543B]'
+                          : 'bg-[#F3F8F0] text-[#52665D]'
+                      }`}
+                    >
+                      <Icon name={item.icon || 'notifications'} size={20} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-bold text-[#102D24]">
+                        {item.title}
+                      </p>
+                      <p className="truncate text-[12px] font-medium text-[#52665D]">
+                        {item.body}
+                      </p>
+                      <p className="text-[11px] font-medium text-[#52665D]/80">{item.time}</p>
+                    </div>
+                    {!item.read && (
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#00543B]" />
+                    )}
+                    <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
+                  </button>
+                ))
+              )}
             </div>
           </aside>
         </div>
       </main>
 
       <BottomSheet open={inboxOpen} onClose={() => setInboxOpen(false)} title="INBOX">
-        <div className="flex flex-col divide-y divide-[#DDE8DF]">
-          {inboxItems.map((item) => (
+        {unreadCount > 0 && (
+          <div className="mb-2 flex justify-end">
             <button
-              key={item.title}
               type="button"
-              onClick={() => {
-                setInboxOpen(false);
-                navigate(item.to);
-              }}
+              onClick={() => markAllNotificationsRead('coordinator')}
+              className="text-[12px] font-bold text-[#00543B] underline cursor-pointer"
+            >
+              Mark all as read
+            </button>
+          </div>
+        )}
+        <div className="flex flex-col divide-y divide-[#DDE8DF]">
+          {coordNotifications.slice(0, 8).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => openNotification(item.id, item.to)}
               className="flex w-full items-center gap-3 py-4 text-left cursor-pointer"
             >
               <div
                 className={`flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full ${
-                  item.highlight
+                  !item.read
                     ? 'bg-[#E3F5CE] text-[#00543B]'
-                    : 'bg-[#F3F8F0] text-[#102D24]'
+                    : 'bg-[#F3F8F0] text-[#52665D]'
                 }`}
               >
-                <Icon name={item.icon} size={20} />
+                <Icon name={item.icon || 'notifications'} size={20} />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold text-[#102D24]">
                   {item.title}
                 </p>
-                <p className="truncate text-[13px] font-medium text-[#52665D]">
-                  {item.meta}
+                <p className="truncate text-[12px] font-medium text-[#52665D]">
+                  {item.body} · {item.time}
                 </p>
               </div>
-              {item.badge && (
-                <span className="text-[12px] font-bold text-[#00543B]">
-                  {item.badge}
-                </span>
+              {!item.read && (
+                <span className="text-[11px] font-bold text-[#00543B]">New</span>
               )}
               <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
             </button>
@@ -250,13 +262,14 @@ export const CoordinatorHomePage: React.FC = () => {
 
 export const TeamAttendancePage: React.FC = () => {
   const navigate = useNavigate();
-  const { volunteers } = useApp();
+  const { volunteers, checkInVolunteer, checkOutVolunteer } = useApp();
   const [query, setQuery] = useState('');
 
   const presentCount = volunteers.filter((v) => v.status === 'Present').length;
-  const filtered = volunteers.filter((v) =>
-    v.name.toLowerCase().includes(query.toLowerCase()) ||
-    v.shortName.toLowerCase().includes(query.toLowerCase())
+  const filtered = volunteers.filter(
+    (v) =>
+      v.name.toLowerCase().includes(query.toLowerCase()) ||
+      v.shortName.toLowerCase().includes(query.toLowerCase())
   );
 
   return (
@@ -271,7 +284,7 @@ export const TeamAttendancePage: React.FC = () => {
           </span>
         </div>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-          Logistics  ·  Sat, 19 Dec  ·  08:00 – 12:00
+          Logistics  ·  Manual check-in/out works on desktop & mobile
         </p>
 
         <input
@@ -293,16 +306,34 @@ export const TeamAttendancePage: React.FC = () => {
               v.status === 'Checked out'
                 ? `${v.checkIn ?? '08:00'} – ${v.checkOut ?? '11:47'}  ·  ${v.hoursWorked}`
                 : v.status === 'Present'
-                ? v.checkIn ?? '08:00'
+                ? `In ${v.checkIn ?? '08:00'}`
                 : '08:00 – 12:00';
             return (
               <div key={v.id} className="flex items-center justify-between gap-2 py-3.5">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-bold text-[#102D24]">{v.shortName}</p>
+                  <p className="truncate text-[15px] font-bold text-[#102D24]">{v.shortName}</p>
                   <p className="text-[12px] font-medium text-[#52665D]">{sub}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
                   <StatusBadge tone={tone}>{v.status}</StatusBadge>
+                  {v.status === 'Expected' && (
+                    <button
+                      type="button"
+                      onClick={() => checkInVolunteer(v.id)}
+                      className="rounded-full bg-[#00543B] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                    >
+                      Check in
+                    </button>
+                  )}
+                  {v.status === 'Present' && (
+                    <button
+                      type="button"
+                      onClick={() => checkOutVolunteer(v.id)}
+                      className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[11px] font-bold text-[#00543B] cursor-pointer"
+                    >
+                      Check out
+                    </button>
+                  )}
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.9 }}
@@ -363,22 +394,6 @@ export const CoordReplacementPage: React.FC = () => {
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
             One replacement spot filled.
           </p>
-          <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Arrival</p>
-              <p className="text-[15px] font-bold text-[#102D24]">08:20  ·  Logistics</p>
-            </div>
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">On site</p>
-              <p className="text-[15px] font-bold text-[#102D24]">6 present  ·  1 waiting</p>
-            </div>
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#B91C1C]">Still below minimum</p>
-              <p className="text-[14px] font-medium text-[#52665D]">
-                4 more people are needed on site.
-              </p>
-            </div>
-          </div>
           <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
             <Button size="md" variant="primary" onClick={() => setReplacementStatus('idle')}>
               Find backup
@@ -406,29 +421,8 @@ export const CoordReplacementPage: React.FC = () => {
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
             Sofia R. accepted the invitation.
           </p>
-          <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Replacement for</p>
-              <p className="text-[15px] font-bold text-[#102D24]">Nina P.  ·  Logistics</p>
-            </div>
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">QR pass</p>
-              <p className="text-[14px] font-bold text-[#00543B]">
-                New pass issued  ·  Previous pass revoked
-              </p>
-            </div>
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Waiting for arrival</p>
-              <p className="text-[14px] font-medium text-[#52665D]">
-                Scan Sofia’s pass to confirm coverage.
-              </p>
-            </div>
-          </div>
           <div className="mt-auto pt-8">
-            <Button
-              variant="primary"
-              onClick={() => navigate('/coordinator/scan/replacement')}
-            >
+            <Button variant="primary" onClick={() => navigate('/coordinator/scan/replacement')}>
               Check in Sofia
             </Button>
           </div>
@@ -551,7 +545,6 @@ export const ShiftHandoverPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     handoverIncoming,
-    handoverExtended,
     setHandoverExtended,
     handoverComplete,
     setHandoverComplete,
@@ -560,9 +553,7 @@ export const ShiftHandoverPage: React.FC = () => {
     showToast,
   } = useApp();
 
-  const [view, setView] = useState<'main' | 'extend' | 'extended' | 'incoming' | 'backup' | 'invited'>(
-    handoverComplete ? 'main' : 'main'
-  );
+  const [view, setView] = useState<'main' | 'extend' | 'extended' | 'incoming'>('main');
 
   const incomingPresent = handoverIncoming.filter((p) => p.status === 'Present').length;
 
@@ -586,18 +577,6 @@ export const ShiftHandoverPage: React.FC = () => {
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
             The next team took over at 12:00.
           </p>
-          <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Shift</p>
-              <p className="text-[15px] font-bold text-[#102D24]">Logistics  ·  12:00 – 16:00</p>
-            </div>
-            <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Coverage</p>
-              <p className="text-[15px] font-bold text-[#00543B]">
-                {incomingPresent} on site  ·  Minimum 6
-              </p>
-            </div>
-          </div>
           <div className="mt-auto pt-8">
             <Button
               variant="primary"
@@ -625,10 +604,7 @@ export const ShiftHandoverPage: React.FC = () => {
           <p className="mt-1 text-[14px] font-medium text-[#52665D]">
             Logistics  ·  Shift ends at 12:00  →  New end time: 12:30
           </p>
-          <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-            AVAILABLE TO STAY
-          </h2>
-          <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+          <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             {['Ana M.', 'Victor C.', 'Elena R.'].map((name) => (
               <div key={name} className="flex items-center justify-between py-4">
                 <div>
@@ -642,9 +618,6 @@ export const ShiftHandoverPage: React.FC = () => {
             ))}
           </div>
           <div className="mt-auto pt-8">
-            <p className="mb-3 text-center text-[12px] font-medium text-[#52665D]">
-              Only volunteers who accept will stay longer.
-            </p>
             <Button
               variant="primary"
               onClick={() => {
@@ -661,7 +634,7 @@ export const ShiftHandoverPage: React.FC = () => {
     );
   }
 
-  if (view === 'extended' || handoverExtended && view === 'main' && false) {
+  if (view === 'extended') {
     return (
       <PageTransition className="flex flex-col pb-8">
         <TopBar title="Extension requests" onBack={() => setView('main')} />
@@ -703,23 +676,6 @@ export const ShiftHandoverPage: React.FC = () => {
           <p className="mt-1 text-[13px] font-medium text-[#52665D]">
             Logistics  ·  12:00 – 16:00
           </p>
-
-          <div className="mt-4 grid grid-cols-3 gap-3 rounded-[20px] bg-[#F3F8F0] p-4">
-            <div>
-              <p className="font-display text-[28px] leading-none text-[#00543B]">
-                {incomingPresent}
-              </p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">On site</p>
-            </div>
-            <div>
-              <p className="font-display text-[28px] leading-none text-[#102D24]">6</p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Minimum</p>
-            </div>
-            <div>
-              <p className="font-display text-[28px] leading-none text-[#102D24]">7</p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Expected</p>
-            </div>
-          </div>
 
           <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             {handoverIncoming.map((p) => (
@@ -781,9 +737,6 @@ export const ShiftHandoverPage: React.FC = () => {
             <p className="mt-1 text-[18px] font-bold text-[#102D24]">
               {incomingPresent} of 7 here
             </p>
-            <p className="mt-0.5 text-[12px] font-medium text-[#52665D]">
-              At least 6 people must be on site.
-            </p>
           </div>
         </div>
 
@@ -838,6 +791,10 @@ export const ShiftHandoverPage: React.FC = () => {
 
 export const CoordinatorProfilePage: React.FC = () => {
   const navigate = useNavigate();
+  const { profiles, exportMyData, deleteMyAccount } = useApp();
+  const profile = profiles.coordinator;
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
   return (
     <PageTransition className="pb-32 md:pb-12">
       <BrandHeader
@@ -854,85 +811,148 @@ export const CoordinatorProfilePage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[860px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">PROFILE</h1>
-        <div className="mt-4 flex items-center gap-4">
-          <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#102D24] text-[19px] font-bold text-white">
-            IP
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="font-display text-[36px] leading-none text-[#102D24]">PROFILE</h1>
+            <Button
+              size="sm"
+              variant="lime"
+              fullWidth={false}
+              onClick={() => navigate('/coordinator/profile/edit')}
+            >
+              Edit profile
+            </Button>
           </div>
-          <div>
-            <p className="text-[21px] font-bold text-[#102D24]">Irina Popa</p>
-            <p className="text-[14px] font-medium text-[#52665D]">
-              Coordinator  ·  Relay Chișinău
+          <div className="mt-4 flex items-center gap-4">
+            <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#102D24] text-[19px] font-bold text-white">
+              {getInitials(profile.name)}
+            </div>
+            <div>
+              <p className="text-[21px] font-bold text-[#102D24]">{profile.name}</p>
+              <p className="text-[14px] font-medium text-[#52665D]">
+                Coordinator  ·  {profile.organization ?? 'Relay Chișinău'}
+              </p>
+              <p className="text-[12px] font-medium text-[#52665D]">{profile.email}</p>
+            </div>
+          </div>
+
+          <h2 className="font-display mb-2 mt-7 text-[17px] leading-none text-[#52665D]">
+            ASSIGNED SHIFTS
+          </h2>
+          <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+            <button
+              type="button"
+              onClick={() => navigate('/coordinator')}
+              className="flex items-center justify-between py-4 text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-[15px] font-bold text-[#102D24]">Valea Morilor cleanup</p>
+                <p className="text-[13px] font-medium text-[#52665D]">
+                  Sat, 19 Dec  ·  08:00 – 12:00
+                </p>
+              </div>
+              <StatusBadge tone="checked-in">Live</StatusBadge>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/coordinator/assigned-shift')}
+              className="flex items-center justify-between py-4 text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-[15px] font-bold text-[#102D24]">Community food drive</p>
+                <p className="text-[13px] font-medium text-[#52665D]">
+                  Sun, 20 Dec  ·  12:00 – 16:00
+                </p>
+              </div>
+              <StatusBadge tone="confirmed">Next</StatusBadge>
+            </button>
+          </div>
+
+          <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-b border-[#DDE8DF]">
+            <button
+              type="button"
+              onClick={() => navigate('/coordinator/profile/edit')}
+              className="flex items-center justify-between py-4 text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-[15px] font-bold text-[#102D24]">Edit profile</p>
+                <p className="text-[13px] font-medium text-[#52665D]">
+                  Name, email, phone and organization
+                </p>
+              </div>
+              <Icon name="chevron_right" size={20} className="text-[#102D24]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/coordinator/settings')}
+              className="flex items-center justify-between py-4 text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-[15px] font-bold text-[#102D24]">Settings</p>
+                <p className="text-[13px] font-medium text-[#52665D]">
+                  In-app, push & email notifications
+                </p>
+              </div>
+              <Icon name="chevron_right" size={20} className="text-[#102D24]" />
+            </button>
+          </div>
+
+          {/* Privacy & Data */}
+          <div className="mt-6 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-5">
+            <h2 className="font-display text-[18px] leading-none text-[#102D24]">
+              PRIVACY & DATA
+            </h2>
+            <p className="mt-1.5 text-[13px] font-medium text-[#52665D]">
+              Export a JSON copy of your profile & shifts, or permanently delete your account.
             </p>
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Button size="sm" variant="outline" onClick={() => exportMyData('coordinator')}>
+                <Icon name="download" size={16} className="mr-1.5" />
+                Export my data
+              </Button>
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(true)}
+                className="flex h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[13px] font-bold text-[#B42318] cursor-pointer"
+              >
+                <Icon name="delete_forever" size={17} />
+                Delete account
+              </button>
+            </div>
           </div>
-        </div>
 
-        <h2 className="font-display mb-2 mt-7 text-[17px] leading-none text-[#52665D]">
-          ASSIGNED SHIFTS
-        </h2>
-        <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          <button
-            type="button"
-            onClick={() => navigate('/coordinator')}
-            className="flex items-center justify-between py-4 text-left cursor-pointer"
-          >
-            <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Valea Morilor cleanup</p>
-              <p className="text-[13px] font-medium text-[#52665D]">
-                Sat, 19 Dec  ·  08:00 – 12:00
-              </p>
-            </div>
-            <StatusBadge tone="checked-in">Live</StatusBadge>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/coordinator/assigned-shift')}
-            className="flex items-center justify-between py-4 text-left cursor-pointer"
-          >
-            <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Community food drive</p>
-              <p className="text-[13px] font-medium text-[#52665D]">
-                Sun, 20 Dec  ·  12:00 – 16:00
-              </p>
-            </div>
-            <StatusBadge tone="confirmed">Next</StatusBadge>
-          </button>
-        </div>
-
-        <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-b border-[#DDE8DF]">
-          <button
-            type="button"
-            onClick={() => navigate('/coordinator/scan')}
-            className="flex items-center justify-between py-4 text-left cursor-pointer"
-          >
-            <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Scan help</p>
-              <p className="text-[13px] font-medium text-[#52665D]">
-                QR check-in and check-out
-              </p>
-            </div>
-            <Icon name="chevron_right" size={20} className="text-[#102D24]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/coordinator/settings')}
-            className="flex items-center justify-between py-4 text-left cursor-pointer"
-          >
-            <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Settings</p>
-              <p className="text-[13px] font-medium text-[#52665D]">Notifications</p>
-            </div>
-            <Icon name="chevron_right" size={20} className="text-[#102D24]" />
-          </button>
-        </div>
-
-        <div className="mt-7 md:hidden">
-          <Button variant="outline" onClick={() => navigate('/login')}>
-            Sign out
-          </Button>
-        </div>
+          <div className="mt-7 md:hidden">
+            <Button variant="outline" onClick={() => navigate('/login')}>
+              Sign out
+            </Button>
+          </div>
         </div>
       </main>
+
+      <BottomSheet
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title="DELETE ACCOUNT?"
+      >
+        <p className="text-[14px] font-medium text-[#52665D]">
+          This removes your coordinator profile and preferences from Relay. You will be signed out immediately.
+        </p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              deleteMyAccount('coordinator');
+              setDeleteOpen(false);
+              navigate('/login');
+            }}
+            className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
+          >
+            Confirm & delete account
+          </button>
+          <Button variant="outline" size="md" onClick={() => setDeleteOpen(false)}>
+            Cancel
+          </Button>
+        </div>
+      </BottomSheet>
     </PageTransition>
   );
 };
@@ -944,38 +964,27 @@ export const AssignedShiftPage: React.FC = () => {
       <TopBar title="Assigned shift" onBack={() => navigate('/coordinator/profile')} />
       <main className="px-5 md:mx-auto md:max-w-[760px] md:px-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <div className="h-[132px] w-full overflow-hidden rounded-[22px] md:h-[220px]">
-          <img
-            src="/images/food-drive.png"
-            alt="Community food drive"
-            className="h-full w-full object-cover"
-          />
-        </div>
-        <h1 className="font-display mt-4 text-[30px] leading-none text-[#102D24]">
-          COMMUNITY FOOD DRIVE
-        </h1>
-        <p className="mt-1.5 text-[15px] font-semibold text-[#102D24]">
-          Sun, 20 Dec  ·  12:00 – 16:00
-        </p>
-        <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Central entrance · Bd. Ștefan cel Mare
-        </p>
-        <div className="mt-5 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
-          <p className="text-[12px] font-bold uppercase tracking-wide text-[#00543B]">
-            Your team
+          <div className="h-[132px] w-full overflow-hidden rounded-[22px] md:h-[220px]">
+            <img
+              src="/images/food-drive.png"
+              alt="Community food drive"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <h1 className="font-display mt-4 text-[30px] leading-none text-[#102D24]">
+            COMMUNITY FOOD DRIVE
+          </h1>
+          <p className="mt-1.5 text-[15px] font-semibold text-[#102D24]">
+            Sun, 20 Dec  ·  12:00 – 16:00
           </p>
-          <p className="mt-1 text-[16px] font-bold text-[#102D24]">
-            9 volunteers  ·  Min 8  ·  Max 12
+          <p className="mt-1 text-[14px] font-medium text-[#52665D]">
+            Central entrance · Bd. Ștefan cel Mare
           </p>
-          <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-            Brief the team at the entrance. Set up sorting tables and label boxes before donations arrive.
-          </p>
-        </div>
-        <div className="mt-7">
-          <Button variant="primary" onClick={() => navigate('/coordinator')}>
-            Back to current shift
-          </Button>
-        </div>
+          <div className="mt-7">
+            <Button variant="primary" onClick={() => navigate('/coordinator')}>
+              Back to current shift
+            </Button>
+          </div>
         </div>
       </main>
     </PageTransition>
@@ -984,7 +993,34 @@ export const AssignedShiftPage: React.FC = () => {
 
 export const CoordinatorSettingsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { coordNotifPrefs, setCoordNotifPref, showToast } = useApp();
+  const {
+    coordNotifPrefs,
+    setCoordNotifPref,
+    notificationChannels,
+    updateNotificationChannels,
+    showToast,
+  } = useApp();
+
+  const ch = notificationChannels.coordinator;
+
+  const handleTogglePush = async (enabled: boolean) => {
+    if (!enabled) {
+      updateNotificationChannels('coordinator', { push: false });
+      return;
+    }
+    if (!isPushSupported()) {
+      showToast('Browser push is not supported here');
+      return;
+    }
+    const perm = await requestPushPermission();
+    if (perm === 'granted') {
+      updateNotificationChannels('coordinator', { push: true });
+      showToast('Browser push notifications enabled');
+    } else {
+      updateNotificationChannels('coordinator', { push: false });
+      showToast('Push permission declined');
+    }
+  };
 
   return (
     <PageTransition className="flex flex-col pb-8">
@@ -994,10 +1030,62 @@ export const CoordinatorSettingsPage: React.FC = () => {
           NOTIFICATIONS
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Coordinator  ·  Relay Chișinău
+          Coordinator  ·  Delivery channels & shift alerts
         </p>
 
-        <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+        <h2 className="font-display mt-6 text-[17px] leading-none text-[#52665D]">
+          DELIVERY CHANNELS
+        </h2>
+        <div className="mt-2 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+          <div className="flex items-center justify-between py-3.5">
+            <div>
+              <p className="text-[15px] font-semibold text-[#102D24]">In-app inbox</p>
+              <p className="text-[12px] text-[#52665D]">Instant alerts inside Relay</p>
+            </div>
+            <Toggle
+              checked={ch.inApp}
+              onChange={(val) => updateNotificationChannels('coordinator', { inApp: val })}
+              label="In-app inbox"
+            />
+          </div>
+          <div className="flex items-center justify-between py-3.5">
+            <div>
+              <p className="text-[15px] font-semibold text-[#102D24]">Browser push</p>
+              <p className="text-[12px] text-[#52665D]">OS push notifications via browser API</p>
+            </div>
+            <Toggle checked={ch.push} onChange={handleTogglePush} label="Browser push" />
+          </div>
+          <div className="py-3.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[15px] font-semibold text-[#102D24]">Email alerts</p>
+                <p className="text-[12px] text-[#52665D]">Handover & replacement emails</p>
+              </div>
+              <Toggle
+                checked={ch.email}
+                onChange={(val) => updateNotificationChannels('coordinator', { email: val })}
+                label="Email alerts"
+              />
+            </div>
+            {ch.email && (
+              <div className="mt-3">
+                <Input
+                  label="Email address"
+                  type="email"
+                  value={ch.emailAddress}
+                  onChange={(e) =>
+                    updateNotificationChannels('coordinator', { emailAddress: e.target.value })
+                  }
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <h2 className="font-display mt-6 text-[17px] leading-none text-[#52665D]">
+          ALERT TYPES
+        </h2>
+        <div className="mt-2 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {Object.entries(coordNotifPrefs).map(([label, enabled]) => (
             <div key={label} className="flex items-center justify-between py-4">
               <span className="text-[15px] font-semibold text-[#102D24]">{label}</span>
