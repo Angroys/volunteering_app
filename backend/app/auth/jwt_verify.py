@@ -43,13 +43,19 @@ def verify_jwt(token: str) -> Caller:
         )
     else:
         jwks = _jwks()
-        public_keys = {k["kid"]: jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(k))
-                       for k in jwks["keys"]}
         header = jwt.get_unverified_header(token)
-        key = public_keys[header["kid"]]
+        kid, alg = header["kid"], header.get("alg", "ES256")
+        algo_cls = {
+            "RS256": jwt.algorithms.RSAAlgorithm,
+            "ES256": jwt.algorithms.ECAlgorithm,
+        }.get(alg)
+        if algo_cls is None:
+            raise PermissionError(f"jwt: unsupported alg {alg!r}")
+        jwk = next(k for k in jwks["keys"] if k["kid"] == kid)
+        key = algo_cls.from_jwk(json.dumps(jwk))
         claims = jwt.decode(
             token, key,
-            algorithms=["RS256"],
+            algorithms=[alg],
             audience=audience,
         )
 

@@ -15,8 +15,25 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 ROLES = {"admin", "organizer", "coordinator", "volunteer"}
+
+
+def _load_env() -> None:
+    """Auto-load backend/.env when present so CLI invocations don't need `env`."""
+    env_file = Path(__file__).resolve().parents[2] / ".env"
+    if not env_file.exists():
+        return
+    for line in env_file.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_env()
 
 
 def _env(name: str) -> str:
