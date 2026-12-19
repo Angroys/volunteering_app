@@ -1,0 +1,105 @@
+# Canonical fields the app consumes, with header aliases per field.
+# Aliases are folded (lowercase, no diacritics). Extend without touching code.
+# Content is scored independently of this list.
+
+fields:
+  name:
+    threshold: 0.75
+    aliases:
+      - nume prenume
+      - nume complet
+      - nume
+      - prenume
+      - name
+      - full name
+      - participant
+      - student
+  phone:
+    aliases:
+      - nr de contact
+      - nr. contact
+      - nr contact
+      - telefon
+      - mobil
+      - phone
+      - phone number
+      - contact
+      - whatsapp
+  email:
+    aliases:
+      - email
+      - e-mail
+      - mail
+      - adresa email
+      - adresa de email
+  room:
+    aliases:
+      - sala
+      - sala / loc
+      - room
+      - location
+      - loc
+      - zona
+      - area
+  task:
+    aliases:
+      - task
+      - responsabilitati
+      - responsabilitate
+      - rol
+      - role
+      - activity
+      - sarcina
+  description:
+    aliases:
+      - descriere responsabilitati
+      - descriere
+      - details
+      - notes
+      - note
+      - observatii
+  time_range:
+    aliases:
+      - interval orar
+      - interval
+      - orar
+      - time
+      - hours
+      - shift
+      - program
+      - ore
+  headcount:
+    aliases:
+      - nr necesar de persoane
+      - nr. necesar de persoane
+      - numar de persoane
+      - numar persoane
+      - nr. persoane
+      - nr persoane
+      - headcount
+      - capacity
+      - slots
+      - locuri
+  coordinator:
+    aliases:
+      - responsabil voluntari
+      - coordonator voluntari
+      - coordonator
+      - coordinator
+      - responsabil
+      - voluntar
+      - volunteer
+  availability:
+    aliases:
+      - disponibilitate
+      - availability
+      - cand
+      - when
+      - cand poti
+      - zile disponibile
+  age:
+    threshold: 0.9
+    aliases:
+      - varsta
+      - age
+      - vârstă
