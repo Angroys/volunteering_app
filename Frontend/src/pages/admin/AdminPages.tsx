@@ -1,0 +1,185 @@
+import React from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { BrandHeader, TopBar } from '../../components/ui/TopBar';
+import { Button } from '../../components/ui/Button';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { PageTransition } from '../../components/ui/Overlays';
+import { useApp } from '../../store/AppContext';
+
+export const AdminRequestsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { adminRequests } = useApp();
+
+  const nextPending = adminRequests.find((r) => r.status === 'Pending') ?? adminRequests[0];
+
+  return (
+    <PageTransition className="flex flex-col pb-10">
+      <BrandHeader
+        onLogoClick={() => navigate('/login')}
+        right={
+          <span className="rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[11px] font-bold text-[#00543B]">
+            PLATFORM ADMIN
+          </span>
+        }
+      />
+
+      <main className="flex flex-1 flex-col px-5 pt-2 md:mx-auto md:w-full md:max-w-[1080px] md:px-8 md:py-8">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="font-display text-[32px] leading-none text-[#102D24] md:text-[40px]">
+              ORGANIZER REQUESTS
+            </h1>
+            <p className="mt-2.5 text-[14px] leading-snug font-normal text-[#52665D] md:text-[15px]">
+              Review incoming organization registrations and grant or decline platform access.
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="md"
+            fullWidth={false}
+            className="hidden md:inline-flex"
+            onClick={() => navigate(`/admin/request/${nextPending.id}`)}
+          >
+            Review next pending request
+          </Button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-3 md:mt-7 md:grid-cols-2 lg:grid-cols-3 md:gap-4">
+          {adminRequests.map((req, idx) => {
+            const isHighlighted = idx === 0 && req.status === 'Pending';
+            const badgeTone =
+              req.status === 'Approved'
+                ? 'checked-in'
+                : req.status === 'Rejected'
+                ? 'error'
+                : 'outline';
+            return (
+              <motion.button
+                key={req.id}
+                type="button"
+                whileTap={{ scale: 0.985 }}
+                onClick={() => navigate(`/admin/request/${req.id}`)}
+                className={`flex flex-col gap-2.5 rounded-[22px] border border-[#DDE8DF] p-5 text-left transition-shadow hover:shadow-[0_12px_28px_-14px_rgba(16,45,36,0.16)] cursor-pointer ${
+                  isHighlighted ? 'bg-[#E3F5CE]' : 'bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[16px] font-bold text-[#102D24]">
+                    {req.orgName}
+                  </span>
+                  <StatusBadge tone={badgeTone}>{req.status}</StatusBadge>
+                </div>
+                <p className="text-[13px] leading-relaxed text-[#52665D]">
+                  {req.summary}
+                </p>
+                <div className="mt-auto hidden pt-2 text-[12px] font-bold text-[#00543B] md:block">
+                  Open review →
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+
+        <div className="mt-auto flex flex-col gap-2.5 pt-8 md:hidden">
+          <Button
+            variant="primary"
+            onClick={() => navigate(`/admin/request/${nextPending.id}`)}
+          >
+            Review next pending request
+          </Button>
+          <Button variant="outline" onClick={() => navigate('/login')}>
+            Sign out
+          </Button>
+        </div>
+      </main>
+    </PageTransition>
+  );
+};
+
+export const AdminRequestDetailsPage: React.FC = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { adminRequests, updateAdminRequest, showToast } = useApp();
+  const req = adminRequests.find((r) => r.id === id) ?? adminRequests[0];
+
+  const handleDecision = (status: 'Approved' | 'Rejected') => {
+    updateAdminRequest(req.id, status);
+    showToast(
+      status === 'Approved'
+        ? `${req.orgName} approved!`
+        : `${req.orgName} request rejected`
+    );
+    navigate('/admin');
+  };
+
+  return (
+    <PageTransition className="flex flex-col pb-10">
+      <TopBar
+        title="Requests"
+        onBack={() => navigate('/admin')}
+        right={
+          <span className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[10px] font-bold text-[#00543B]">
+            ADMIN
+          </span>
+        }
+      />
+
+      <main className="flex flex-1 flex-col px-5 pt-2 md:mx-auto md:w-full md:max-w-[1040px] md:px-8">
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
+          <div className="lg:col-span-7 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
+            <h1 className="font-display text-[32px] leading-none text-[#102D24] md:text-[38px]">
+              {req.orgName.toUpperCase()}
+            </h1>
+            <p className="mt-2 text-[14px] leading-snug text-[#52665D]">
+              Verify organization details before approving organizer privileges.
+            </p>
+
+            <div className="mt-5 flex flex-col gap-3">
+              <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[14px] font-bold text-[#102D24]">Organization Details</p>
+                  <StatusBadge tone="confirmed">Verified</StatusBadge>
+                </div>
+                <p className="mt-2 text-[13px] leading-relaxed text-[#52665D]">
+                  Reg ID: {req.regId} · Domain verified: {req.domain} · {req.orgType}
+                </p>
+              </div>
+
+              <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
+                <p className="text-[14px] font-bold text-[#102D24]">Primary Contact</p>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[#52665D]">
+                  {req.contactName} · {req.email} · {req.phone}
+                </p>
+              </div>
+
+              <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
+                <p className="text-[14px] font-bold text-[#102D24]">
+                  Planned Volunteer Activity
+                </p>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[#52665D]">
+                  {req.plannedActivity}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-2.5 lg:col-span-5 lg:mt-0 lg:sticky lg:top-8 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
+            <h2 className="hidden lg:block font-display text-[24px] leading-none text-[#102D24] mb-1">
+              DECISION
+            </h2>
+            <p className="hidden lg:block text-[13px] font-medium text-[#52665D] mb-3">
+              Current status: <strong className="text-[#102D24]">{req.status}</strong>
+            </p>
+            <Button variant="primary" onClick={() => handleDecision('Approved')}>
+              Approve organizer account
+            </Button>
+            <Button variant="danger" onClick={() => handleDecision('Rejected')}>
+              Reject request
+            </Button>
+          </div>
+        </div>
+      </main>
+    </PageTransition>
+  );
+};
