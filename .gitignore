@@ -7,3 +7,5 @@ __pycache__/
 # Keep them local; don't push to GitHub.
 data/
 
+
+supabase/.temp/
