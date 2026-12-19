@@ -1,0 +1,9 @@
+backend/.env
+.env
+backend/.venv/
+*.pyc
+__pycache__/
+# PII: the Tekwill CSVs carry real names and phone numbers.
+# Keep them local; don't push to GitHub.
+data/
+
