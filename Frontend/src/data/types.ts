@@ -40,6 +40,8 @@ export interface EventItem {
   slug: string;
   title: string;
   published: boolean;
+  /** The caller may manage it. */
+  mine: boolean;
   ended: boolean;
   startsAt: string;
   startDate: string;

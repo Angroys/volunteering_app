@@ -24,14 +24,14 @@ const sendPhoto = async (file: File) => {
 export const EventFormPage: React.FC = () => {
   const navigate = useNavigate();
   // The draft survives the trip to the meeting point page.
-  const { draft, setDraft, setActiveEvent, act, events } = useApp();
+  const { draft, setDraft, setActiveEvent, act, managed } = useApp();
   const { id: editId = '' } = useParams();
   const [busy, setBusy] = useState(false);
 
   // Start from the saved event, unless we're coming back from the map with changes.
   useEffect(() => {
     if (draft.id === editId) return;
-    const ev = events.find((e) => e.id === editId);
+    const ev = managed.find((e) => e.id === editId);
     setDraft(null);
     if (ev) {
       setDraft({
@@ -39,7 +39,7 @@ export const EventFormPage: React.FC = () => {
         adultsOnly: ev.minAge !== null, street: ev.street, landmark: ev.landmark, x: ev.mapPin.x, y: ev.mapPin.y, lat: ev.lat, lng: ev.lng,
       });
     }
-  }, [draft.id, editId, events, setDraft]);
+  }, [draft.id, editId, managed, setDraft]);
 
   const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

@@ -12,9 +12,9 @@ import { tr } from '../../i18n/tr';
 
 export const OrganizerHomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { events, joinRequests, notifications } = useApp();
+  const { managed, joinRequests, notifications } = useApp();
   const { t } = useI18n();
-  const [primary, ...secondary] = events;
+  const [primary, ...secondary] = managed;
 
   return (
     <PageTransition className="pb-32 md:pb-12">
@@ -35,7 +35,7 @@ export const OrganizerHomePage: React.FC = () => {
               {t('org.myEvents')}
             </h1>
             <span className="text-[14px] font-bold tracking-[-0.02em] text-[#52665D]">
-              {tr('{0} upcoming', events.filter((e) => !e.ended).length)}
+              {tr('{0} upcoming', managed.filter((e) => !e.ended).length)}
             </span>
           </div>
           <Button

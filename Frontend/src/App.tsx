@@ -107,9 +107,9 @@ const useRedirect = (pathname: string): string | null => {
   if (/^\/volunteer\/event\//.test(pathname) && !app.events.some((e) => e.id === id)) return '/volunteer';
   if (/^\/volunteer\/qr\//.test(pathname) && !app.myShifts.some((m) => m.shift.id === id)) return '/volunteer/my-events';
   if (/^\/volunteer\/help$/.test(pathname) && !app.upcoming.length) return '/volunteer/my-events';
-  if (/^\/organizer\/event\//.test(pathname) && !app.events.some((e) => e.id === id)) return '/organizer';
+  if (/^\/organizer\/event\//.test(pathname) && !app.managed.some((e) => e.id === id)) return '/organizer';
   if (/^\/organizer\/(shifts?|import|auto-assign|attendance|schedule|coordinators|scan|event)(\/|$)/.test(pathname) && !app.activeEvent) return '/organizer';
-  if (/^\/organizer\/shift\//.test(pathname) && id !== 'new' && !app.shifts.some((s) => s.id === id)) return '/organizer/shifts';
+  if (/^\/organizer\/shift\//.test(pathname) && id !== 'new' && !app.managed.some((e) => e.shifts.some((s) => s.id === id))) return '/organizer/shifts';
   if (/^\/organizer\/volunteer\//.test(pathname) && !app.volunteers.some((v) => v.id === id)) return '/organizer/volunteers';
   if (/^\/coordinator\/(team|scan|replacement|handover|assigned-shift)/.test(pathname) && !app.currentShift) return '/coordinator';
   if (/^\/admin\/request\//.test(pathname) && !app.accessRequests.some((r) => r.id === id)) return '/admin';

@@ -1,5 +1,18 @@
 /** English text: [Russian, Romanian]. For texts that aren't in translations.ts. */
 export const PHRASES: Record<string, [string, string]> = {
+  "Organizers": ["Организаторы", "Organizatori"],
+  "ORGANIZERS": ["ОРГАНИЗАТОРЫ", "ORGANIZATORI"],
+  "Created the event": ["Создатель события", "A creat evenimentul"],
+  "Organizer’s email": ["Почта организатора", "Emailul organizatorului"],
+  "Add organizer": ["Добавить организатора", "Adaugă organizator"],
+  "Organizer added": ["Организатор добавлен", "Organizator adăugat"],
+  "Organizer removed": ["Организатор удалён", "Organizator eliminat"],
+  "You no longer manage this event": ["Вы больше не управляете этим событием", "Nu mai gestionezi acest eveniment"],
+  "no organizer has this email": ["Нет организатора с такой почтой", "Niciun organizator nu are acest email"],
+  "this organizer is already on the event": ["Этот организатор уже добавлен к событию", "Acest organizator este deja la eveniment"],
+  "the creator can’t be removed": ["Создателя события нельзя удалить", "Creatorul evenimentului nu poate fi eliminat"],
+  "No volunteers yet": ["Волонтёров пока нет", "Încă nu sunt voluntari"],
+  "People appear here when they ask to join your events or you import them.": ["Здесь появятся люди, которые попросятся на ваши события или которых вы импортируете.", "Aici apar oamenii care cer să participe la evenimentele tale sau pe care îi imporți."],
   "More photos": ["Ещё фото", "Mai multe poze"],
   "Add photos": ["Добавить фото", "Adaugă poze"],
   "Event photo {0}": ["Фото события {0}", "Poza evenimentului {0}"],

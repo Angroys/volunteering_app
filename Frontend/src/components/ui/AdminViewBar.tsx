@@ -26,7 +26,7 @@ export const showsViewBar = (mine: UserRole, shown: UserRole): shown is ViewRole
 /** Which event the coordinator pages are about. Organizers and admins get to choose. */
 const CoordinatorEventPick: React.FC = () => {
   const navigate = useNavigate();
-  const { events, ownLed, coordinatorEvent, setCoordinatorEvent } = useApp();
+  const { managed, ownLed, coordinatorEvent, setCoordinatorEvent } = useApp();
   return (
     <Pick
       label={tr('Event')}
@@ -34,7 +34,7 @@ const CoordinatorEventPick: React.FC = () => {
       onChange={(e) => { setCoordinatorEvent(e.target.value || null); navigate('/coordinator'); }}
     >
       <option value="" disabled={!ownLed.length}>{ownLed.length ? tr('My own shifts') : tr('Choose an event')}</option>
-      {events.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
+      {managed.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
     </Pick>
   );
 };

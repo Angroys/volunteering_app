@@ -84,8 +84,8 @@ Both the frontend and the API run on Vercel. People sign in with Supabase Auth. 
 | Public | Published schedule with first names and last initials, coverage and total hours. No contact details. |
 | Volunteer | Their own profile, shifts and pass |
 | Coordinator | Their own shifts, and the phone numbers of people on them |
-| Organizer | Events, volunteers with contact details, exports |
-| Admin | The same as an organizer, plus organizer approvals |
+| Organizer | Own events (created or added to), their volunteers with contact details, exports |
+| Admin | All events and all people, plus organizer approvals |
 
 Names, contacts, age, availability, messages, notifications and access requests are encrypted in Relay's own tables. The key stays in Supabase Vault. Supabase Auth keeps the sign-in email and the details given at sign-up. Admins sign in with a second step from an authenticator app. Imports need confirmation that the people on the list agreed to share their details. Everyone can download or delete their own data.
 

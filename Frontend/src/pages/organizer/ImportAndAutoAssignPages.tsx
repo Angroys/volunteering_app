@@ -101,6 +101,11 @@ export const VolunteersListPage: React.FC = () => {
           </div>
         ))}
 
+        {volunteers.length === 0 ? (
+          <div className="mt-4">
+            <Empty icon="groups" title={tr('No volunteers yet')}>{tr('People appear here when they ask to join your events or you import them.')}</Empty>
+          </div>
+        ) : (
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody here.')}</p>}
           {filtered.map((v) => (
@@ -122,6 +127,7 @@ export const VolunteersListPage: React.FC = () => {
             </button>
           ))}
         </div>
+        )}
 
         <div className="mt-5">
           <Button variant="primary" onClick={() => navigate('/organizer/import')}>

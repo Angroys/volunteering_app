@@ -35,7 +35,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
   const [params] = useSearchParams();
-  const { shifts, currentShift, nextShift, activeEvent, refresh, showToast } = useApp();
+  const { shifts, managed, currentShift, nextShift, activeEvent, refresh, showToast } = useApp();
 
   const [mode, setMode] = useState<'in' | 'out'>('in');
   const [step, setStep] = useState<'scan' | 'checked-in' | 'checked-out' | 'help' | 'duplicate'>(
@@ -44,7 +44,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   const [result, setResult] = useState<ScanResult | null>(null);
 
   const shift =
-    shifts.find((s) => s.id === params.get('shift')) ??
+    (role === 'organizer' ? managed.flatMap((e) => e.shifts) : shifts).find((s) => s.id === params.get('shift')) ??
     (role === 'organizer' ? activeEvent?.shifts[0] : context === 'incoming' ? nextShift : currentShift);
   if (!shift) return <Navigate to={role === 'organizer' ? '/organizer/shifts' : '/coordinator'} replace />;
 

@@ -34,6 +34,8 @@ interface ApiEvent {
   id: string; slug: string; name: string; description: string | null; starts_at: string; ends_at: string;
   city: string; street: string | null; landmark: string | null; address: string | null; image: string | null; photos?: string[];
   min_age: number | null; map_x: number; map_y: number; lat: number | null; lng: number | null; published_at: string | null; shifts: ApiShift[];
+  /** The caller may manage it. */
+  mine?: boolean;
 }
 interface ApiAssignment {
   shift_id: string; status: 'planned' | 'present' | 'late' | 'absent' | 'may_have_left';
@@ -156,6 +158,7 @@ function toEvent(e: ApiEvent): EventItem {
     slug: e.slug,
     title: e.name,
     published: !!e.published_at,
+    mine: e.mine ?? true,
     ended: new Date(e.ends_at) < new Date(),
     startsAt: e.starts_at,
     startDate: isoDay(e.starts_at),
@@ -203,6 +206,7 @@ export const countOnSite = (team: TeamMember[]) => team.filter(onSite).length;
 
 function buildView(d: Data, activeEventId: string | null, coordinatorEventId: string | null) {
   const events = d.events.map(toEvent).sort((a, b) => Number(a.ended) - Number(b.ended));
+  const managed = events.filter((e) => e.mine);
   const shifts = events.flatMap((e) => e.shifts);
   const shiftById = new Map(shifts.map((s) => [s.id, s]));
 
@@ -269,7 +273,7 @@ function buildView(d: Data, activeEventId: string | null, coordinatorEventId: st
 
   // Coordinator: the shift running now, else the next one, else the last one.
   // Organizers and admins can look at a whole event this way. The server still decides what they may do.
-  const coordinatorEvent = me.role === 'admin' || me.role === 'organizer' ? events.find((e) => e.id === coordinatorEventId) ?? null : null;
+  const coordinatorEvent = me.role === 'admin' || me.role === 'organizer' ? managed.find((e) => e.id === coordinatorEventId) ?? null : null;
   const ownLed = shifts.filter((s) => s.coordinatorId === me.id).sort(byStart);
   const myLed = coordinatorEvent ? [...coordinatorEvent.shifts].sort(byStart) : ownLed;
   const currentShift = myLed.find((s) => !s.ended) ?? myLed[myLed.length - 1] ?? null;
@@ -322,6 +326,8 @@ function buildView(d: Data, activeEventId: string | null, coordinatorEventId: st
     sharesEvents: d.me.settings.share_events,
     /** What became of my requests to join, by shift. */
     myRequests: new Map(d.joins.map((j) => [j.shift_id, j.status])),
+    /** Events I created or was added to; all of them for admins. The organizer pages show only these. */
+    managed,
     me, events, shifts, myShifts, roster, volunteers, coordinators, myLed, currentShift, nextShift,
     messages, notifications, accessRequests, swaps,
     /** Shifts I am the coordinator of, whatever event an admin is looking at. */
@@ -329,7 +335,7 @@ function buildView(d: Data, activeEventId: string | null, coordinatorEventId: st
     /** The event an admin chose to see as its coordinator. */
     coordinatorEvent,
     /** The event the organizer pages work on. */
-    activeEvent: events.find((e) => e.id === activeEventId) ?? events[0] ?? null,
+    activeEvent: managed.find((e) => e.id === activeEventId) ?? managed[0] ?? null,
     upcoming: myShifts.filter((m) => !m.shift.ended && !m.checkOut),
     completed: myShifts.filter((m) => m.shift.ended || m.checkOut).reverse(),
   };
@@ -388,7 +394,7 @@ interface AppContextValue extends View {
   setPref: (topic: string, on: boolean) => void;
 }
 
-const EMPTY = { me: null, events: [], shifts: [], myShifts: [], roster: [], volunteers: [], coordinators: [],
+const EMPTY = { me: null, events: [], managed: [], shifts: [], myShifts: [], roster: [], volunteers: [], coordinators: [],
   myLed: [], ownLed: [], coordinatorEvent: null, currentShift: null, nextShift: null, messages: {}, notifications: [], accessRequests: [], swaps: [],
   splits: [], joinRequests: [], matches: [], friends: [], friendRequests: [], myRequests: new Map(),
   activeEvent: null, upcoming: [], completed: [] } as unknown as View; // pages render only once status is "ready"

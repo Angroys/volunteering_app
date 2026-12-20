@@ -47,6 +47,8 @@ def keys():
 
 @pytest.fixture(scope="session")
 def user(keys):
+    base = []  # a hidden event of the first organizer, so they see the people made after it
+
     def make(name, role=None, proven=True, **meta):
         email = f"{name}-{TAG}@example.com".lower()
         svc = {"apikey": keys["SERVICE_ROLE_KEY"], "Authorization": f"Bearer {keys['SERVICE_ROLE_KEY']}"}
@@ -59,7 +61,12 @@ def user(keys):
         if proven:  # as if they had opened the confirmation letter
             with psycopg.connect(DB) as c:
                 c.execute("update auth.users set confirmation_sent_at = now() where email = %s", (email,))
-        return login(name)
+        h, me = login(name)
+        if role == "organizer" and not base:
+            base.append(_base_event(email))
+        elif role is None and base:
+            _link(base[0], me["self"]["id"])
+        return h, me
 
     def login(name):
         r = httpx.post(f"{AUTH}/token?grant_type=password", headers={"apikey": keys["ANON_KEY"]},
@@ -71,6 +78,16 @@ def user(keys):
         return h, me.json()
     make.login = login
     return make
+
+
+def _base_event(email):
+    return _db("""insert into public.events(slug, name, starts_at, ends_at, owner_user_id)
+        select %s, %s, now() + interval '300 days', now() + interval '301 days', id from auth.users where email = %s
+        returning id""", (f"base-{TAG}", f"Base {TAG}", email))[0][0]
+
+
+def _link(event, vid):
+    _db("insert into public.event_volunteers(event_id, volunteer_id) values (%s, %s) on conflict do nothing", (event, vid))
 
 
 @pytest.fixture(scope="session")
@@ -186,6 +203,9 @@ def test_invite_then_accept(world):
                                   "starts_at": (world["now"] + timedelta(hours=4)).isoformat(),
                                   "ends_at": (world["now"] + timedelta(hours=6)).isoformat()}
     sid = api.post("/organizer/shifts", headers=world["org"], json=body).json()["id"]
+    with psycopg.connect(DB) as conn:  # a coordinator picks from the people of that event
+        conn.execute("insert into public.event_volunteers(event_id, volunteer_id) values (%s, %s) on conflict do nothing",
+                     (world["event"]["id"], world["vol2_id"]))
     c = api.get(f"/staff/shifts/{sid}/candidates", headers=world["coord"])
     assert c.status_code == 200, c.text
     ids = {x["id"] for x in c.json()["candidates"]}

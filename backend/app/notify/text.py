@@ -12,6 +12,7 @@ TITLES: dict[str, tuple[str, str]] = {
     "Shift tomorrow: {}": ("Смена завтра: {}", "Tură mâine: {}"),
     "You were assigned: {}": ("Вас назначили: {}", "Ai fost alocat: {}"),
     "Can you help? {}": ("Можете помочь? {}", "Poți ajuta? {}"),
+    "You now help run an event: {}": ("Теперь вы тоже ведёте событие: {}", "Acum te ocupi și tu de evenimentul: {}"),
     "Cancelled: {}": ("Отменено: {}", "Anulat: {}"),
     "You run a shift: {}": ("Вы ведёте смену: {}", "Coordonezi o tură: {}"),
     "Not enough people: {}": ("Не хватает людей: {}", "Nu sunt destui oameni: {}"),

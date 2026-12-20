@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
+import { Input } from '../../components/ui/Input';
 import { api } from '../../lib/api';
 import type { CoordinatorRecord, ShiftItem } from '../../data/types';
 import { shiftBody } from './ShiftPages';
@@ -12,11 +13,74 @@ import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { countOnSite, useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
 
+interface Organizer { id: string; name: string; email: string; owner: boolean; me: boolean }
+
+/** Who manages the event. Anyone here can add another organizer. */
+const OrganizersSheet: React.FC<{ eventId: string; open: boolean; onClose: () => void }> = ({ eventId, open, onClose }) => {
+  const navigate = useNavigate();
+  const { act, showToast } = useApp();
+  const [organizers, setOrganizers] = React.useState<Organizer[] | null>(null);
+  const [email, setEmail] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const path = `/organizer/events/${eventId}/organizers`;
+
+  const load = React.useCallback(
+    () => api<{ organizers: Organizer[] }>(path)
+      .then((r) => setOrganizers(r.organizers))
+      .catch((e: Error) => showToast(e.message, true)),
+    [path, showToast]
+  );
+  useEffect(() => { if (open) void load(); }, [open, load]);
+
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    if (await act(() => api(path, { body: { email: email.trim() } }), tr('Organizer added'))) {
+      setEmail('');
+      await load();
+    }
+    setBusy(false);
+  };
+  const remove = async (o: Organizer) => {
+    setBusy(true);
+    const ok = await act(() => api(`${path}/${o.id}`, { method: 'DELETE' }), o.me ? tr('You no longer manage this event') : tr('Organizer removed'));
+    if (ok && o.me) return navigate('/organizer');
+    if (ok) await load();
+    setBusy(false);
+  };
+
+  return (
+    <BottomSheet open={open} onClose={onClose} title={tr('ORGANIZERS')}>
+      <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+        {!organizers && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Loading…')}</p>}
+        {organizers?.map((o) => (
+          <div key={o.id} className="flex items-center justify-between gap-3 py-4">
+            <div className="min-w-0">
+              <p className="break-words text-[15px] font-bold text-[#102D24]">{o.name}{o.me && ` (${tr('You')})`}</p>
+              <p className="break-words text-[13px] font-medium text-[#52665D]">{o.email}</p>
+              {o.owner && <p className="text-[13px] font-medium text-[#00543B]">{tr('Created the event')}</p>}
+            </div>
+            {!o.owner && (
+              <Button size="sm" variant="outline" fullWidth={false} className="shrink-0" disabled={busy} aria-label={tr('Remove {0}', o.name)} onClick={() => remove(o)}>
+                {tr('Remove')}
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+      <form onSubmit={add} className="mt-4 flex flex-col gap-2.5">
+        <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={tr('Organizer’s email')} aria-label={tr('Organizer’s email')} />
+        <Button type="submit" variant="primary" disabled={busy || !email.trim()}>{tr('Add organizer')}</Button>
+      </form>
+    </BottomSheet>
+  );
+};
+
 export const EventDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { me, events, roster, setActiveEvent, setCoordinatorEvent, act, joinRequests } = useApp();
-  const ev = events.find((e) => e.id === id)!;
+  const { me, managed, roster, setActiveEvent, setCoordinatorEvent, act, joinRequests } = useApp();
+  const ev = managed.find((e) => e.id === id)!;
 
   // The pages linked from here work on this event.
   useEffect(() => setActiveEvent(ev.id), [ev.id, setActiveEvent]);
@@ -25,6 +89,7 @@ export const EventDashboardPage: React.FC = () => {
   const checkedInCount = countOnSite(team);
   const short = ev.shifts.filter((s) => !s.ended && s.registered < s.min).length;
   const [deleting, setDeleting] = React.useState(false);
+  const [organizersOpen, setOrganizersOpen] = React.useState(false);
   const unpublish = () =>
     act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'DELETE' }), tr('Back to draft. Volunteers can’t see it now.'));
   const remove = async () => {
@@ -50,6 +115,7 @@ export const EventDashboardPage: React.FC = () => {
       meta: `${new Set(ev.shifts.flatMap((s) => s.coordinatorId ?? [])).size}`,
       to: '/organizer/coordinators',
     },
+    { icon: 'group', label: tr('Organizers'), meta: '', to: null },
     { icon: 'fact_check', label: tr('Attendance & hours'), meta: '', to: '/organizer/attendance' },
     { icon: 'public', label: tr('Public schedule'), meta: ev.published ? tr('Live') : tr('Preview'), to: '/organizer/schedule' },
   ];
@@ -116,7 +182,7 @@ export const EventDashboardPage: React.FC = () => {
                 key={r.label}
                 type="button"
                 whileTap={{ scale: 0.985 }}
-                onClick={() => navigate(r.to)}
+                onClick={() => (r.to ? navigate(r.to) : setOrganizersOpen(true))}
                 className="flex items-center gap-3.5 py-3 text-left md:rounded-[18px] md:border md:border-[#DDE8DF] md:bg-[#F3F8F0]/55 md:p-4 md:hover:bg-[#E3F5CE]/45 transition-colors cursor-pointer"
               >
                 <div className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
@@ -153,6 +219,7 @@ export const EventDashboardPage: React.FC = () => {
           </div>
         </div>
       </main>
+      <OrganizersSheet eventId={ev.id} open={organizersOpen} onClose={() => setOrganizersOpen(false)} />
       <ConfirmSheet open={deleting} onClose={() => setDeleting(false)} title={tr('DELETE EVENT?')} confirm={tr('Delete event')} keep={tr('Keep event')} onConfirm={remove}>
         {tr('{0} and its {1} [shift|shifts] are removed, and everyone on them is told. This can’t be undone.', ev.title, ev.totalShifts)}
       </ConfirmSheet>

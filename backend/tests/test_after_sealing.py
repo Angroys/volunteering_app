@@ -48,6 +48,8 @@ def keys():
 @pytest.fixture(scope="module")
 def user(keys):
     """Makes a signed-in person: (headers, volunteer id). No letter was sent, as on the live project."""
+    base = []  # a hidden event of the first organizer, so they see the people made after it
+
     def make(name, role=None, **meta):
         svc = {"apikey": keys["SERVICE_ROLE_KEY"], "Authorization": f"Bearer {keys['SERVICE_ROLE_KEY']}"}
         body = {"email": _mail(name), "password": PASSWORD, "email_confirm": True,
@@ -56,7 +58,12 @@ def user(keys):
             body["app_metadata"] = {"role": role}
         r = httpx.post(f"{AUTH}/admin/users", headers=svc, json=body)
         assert r.status_code == 200, r.text
-        return login(name)[:2]
+        h, vid = login(name)[:2]
+        if role == "organizer" and not base:
+            base.append(_base_event(_mail(name)))
+        elif role is None and base:
+            _link(base[0], vid)
+        return h, vid
 
     def login(name):
         r = httpx.post(f"{AUTH}/token?grant_type=password", headers={"apikey": keys["ANON_KEY"]},
@@ -67,6 +74,7 @@ def user(keys):
         assert me.status_code == 200, me.text
         return h, me.json()["self"]["id"], me.json()["role"]
     make.login = login
+    make.base = base
     return make
 
 
@@ -77,6 +85,16 @@ def world(user):
     user("Otto", "coordinator")
     vol, vol_id = user("Vito")
     return dict(org=org, coord=coord, coord_id=coord_id, vol=vol, vol_id=vol_id)
+
+
+def _base_event(email):
+    return _db("""insert into public.events(slug, name, starts_at, ends_at, owner_user_id)
+        select %s, %s, now() + interval '300 days', now() + interval '301 days', id from auth.users where email = %s
+        returning id""", (f"base-{TAG}", f"Base {TAG}", email))[0][0]
+
+
+def _link(event, vid):
+    _db("insert into public.event_volunteers(event_id, volunteer_id) values (%s, %s) on conflict do nothing", (event, vid))
 
 
 def _mail(name):
@@ -163,6 +181,7 @@ def test_auto_assign_picks_the_same_people(world, user):
 def test_auto_assign_leaves_out_started_shifts_and_staff(world, user):
     _, ada = user("Adaline")
     _available(world, ada, "00:00", "23:59")
+    _link(user.base[0], world["coord_id"])  # left out for being staff, not for being a stranger
     _available(world, world["coord_id"], "00:00", "23:59")
     ev = _event(world, "Started")
     ahead = _shift(world, ev, "Ahead", "09:00", "10:00", cap=5000)
@@ -208,7 +227,10 @@ def test_candidates_decrypt_each_value_once(world, user):
     (_, fits), (_, outside), (_, unknown) = user("Fits"), user("Outside"), user("Unknown")
     _available(world, fits, "08:00", "20:00")
     _available(world, outside, "18:00", "20:00")
-    s = _shift(world, _event(world, "Cands"), "Desk", "09:00", "11:00", coordinator=world["coord_id"])
+    ev = _event(world, "Cands")
+    for vid in (fits, outside, unknown):  # a coordinator picks from the people of that event
+        _db("insert into public.event_volunteers(event_id, volunteer_id) values (%s, %s)", (ev, vid))
+    s = _shift(world, ev, "Desk", "09:00", "11:00", coordinator=world["coord_id"])
     rows, n = _decrypts(_claims("Cleo", "coordinator"), "select id, first_name, fit from public.shift_candidates(%s)", (s,))
     fit = {str(r[0]): r[2] for r in rows}
     assert (fit[fits], fit[outside], fit[unknown]) == ("fits", "outside", "unknown")
@@ -230,7 +252,8 @@ def test_drafts_are_closed_to_direct_reads(world):
             "shift_coverage where shift_id in (select id from public.shifts where event_id = %s)"))
     vito, otto = _claims("Vito", "volunteer"), _claims("Otto", "coordinator")
     assert sees(vito) == sees(otto) == (0, 0, 0)
-    assert sees(_claims("Orla", "organizer")) == sees(_claims("Cleo", "coordinator")) == (1, 2, 2)
+    assert sees(_claims("Orla", "organizer")) == (1, 2, 2)
+    assert sees(_claims("Cleo", "coordinator")) == (1, 2, 1)  # coverage lists the shifts they run
     assert sees(_claims("Vito", "admin", "aal2")) == (1, 2, 2)
     assert sees(_claims("Vito", "admin", "aal1")) == (0, 0, 0)  # no second factor
 
@@ -241,7 +264,7 @@ def test_drafts_are_closed_to_direct_reads(world):
     assert sees(vito) == (0, 0, 0)
 
     assert api.post(f"/organizer/events/{ev}/publish", headers=world["org"]).status_code == 200
-    assert sees(vito) == sees(otto) == (1, 2, 2)
+    assert sees(vito) == sees(otto) == (1, 2, 0)  # the schedule is public, coverage is for those who run the shifts
 
 
 # Access requests -------------------------------------------------------------

@@ -14,9 +14,9 @@ import { tr } from '../../i18n/tr';
 /** The same app the way each role sees it. */
 const SwitchCard: React.FC = () => {
   const navigate = useNavigate();
-  const { events, activeEvent, setActiveEvent, setCoordinatorEvent } = useApp();
+  const { managed, activeEvent, setActiveEvent, setCoordinatorEvent } = useApp();
   const [picked, setPicked] = useState('');
-  const event = events.find((e) => e.id === picked) ?? activeEvent;
+  const event = managed.find((e) => e.id === picked) ?? activeEvent;
   return (
     <section className="mt-5 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-5 md:mt-7">
       <h2 className="font-display text-[22px] leading-none text-[#102D24]">{tr('SEE RELAY AS')}</h2>
@@ -25,7 +25,7 @@ const SwitchCard: React.FC = () => {
           <>
             <div className="min-w-0 lg:flex-1">
               <Select label={tr('Event')} value={event.id} onChange={(e) => setPicked(e.target.value)}>
-                {events.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
+                {managed.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-2.5 lg:flex-1">

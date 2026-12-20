@@ -72,8 +72,14 @@ def write_adapter_result(
             )
         with conn.cursor() as cur:
             vs = _upsert_volunteers(cur, result, purpose=purpose, retention=retention)
+            if event_id:
+                # Who the event's organizers may see, also without a shift.
+                cur.execute("""insert into public.event_volunteers(event_id, volunteer_id)
+                               select %s, v.id from sealed.volunteers v
+                                where v.dedupe_key in (select app_blind(k) from unnest(%s::text[]) k)
+                               on conflict do nothing""", (event_id, [v.key for v in result.volunteers]))
             ss = _upsert_shifts(cur, result, event_id)
-            as_ = _upsert_assignments(cur, result)
+            as_ = _upsert_assignments(cur, result, event_id)
         conn.commit()
     return WriteSummary(vs, ss, as_)
 
@@ -96,12 +102,19 @@ def _upsert_volunteers(cur, result: AdapterResult, *, purpose: str, retention: d
       now(), %(purpose)s, %(retention)s
     )
     on conflict (dedupe_key) do update set
-      first_name_enc = coalesce(excluded.first_name_enc, sealed.volunteers.first_name_enc),
-      last_name_enc  = coalesce(excluded.last_name_enc,  sealed.volunteers.last_name_enc),
-      phone_e164_enc = coalesce(excluded.phone_e164_enc, sealed.volunteers.phone_e164_enc),
-      phone_raw_enc = coalesce(excluded.phone_raw_enc, sealed.volunteers.phone_raw_enc),
-      email_enc = coalesce(excluded.email_enc, sealed.volunteers.email_enc),
-      age_enc   = coalesce(excluded.age_enc,   sealed.volunteers.age_enc),
+      -- someone with an account keeps their own details; a sheet only fills what is missing
+      first_name_enc = case when sealed.volunteers.auth_user_id is null then coalesce(excluded.first_name_enc, sealed.volunteers.first_name_enc)
+        else coalesce(sealed.volunteers.first_name_enc, excluded.first_name_enc) end,
+      last_name_enc = case when sealed.volunteers.auth_user_id is null then coalesce(excluded.last_name_enc, sealed.volunteers.last_name_enc)
+        else coalesce(sealed.volunteers.last_name_enc, excluded.last_name_enc) end,
+      phone_e164_enc = case when sealed.volunteers.auth_user_id is null then coalesce(excluded.phone_e164_enc, sealed.volunteers.phone_e164_enc)
+        else coalesce(sealed.volunteers.phone_e164_enc, excluded.phone_e164_enc) end,
+      phone_raw_enc = case when sealed.volunteers.auth_user_id is null then coalesce(excluded.phone_raw_enc, sealed.volunteers.phone_raw_enc)
+        else coalesce(sealed.volunteers.phone_raw_enc, excluded.phone_raw_enc) end,
+      email_enc = case when sealed.volunteers.auth_user_id is null then coalesce(excluded.email_enc, sealed.volunteers.email_enc)
+        else coalesce(sealed.volunteers.email_enc, excluded.email_enc) end,
+      age_enc = case when sealed.volunteers.auth_user_id is null then coalesce(excluded.age_enc, sealed.volunteers.age_enc)
+        else coalesce(sealed.volunteers.age_enc, excluded.age_enc) end,
       -- empty availability is null here, so an unreadable cell doesn't wipe times an organizer fixed by hand
       availability_enc = coalesce(excluded.availability_enc, sealed.volunteers.availability_enc),
       availability_raw_enc = coalesce(excluded.availability_raw_enc, sealed.volunteers.availability_raw_enc),
@@ -146,6 +159,7 @@ def _upsert_shifts(cur, result: AdapterResult, event_id: str | None = None) -> i
       ends_at   = excluded.ends_at,
       min_headcount = greatest(public.shifts.min_headcount, excluded.min_headcount),
       max_headcount = greatest(public.shifts.max_headcount, excluded.max_headcount)
+      where public.shifts.event_id is not distinct from excluded.event_id
     """
     n = 0
     for s in result.shifts:
@@ -165,7 +179,7 @@ def _upsert_shifts(cur, result: AdapterResult, event_id: str | None = None) -> i
     return n
 
 
-def _upsert_assignments(cur, result: AdapterResult) -> int:
+def _upsert_assignments(cur, result: AdapterResult, event_id: str | None = None) -> int:
     # Resolve the dedupe_key strings to the real UUIDs the tables use. A shift
     # that is already full is skipped; the trigger would abort the whole import.
     sql = """
@@ -174,13 +188,14 @@ def _upsert_assignments(cur, result: AdapterResult) -> int:
       from public.shifts s
       join sealed.volunteers v on v.dedupe_key = app_blind(%(volunteer_key)s)
      where s.dedupe_key = %(shift_key)s
+       and s.event_id is not distinct from %(event_id)s::uuid
        and (s.max_headcount is null or s.max_headcount >
             (select count(*) from public.assignments a where a.shift_id = s.id and a.split_with is null))
     on conflict do nothing
     """
     n = 0
     for a in result.assignments:
-        cur.execute(sql, {"shift_key": a.shift_key, "volunteer_key": a.volunteer_key})
+        cur.execute(sql, {"shift_key": a.shift_key, "volunteer_key": a.volunteer_key, "event_id": event_id})
         n += cur.rowcount
     return n
 

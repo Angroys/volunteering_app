@@ -510,7 +510,7 @@ def cancel_swap(swap_id: UUID, c: Signed) -> dict[str, str]:
 
 
 # -------------------------------------------------------------------------
-# COORDINATOR (own shifts) AND ORGANIZER (all shifts)
+# COORDINATOR (own shifts) AND ORGANIZER (shifts of own events)
 # -------------------------------------------------------------------------
 class ScanIn(BaseModel):
     token: str
@@ -691,8 +691,7 @@ def _event_args(b: EventIn) -> dict[str, Any]:
 
 def _name_is_free(conn: psycopg.Connection, name: str, event_id: UUID | None = None) -> None:
     """Shifts and reports still refer to events by name."""
-    if conn.execute("select 1 from public.events where name = %s and id is distinct from %s",
-                    (name, event_id)).fetchone():
+    if conn.execute("select public.event_name_taken(%s, %s) as taken", (name, event_id)).fetchone()["taken"]:
         raise HTTPException(409, "an event with this name already exists")
 
 
@@ -739,6 +738,26 @@ def update_event(event_id: UUID, body: EventIn, c: Organizer) -> dict[str, Any]:
 @app.delete("/organizer/events/{event_id}")
 def delete_event(event_id: UUID, c: Organizer) -> dict[str, str]:
     _all(c, "select public.delete_event(%s)", (event_id,))
+    return {"status": "ok"}
+
+
+class OrganizerIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+@app.get("/organizer/events/{event_id}/organizers")
+def event_organizers(event_id: UUID, c: Organizer) -> dict[str, Any]:
+    return {"organizers": _all(c, "select * from public.list_event_organizers(%s)", (event_id,))}
+
+
+@app.post("/organizer/events/{event_id}/organizers")
+def add_organizer(event_id: UUID, body: OrganizerIn, c: Organizer) -> dict[str, str]:
+    return {"name": _scalar(c, "select public.add_event_organizer(%s, %s)", (event_id, body.email))}
+
+
+@app.delete("/organizer/events/{event_id}/organizers/{user_id}")
+def remove_organizer(event_id: UUID, user_id: UUID, c: Organizer) -> dict[str, str]:
+    _all(c, "select public.remove_event_organizer(%s, %s)", (event_id, user_id))
     return {"status": "ok"}
 
 
@@ -827,8 +846,7 @@ def volunteers(c: Organizer) -> dict[str, Any]:
 
 @app.put("/organizer/volunteers/{volunteer_id}/availability")
 def set_availability(volunteer_id: UUID, body: list[SlotIn], c: Organizer) -> dict[str, str]:
-    if not _all(c, "update public.volunteers set availability = %s where id = %s returning id",
-                (_slots(body), volunteer_id)):
+    if not _scalar(c, "select public.set_volunteer_availability(%s, %s)", (volunteer_id, _slots(body))):
         raise HTTPException(404, "volunteer not found")
     return {"status": "ok"}
 
@@ -862,10 +880,7 @@ def link_import(body: LinkIn, c: Organizer) -> dict[str, str]:
 
 @app.get("/organizer/coordinators")
 def coordinators(c: Organizer) -> dict[str, Any]:
-    return {"coordinators": _all(c, """
-        select v.id, v.first_name, v.last_name
-          from public.staff_volunteers() s join public.volunteers v on v.id = s.id
-         where s.role = 'coordinator' order by 2, 3""")}
+    return {"coordinators": _all(c, "select * from public.coordinator_list()")}
 
 
 @app.post("/organizer/assign")
@@ -1048,18 +1063,23 @@ def import_commit(
     with connect(c) as conn:
         ev = conn.execute(
             f"select id, name, (starts_at at time zone '{TZ}')::date as day, "
-            f"(ends_at at time zone '{TZ}')::date as last_day from public.events where id = %s",
+            f"(ends_at at time zone '{TZ}')::date as last_day from public.events "
+            "where id = %s and public.manages_event(id)",
             (event_id,)).fetchone()
         # People who already have a record under another key (signed up in the
         # app, for example) keep it instead of getting a second one.
         known = {row["email"]: row["dedupe_key"] for row in conn.execute(
-            "select email, dedupe_key from public.known_emails()")}
+            "select email, dedupe_key from public.known_emails(%s)",
+            ([v.email.strip().lower() for v in r.volunteers if v.email],))}
     if ev is None:
         raise HTTPException(404, "event not found")
 
     rekey = _rekey(r.volunteers, known)
     for v in r.volunteers:
         v.key = rekey.get(v.key, v.key)
+        if v.key.startswith("name:"):  # a bare name is no proof it's the same person as at another event
+            rekey[v.key] = f"{ev['id']}:{v.key}"
+            v.key = rekey[v.key]
     r.event = ev["name"]
     for s in r.shifts:
         s.key, s.event = f"{ev['id']}:{s.key}", ev["name"]
