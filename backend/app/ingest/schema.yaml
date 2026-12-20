@@ -62,6 +62,12 @@ fields:
       - role
       - activity
       - sarcina
+      - activitate
+      - activitati
+      - functie
+      - functia
+      - atributii
+      - post
       - задача
       - роль
   description:
@@ -75,6 +81,10 @@ fields:
   time_range:
     aliases:
       - interval orar
+      - ora
+      - orele
+      - tura
+      - schimb
       - interval
       - orar
       - time
@@ -89,6 +99,10 @@ fields:
       - nr necesar de persoane
       - nr. necesar de persoane
       - numar de persoane
+      - nr voluntari
+      - nr de voluntari
+      - numar de voluntari
+      - voluntari necesari
       - numar persoane
       - nr. persoane
       - nr persoane

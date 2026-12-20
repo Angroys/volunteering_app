@@ -16,7 +16,7 @@ def test_unrelated_column_is_ignored(header):
 
 @pytest.mark.parametrize("header,field", [
     ("Sală", "room"), ("Sala / Loc", "room"), ("Locație", "room"), ("Nr. de contact", "phone"), ("Nr contact voluntar", "phone"),
-    ("Responsabilități", "task"), ("Interval orar", "time_range"), ("Număr de persoane", "headcount"), ("E-mail", "email"), ("Disponibilitate", "availability"),
+    ("Responsabilități", "task"), ("Activitate", "task"), ("Funcție", "task"), ("Nr voluntari", "headcount"), ("Ora", "time_range"), ("Interval orar", "time_range"), ("Număr de persoane", "headcount"), ("E-mail", "email"), ("Disponibilitate", "availability"),
 ])
 def test_known_headers_still_match(header, field):
     assert field in pick_columns(["Nume Prenume", header], [["Ana Rusu", "x"], ["Ion Popa", "y"]])
