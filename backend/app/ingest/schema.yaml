@@ -13,6 +13,10 @@ fields:
       - name
       - full name
       - participant
+      - фио
+      - имя и фамилия
+      - фамилия и имя
+      - имя
       - student
   phone:
     aliases:
@@ -25,6 +29,8 @@ fields:
       - phone number
       - contact
       - whatsapp
+      - телефон
+      - номер телефона
   email:
     aliases:
       - email
@@ -32,14 +38,20 @@ fields:
       - mail
       - adresa email
       - adresa de email
+      - почта
+      - электронная почта
   room:
     aliases:
       - sala
       - sala / loc
       - room
       - location
+      - locatie
+      - locatia
       - loc
       - zona
+      - зал
+      - место
       - area
   task:
     aliases:
@@ -50,6 +62,8 @@ fields:
       - role
       - activity
       - sarcina
+      - задача
+      - роль
   description:
     aliases:
       - descriere responsabilitati
@@ -68,6 +82,8 @@ fields:
       - shift
       - program
       - ore
+      - время
+      - смена
   headcount:
     aliases:
       - nr necesar de persoane
@@ -80,6 +96,7 @@ fields:
       - capacity
       - slots
       - locuri
+      - количество людей
   coordinator:
     aliases:
       - responsabil voluntari
@@ -97,9 +114,12 @@ fields:
       - when
       - cand poti
       - zile disponibile
+      - когда свободны
+      - доступность
   age:
     threshold: 0.9
     aliases:
       - varsta
       - age
       - vârstă
+      - возраст

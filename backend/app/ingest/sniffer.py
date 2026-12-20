@@ -64,21 +64,34 @@ class ColumnPick:
     method: str           # "header", "content", "llm"
 
 
+def _windows(words: list[str], n: int) -> list[str]:
+    return [" ".join(words[i:i + n]) for i in range(len(words) - n + 1)]
+
+
 def _header_score(header_folded: str, aliases: list[str]) -> float:
+    """Compare whole words, never pieces of them: "marime tricou" (a T-shirt
+    size) shares letters with "time" and "area" but names neither."""
     if not header_folded or fuzz is None:
         return 0.0
+    words = re.findall(r"\w+", header_folded)
+    header = " ".join(words)
     best = 0.0
     for a in aliases:
-        if a == header_folded:
+        alias_words = re.findall(r"\w+", a)
+        alias = " ".join(alias_words)
+        if alias == header:
             return 1.0
-        # partial ratio catches "nr. de contact" vs "nr contact" etc.
-        r = max(fuzz.ratio(header_folded, a), fuzz.partial_ratio(header_folded, a)) / 100.0
-        if r > best:
-            best = r
-    return best
+        best = max(best, fuzz.ratio(header, alias) / 100.0)
+        # A part that matches counts a little less than the whole header.
+        parts = [(w, alias) for w in _windows(words, len(alias_words))]
+        parts += [(header, w) for w in _windows(alias_words, len(words))]
+        for x, y in parts:
+            best = max(best, 0.95 * fuzz.ratio(x, y) / 100.0)
+    return best if best >= 0.8 else 0.0
 
 
-_TIME_RE = re.compile(r"\d{1,2}[:.]\d{2}|\d{1,2}\s*[-\u2013]\s*\d{1,2}")
+# From one time to another. A lone time is more often a form's timestamp.
+_TIME_RE = re.compile(r"(?<![\d./])\d{1,2}(?:[:.]\d{2})?\s*[-\u2013\u2014]\s*\d{1,2}(?:[:.]\d{2})?(?![\d./])")
 _INT_RE = re.compile(r"^\s*\d+(\.\d+)?\s*$")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
@@ -102,7 +115,7 @@ def _content_score(samples: list[str], field: str) -> float:
     if field == "phone":
         return sum(1 for v in s if _phone_hit(v)) / len(s)
     if field == "time_range":
-        return sum(1 for v in s if _TIME_RE.search(v)) / len(s)
+        return sum(1 for v in s if "@" not in v and _TIME_RE.search(v)) / len(s)
     if field == "headcount":
         return sum(1 for v in s if _INT_RE.match(v)) / len(s)
     if field == "email":
@@ -139,6 +152,9 @@ def pick_columns(
                 [r[ci] for r in sample_rows if ci < len(r)],
                 field,
             ) if field in _HAS_CONTENT else 0.0
+            # Any column of numbers looks like a headcount, row numbers too.
+            if field == "headcount" and h and not hs:
+                cs = 0.0
             score = max(hs, 0.9 * cs + 0.1 * hs)
             method = "header" if hs >= cs else "content"
             scored.append((score, field, ci, method))
@@ -173,6 +189,10 @@ def detect_header_row(rows: list[list[str]], look: int = 5) -> int:
         width_next = len([c for c in rows[i + 1] if c.strip()]) if i + 1 < len(rows) else 0
         continuity = 1.0 if width_next and abs(width_now - width_next) <= 2 else 0.4
         score = 0.45 * short_ratio + 0.35 * nonnum + 0.2 * continuity
+        # Known column names beat a title line above the table.
+        known = sum(1 for c in non_empty
+                    if any(_header_score(fold(c), a) >= 0.9 for a in load_schema().values()))
+        score += 0.5 * known / len(non_empty)
         if score > best_score:
             best_score = score
             best_idx = i

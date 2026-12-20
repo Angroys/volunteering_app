@@ -7,7 +7,9 @@ from pathlib import Path
 
 
 def load_csv_bytes(data: bytes) -> list[list[str]]:
-    for enc in ("utf-8-sig", "utf-8", "cp1251", "cp1252", "latin-1"):
+    # Excel saves "Unicode Text" as UTF-16, marked by its first two bytes.
+    utf16 = ("utf-16",) if data[:2] in (b"\xff\xfe", b"\xfe\xff") else ()
+    for enc in (*utf16, "utf-8-sig", "utf-8", "cp1251", "cp1252", "latin-1"):
         try:
             text = data.decode(enc)
             break

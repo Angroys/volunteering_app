@@ -29,7 +29,6 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
     { label: 'Inbox', icon: 'notifications', to: '/volunteer/notifications', match: ['/volunteer/chat'], dot: true },
     { label: 'Friends', icon: 'group', to: '/volunteer/friends' },
     { label: 'Certificates', icon: 'workspace_premium', to: '/volunteer/certificates' },
-    { label: 'Profile', icon: 'person', to: '/volunteer/profile' },
   ],
   organizer: [
     { label: 'My Events', local: { ru: 'Мои события', ro: 'Evenimentele mele' }, icon: 'home', to: '/organizer', exact: true, match: ['/organizer/create-event', '/organizer/meeting-point'] },
@@ -42,7 +41,6 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
     { label: 'Import CSV', icon: 'upload_file', to: '/organizer/import' },
     { label: 'Auto-assign', icon: 'auto_awesome', to: '/organizer/auto-assign' },
     { label: 'Access Requests', icon: 'how_to_reg', to: '/organizer/access-requests' },
-    { label: 'Profile', icon: 'person', to: '/organizer/profile', match: ['/organizer/settings'] },
   ],
   coordinator: [
     { label: 'Current Shift', icon: 'home', to: '/coordinator', exact: true, match: ['/coordinator/assigned-shift'] },
@@ -51,7 +49,6 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
     { label: 'Find Replacement', icon: 'person_search', to: '/coordinator/replacement' },
     { label: 'Messages', icon: 'chat_bubble', to: '/coordinator/chat', match: ['/coordinator/chat'] },
     { label: 'Scan QR', icon: 'qr_code_scanner', to: '/coordinator/scan', match: ['/coordinator/scan'], mobileOnly: true },
-    { label: 'Profile', icon: 'person', to: '/coordinator/profile', match: ['/coordinator/settings'] },
   ],
   admin: [
     { label: 'Organizer Requests', icon: 'verified_user', to: '/admin', match: ['/admin/request'] },
@@ -92,6 +89,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
   const profile = ROLE_PROFILE[role];
   const { me, notifications, eventHome, signOut } = useApp();
   const unread = notifications.some((n) => n.unread);
+  const profileHome = `/${role === 'admin' ? 'organizer' : role}`;
+  const onProfile = [`${profileHome}/profile`, `${profileHome}/settings`].some((p) => pathname.startsWith(p));
 
   const isItemActive = (item: SidebarItem) => {
     if (item.exact) {
@@ -161,7 +160,13 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
         <div className="mb-3">
           <LanguageSwitcher variant="compact" layoutId="lang-sidebar" className="w-full" />
         </div>
-        <div className="flex items-center gap-3 rounded-[18px] bg-white p-3 border border-[#DDE8DF]">
+        <button
+          type="button"
+          onClick={() => navigate(`${profileHome}/profile`)}
+          aria-label={tr('Open profile')}
+          aria-current={onProfile ? 'page' : undefined}
+          className={`flex w-full items-center gap-3 rounded-[18px] bg-white p-3 text-left border transition-colors cursor-pointer hover:border-[#102D24] ${onProfile ? 'border-[#00543B]' : 'border-[#DDE8DF]'}`}
+        >
           <div
             className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${profile.bg}`}
           >
@@ -175,7 +180,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
               {tr(profile.sub)}
             </p>
           </div>
-        </div>
+          <Icon name="chevron_right" size={18} className="shrink-0 text-[#52665D]" />
+        </button>
         <button
           type="button"
           onClick={signOut}

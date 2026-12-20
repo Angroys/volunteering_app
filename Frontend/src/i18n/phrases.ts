@@ -1,5 +1,10 @@
 /** English text: [Russian, Romanian]. For texts that aren't in translations.ts. */
 export const PHRASES: Record<string, [string, string]> = {
+  "Open profile": ["Открыть профиль", "Deschide profilul"],
+  "Switch to volunteer": ["Перейти в режим волонтёра", "Treci la modul voluntar"],
+  "Switch to coordinator": ["Перейти в режим координатора", "Treci la modul coordonator"],
+  "Switch to organizer": ["Перейти в режим организатора", "Treci la modul organizator"],
+  "Switch to admin": ["Перейти в режим администратора", "Treci la modul administrator"],
   "No requests yet": ["Запросов пока нет", "Nicio cerere încă"],
   "Not verified": ["Не проверено", "Neverificat"],
   "{0}, as typed at sign-up. Nobody has checked it yet.": ["{0}, как указано при регистрации. Это ещё никто не проверял.", "{0}, așa cum a fost scris la înregistrare. Nimeni nu a verificat încă."],

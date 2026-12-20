@@ -16,4 +16,5 @@ def fold(s: str) -> str:
 
 def slugify(s: str) -> str:
     base = fold(s)
-    return re.sub(r"[^a-z0-9]+", "-", base).strip("-")
+    # Any alphabet: without Cyrillic letters two Russian names became one key.
+    return re.sub(r"[\W_]+", "-", base).strip("-")

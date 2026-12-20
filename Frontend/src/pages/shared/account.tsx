@@ -1,13 +1,32 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import { Toggle } from '../../components/ui/Input';
-import type { ShiftItem } from '../../data/types';
+import { HOME, type ShiftItem, type UserRole } from '../../data/types';
 import { api } from '../../lib/api';
 import { useApp } from '../../store/AppContext';
 import { dispatchBrowserNotification, downloadJsonFile, isPushSupported, requestPushPermission } from '../../utils/notifications';
 import { tr } from '../../i18n/tr';
+
+const SWITCH: Record<UserRole, string> = {
+  volunteer: 'Switch to volunteer', coordinator: 'Switch to coordinator', organizer: 'Switch to organizer', admin: 'Switch to admin',
+};
+
+/** Staff volunteer too: this goes between their own pages and the volunteer ones. */
+const SwitchView: React.FC = () => {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { me } = useApp();
+  if (me.role === 'volunteer') return null;
+  return (
+    <>
+      {(['volunteer', me.role] as const).filter((r) => !pathname.startsWith(`/${r}/`)).map((r) => (
+        <Button key={r} variant="outline" onClick={() => navigate(HOME[r])}>{tr(SWITCH[r])}</Button>
+      ))}
+    </>
+  );
+};
 
 /** Edit, download and delete: the same on every profile page. */
 export const AccountActions: React.FC = () => {
@@ -29,6 +48,7 @@ export const AccountActions: React.FC = () => {
   return (
     <div className="mt-6 flex flex-col gap-2.5">
       <Button variant="primary" onClick={() => navigate(`/${me.role}/profile/edit`)}>{tr('Edit profile')}</Button>
+      <SwitchView />
       <div className="grid grid-cols-2 gap-2.5">
         <Button size="md" variant="outline" onClick={download}>{tr('Download my data')}</Button>
         <Button size="md" variant="danger" onClick={() => setDeleting(true)}>{tr('Delete account')}</Button>

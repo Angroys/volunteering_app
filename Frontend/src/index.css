@@ -52,6 +52,13 @@ html[lang="ru"] .font-display {
   letter-spacing: 0.01em;
 }
 
+/* Only the icons in use: run `npm run icons` after adding a new one. */
+@font-face {
+  font-family: "Material Symbols Rounded";
+  src: url("/fonts/icons.woff2") format("woff2");
+  font-display: block;
+}
+
 .material-symbols-rounded {
   font-family: "Material Symbols Rounded";
   font-weight: 400;

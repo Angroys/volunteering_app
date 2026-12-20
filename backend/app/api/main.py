@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from app.auth.jwt_verify import Caller, verify_jwt
 from app.db.writer import write_adapter_result
-from app.ingest._text import slugify
+from app.ingest._text import fold
 from app.ingest.models import AdapterResult
 from app.ingest.parsers.phone import parse_phone
 from app.ingest.pipeline import ingest_many
@@ -505,10 +505,15 @@ def _name_is_free(conn: psycopg.Connection, name: str, event_id: UUID | None = N
         raise HTTPException(409, "an event with this name already exists")
 
 
+def _latin_slug(name: str) -> str:
+    """For links: accents become plain letters, other alphabets are left out."""
+    return re.sub(r"[^a-z0-9]+", "-", fold(name)).strip("-")
+
+
 @app.post("/organizer/events")
 def create_event(body: EventIn, c: Organizer) -> dict[str, Any]:
     args = _event_args(body)
-    args["slug"] = f"{slugify(args['name'])[:60] or 'event'}-{secrets.token_hex(2)}"
+    args["slug"] = f"{_latin_slug(args['name'])[:60] or 'event'}-{secrets.token_hex(2)}"
     with connect(c) as conn:
         _name_is_free(conn, args["name"])
         return conn.execute(f"""
