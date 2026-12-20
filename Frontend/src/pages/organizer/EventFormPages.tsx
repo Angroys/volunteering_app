@@ -134,7 +134,7 @@ export const EventFormPage: React.FC = () => {
             ))}
             {draft.photos.length < MAX_PHOTOS && (
               <label className={`flex aspect-square flex-col items-center justify-center rounded-[14px] border border-dashed border-[#9DB8A4] bg-[#F3F8F0] text-[11px] font-bold text-[#00543B] cursor-pointer ${busy ? 'opacity-50' : ''}`}>
-                <Icon name="add" size={22} />
+                <span aria-hidden="true" className="text-[22px] font-medium leading-none">+</span>
                 {tr('Add')}
                 <input type="file" accept="image/*" multiple className="sr-only" aria-label={tr('Add photos')} onChange={addPhotos} disabled={busy} />
               </label>
