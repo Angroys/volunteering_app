@@ -1,6 +1,8 @@
+import { tr } from '../../i18n/tr';
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface PageTransitionProps {
   children: React.ReactNode;
@@ -34,7 +36,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   onClose,
   title,
   children,
-}) => (
+}) => {
+  const { t } = useI18n();
+  return (
   <AnimatePresence>
     {open && (
       <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6">
@@ -61,7 +65,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
+                aria-label={t('common.close')}
                 className="flex h-[36px] w-[36px] items-center justify-center rounded-full bg-[#F3F8F0] text-[#102D24] cursor-pointer"
               >
                 <Icon name="close" size={20} />
@@ -73,7 +77,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       </div>
     )}
   </AnimatePresence>
-);
+  );
+};
 
 interface ToastProps {
   message: string | null;
@@ -91,7 +96,7 @@ export const Toast: React.FC<ToastProps> = ({ message }) => (
       >
         <div className="flex items-center gap-2.5 rounded-full bg-[#102D24] px-4 py-3 text-[13px] font-semibold text-white shadow-[0_12px_28px_rgba(16,45,36,0.28)]">
           <Icon name="check_circle" size={18} className="text-[#E3F5CE]" filled />
-          <span className="truncate">{message}</span>
+          <span className="truncate">{tr(message)}</span>
         </div>
       </motion.div>
     )}

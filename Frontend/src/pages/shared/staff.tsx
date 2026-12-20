@@ -11,6 +11,7 @@ import type { ShiftItem, TeamMember } from '../../data/types';
 import { api } from '../../lib/api';
 import { fmtAvailability, fmtMinutes, fmtTime, fullName, type Slot } from '../../lib/format';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 /* Pieces the organizer and coordinator screens share. */
 
@@ -18,8 +19,8 @@ export const shiftLine = (s: ShiftItem) => `${s.role}  ·  ${s.date}  ·  ${s.st
 
 export const coverage = (s: ShiftItem) => {
   const need = s.min - s.registered;
-  if (need > 0) return { text: `Need ${need}`, tone: 'error' as const };
-  return s.full ? { text: 'Full', tone: 'restricted' as const } : { text: 'Covered', tone: 'confirmed' as const };
+  if (need > 0) return { text: tr('Need {0}', need), tone: 'error' as const };
+  return s.full ? { text: tr('Full'), tone: 'restricted' as const } : { text: tr('Covered'), tone: 'confirmed' as const };
 };
 
 export const memberTone = (m: TeamMember) =>
@@ -29,9 +30,9 @@ export const memberTone = (m: TeamMember) =>
 
 export const memberTimes = (m: TeamMember) => {
   if (m.checkOut) return `${fmtTime(m.checkIn)} – ${fmtTime(m.checkOut)}  ·  ${fmtMinutes(m.minutes)}`;
-  if (m.checkIn) return `Arrived ${fmtTime(m.checkIn)}`;
-  if (m.status !== 'Expected') return 'Marked by hand';
-  return m.confirmed ? 'Said they’re coming' : 'Not confirmed yet';
+  if (m.checkIn) return tr('Arrived {0}', fmtTime(m.checkIn));
+  if (m.status !== 'Expected') return tr('Marked by hand');
+  return m.confirmed ? tr('Said they’re coming') : tr('Not confirmed yet');
 };
 
 /**
@@ -51,7 +52,7 @@ export const ShiftPicker: React.FC<{ value: string }> = ({ value }) => {
   if (myLed.length < 2) return null;
   return (
     <div className="mb-4">
-      <Select label="Shift" value={value} onChange={(e) => setParams({ shift: e.target.value }, { replace: true })}>
+      <Select label={tr('Shift')} value={value} onChange={(e) => setParams({ shift: e.target.value }, { replace: true })}>
         {myLed.map((s) => <option key={s.id} value={s.id}>{shiftLine(s)}</option>)}
       </Select>
     </div>
@@ -65,15 +66,15 @@ export const MarkButtons: React.FC<{ member: TeamMember }> = ({ member }) => {
   const mark = (status: 'present' | 'absent') =>
     act(
       () => api('/coordinator/mark_attendance', { body: { volunteer_id: member.id, shift_id: member.shiftId, status } }),
-      `${member.shortName} marked ${status}`
+      tr('{0} marked {1}', member.shortName, tr(status))
     );
   return (
     <>
-      <Button size="sm" variant="lime" fullWidth={false} aria-label={`Mark ${member.shortName} present`} onClick={() => mark('present')}>
-        Here
+      <Button size="sm" variant="lime" fullWidth={false} aria-label={tr('Mark {0} present', member.shortName)} onClick={() => mark('present')}>
+        {tr('Here')}
       </Button>
-      <Button size="sm" variant="outline" fullWidth={false} aria-label={`Mark ${member.shortName} absent`} onClick={() => mark('absent')}>
-        Absent
+      <Button size="sm" variant="outline" fullWidth={false} aria-label={tr('Mark {0} absent', member.shortName)} onClick={() => mark('absent')}>
+        {tr('Absent')}
       </Button>
     </>
   );
@@ -144,7 +145,7 @@ export const ReplacementPage: React.FC<{ shift: ShiftItem; back: string; team: s
   const invite = async (ids: string[]) => {
     const ok = await act(
       () => api(`/staff/shifts/${shift.id}/invites`, { body: { volunteer_ids: ids } }),
-      ids.length === 1 ? 'Invite sent' : `${ids.length} invites sent`
+      ids.length === 1 ? tr('Invite sent') : tr('{0} invites sent', ids.length)
     );
     if (ok) await loadInvites();
   };
@@ -160,24 +161,23 @@ export const ReplacementPage: React.FC<{ shift: ShiftItem; back: string; team: s
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Find replacement" onBack={() => navigate(back)} />
+      <TopBar title={tr('Find replacement')} onBack={() => navigate(back)} />
       <main className={card}>
-        <h1 className="font-display text-[34px] leading-none text-[#102D24]">FIND REPLACEMENT</h1>
+        <h1 className="font-display text-[34px] leading-none text-[#102D24]">{tr('FIND REPLACEMENT')}</h1>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">{shiftLine(shift)}</p>
 
         <div className="mt-4 rounded-[18px] bg-[#E3F5CE] p-4">
           <p className="text-[15px] font-bold text-[#102D24]">
-            {shift.full ? 'This shift is full' : need > 0 ? `${need} more needed` : 'Minimum reached'}
+            {shift.full ? tr('This shift is full') : need > 0 ? tr('{0} more needed', need) : tr('Minimum reached')}
           </p>
           <p className="text-[13px] font-medium text-[#52665D]">
-            {shift.registered} registered  ·  Min {shift.min}
-            {shift.full && '  ·  Raise the maximum to add someone'}
+            {tr('{0} registered · Min {1}{2}', shift.registered, shift.min, shift.full && (' '+tr('· Raise the maximum to add someone')))}
           </p>
         </div>
 
         {invites.length > 0 && (
           <>
-            <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">INVITATIONS</h2>
+            <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">{tr('INVITATIONS')}</h2>
             <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
               {invites.map((i) => (
                 <div key={i.volunteer_id} className="flex items-center justify-between py-4">
@@ -189,19 +189,19 @@ export const ReplacementPage: React.FC<{ shift: ShiftItem; back: string; team: s
           </>
         )}
 
-        <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">CAN BE INVITED</h2>
-        {candidates && askable.length === 0 && <Empty icon="person_search" title="Nobody else is free for this shift" />}
+        <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">{tr('CAN BE INVITED')}</h2>
+        {candidates && askable.length === 0 && <Empty icon="person_search" title={tr('Nobody else is free for this shift')} />}
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
           {askable.map((c) => (
             <div key={c.id} className="flex items-center justify-between gap-3 py-4">
               <div>
                 <p className="text-[15px] font-bold text-[#102D24]">{c.name}</p>
                 <p className="text-[12px] font-medium text-[#52665D]">
-                  {c.fit === 'unknown' ? 'Hasn’t said when they’re free' : c.fit === 'outside' ? `Gave other hours: ${c.availability}` : c.availability}
+                  {c.fit === 'unknown' ? tr('Hasn’t said when they’re free') : c.fit === 'outside' ? tr('Gave other hours: {0}', c.availability) : c.availability}
                 </p>
               </div>
-              <Button size="sm" variant="lime" fullWidth={false} disabled={shift.full} aria-label={`Invite ${c.name}`} onClick={() => invite([c.id])}>
-                Invite
+              <Button size="sm" variant="lime" fullWidth={false} disabled={shift.full} aria-label={tr('Invite {0}', c.name)} onClick={() => invite([c.id])}>
+                {tr('Invite')}
               </Button>
             </div>
           ))}
@@ -209,17 +209,17 @@ export const ReplacementPage: React.FC<{ shift: ShiftItem; back: string; team: s
 
         <div className="mt-auto flex flex-col gap-2.5 pt-8">
           <p className="text-center text-[12px] font-medium text-[#52665D]">
-            They get a notification and join the shift from the app.
+            {tr('They get a notification and join the shift from the app.')}
           </p>
           {free.length > 1 && !shift.full && (
-            <Button variant="primary" onClick={() => invite(free.map((c) => c.id))}>Invite all {free.length}</Button>
+            <Button variant="primary" onClick={() => invite(free.map((c) => c.id))}>{tr('Invite all {0}', free.length)}</Button>
           )}
           {invites.some((i) => i.status === 'accepted') && (
             <Button variant="primary" onClick={() => navigate(scan)}>
-              <Icon name="qr_code_scanner" size={19} /> Check in who arrived
+              <Icon name="qr_code_scanner" size={19} /> {tr('Check in who arrived')}
             </Button>
           )}
-          <Button variant="outline" onClick={() => navigate(team)}>View team</Button>
+          <Button variant="outline" onClick={() => navigate(team)}>{tr('View team')}</Button>
         </div>
       </main>
     </PageTransition>

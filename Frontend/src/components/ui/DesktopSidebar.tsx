@@ -2,8 +2,10 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { useApp } from '../../store/AppContext';
 import { initials } from '../../lib/format';
+import { tr, trLanguage } from '../../i18n/tr';
 
 export type ShellRole = 'volunteer' | 'organizer' | 'coordinator' | 'admin';
 
@@ -15,6 +17,8 @@ interface SidebarItem {
   exact?: boolean;
   dot?: boolean;
   mobileOnly?: boolean;
+  /** When tr(label) means something else for this role. */
+  local?: { en?: string; ru: string; ro: string };
 }
 
 const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
@@ -28,7 +32,7 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
     { label: 'Profile', icon: 'person', to: '/volunteer/profile' },
   ],
   organizer: [
-    { label: 'My Events', icon: 'home', to: '/organizer', exact: true, match: ['/organizer/create-event', '/organizer/meeting-point'] },
+    { label: 'My Events', local: { ru: 'Мои события', ro: 'Evenimentele mele' }, icon: 'home', to: '/organizer', exact: true, match: ['/organizer/create-event', '/organizer/meeting-point'] },
     { label: 'Event Dashboard', icon: 'dashboard', to: '/organizer/event', match: ['/organizer/event'] },
     { label: 'Shifts', icon: 'schedule', to: '/organizer/shifts', match: ['/organizer/shift'] },
     { label: 'Volunteers', icon: 'groups', to: '/organizer/volunteers', match: ['/organizer/volunteer'] },
@@ -113,7 +117,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
           <span className="h-[7px] w-[7px] rounded-full bg-[#00543B]" />
         </button>
         <span className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[10px] font-bold tracking-wide text-[#00543B]">
-          {profile.label}
+          {tr(profile.label)}
         </span>
       </div>
 
@@ -138,13 +142,13 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
                 />
               )}
               <Icon name={item.icon} size={20} filled={active} className="shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <span className="min-w-0 flex-1 truncate">{item.local?.[trLanguage()] ?? tr(item.label)}</span>
               {item.dot && unread && !active && (
                 <span className="h-2 w-2 shrink-0 rounded-full bg-[#00543B]" />
               )}
               {item.mobileOnly && (
                 <span className="shrink-0 rounded-full bg-[#DDE8DF]/80 px-2 py-0.5 text-[10px] font-bold text-[#52665D]">
-                  Mobile
+                  {tr('Mobile')}
                 </span>
               )}
             </button>
@@ -154,6 +158,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
 
       {/* Bottom User Card + Sign Out */}
       <div className="mt-4 border-t border-[#DDE8DF] pt-4">
+        <div className="mb-3">
+          <LanguageSwitcher variant="compact" layoutId="lang-sidebar" className="w-full" />
+        </div>
         <div className="flex items-center gap-3 rounded-[18px] bg-white p-3 border border-[#DDE8DF]">
           <div
             className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${profile.bg}`}
@@ -165,7 +172,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
               {me.name}
             </p>
             <p className="truncate text-[11px] font-medium text-[#52665D]">
-              {profile.sub}
+              {tr(profile.sub)}
             </p>
           </div>
         </div>
@@ -175,7 +182,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
           className="mt-2.5 flex h-[40px] w-full items-center justify-center gap-2 rounded-full border border-[#DDE8DF] bg-white/80 text-[13px] font-bold text-[#102D24] hover:bg-white hover:border-[#102D24] transition-colors cursor-pointer"
         >
           <Icon name="logout" size={17} />
-          <span>Sign out</span>
+          <span>{tr('Sign out')}</span>
         </button>
       </div>
     </aside>

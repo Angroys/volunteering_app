@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface TopBarProps {
   title: string;
@@ -17,6 +18,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   hideBack = false,
 }) => {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const handleBack = () => {
     if (onBack) onBack();
     else navigate(-1);
@@ -30,7 +32,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={handleBack}
-            aria-label="Go back"
+            aria-label={t('common.back')}
             className="flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] hover:bg-[#E3F5CE]/40 transition-colors cursor-pointer"
           >
             <Icon name="arrow_back" size={21} />

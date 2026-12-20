@@ -1,5 +1,5 @@
 # The CLI uploads the folder, not the repo. data/ holds real names and phones.
-data
+/data
 .env
 .env.*
 **/.env
@@ -9,3 +9,4 @@ backend/tests
 supabase
 Frontend/node_modules
 Frontend/dist
+*.pptx

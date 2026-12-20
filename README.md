@@ -230,6 +230,7 @@ Frontend/                 Relay UI
   src/pages/              volunteer, organizer, coordinator, admin, auth
   src/components/ui/      shared layout and controls
   src/store/              loads data from the API
+  src/i18n/               English, Russian, Romanian; wrap new text in tr('...') and add it to phrases.ts
   src/data/mockData.ts    old demo data, no longer used
 
 backend/                  API and ingest

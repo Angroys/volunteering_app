@@ -14,6 +14,7 @@ import { api } from '../../lib/api';
 import { DAYS, fmtMinutes, type Slot } from '../../lib/format';
 import { shiftLine } from '../shared/staff';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 interface ImportSummary {
   volunteers: number;
@@ -51,7 +52,7 @@ export const VolunteersListPage: React.FC = () => {
       <BrandHeader
         right={
           <span className="text-[14px] font-bold tracking-[-0.02em] text-[#102D24]">
-            Organizer
+            {tr('Organizer')}
           </span>
         }
       />
@@ -59,13 +60,13 @@ export const VolunteersListPage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[980px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-          VOLUNTEERS
+          {tr('VOLUNTEERS')}
         </h1>
 
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name"
+          placeholder={tr('Search by name')}
           className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
 
@@ -76,15 +77,15 @@ export const VolunteersListPage: React.FC = () => {
             onChange={handleFilter}
             activeColor="white"
             options={[
-              { value: 'all', label: 'All' },
-              { value: 'available', label: 'No shift' },
-              { value: 'review', label: 'Review' },
+              { value: 'all', label: tr('All') },
+              { value: 'available', label: tr('No shift') },
+              { value: 'review', label: tr('Review') },
             ]}
           />
         </div>
 
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody here.</p>}
+          {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody here.')}</p>}
           {filtered.map((v) => (
             <button
               key={v.id}
@@ -99,7 +100,7 @@ export const VolunteersListPage: React.FC = () => {
                 </p>
               </div>
               <StatusBadge tone={v.needsReview ? 'error' : upcoming(v).length ? 'confirmed' : 'pending'}>
-                {v.needsReview ? 'Review' : upcoming(v).length ? 'Assigned' : 'No shift'}
+                {v.needsReview ? tr('Review') : upcoming(v).length ? tr('Assigned') : tr('No shift')}
               </StatusBadge>
             </button>
           ))}
@@ -107,7 +108,7 @@ export const VolunteersListPage: React.FC = () => {
 
         <div className="mt-5">
           <Button variant="primary" onClick={() => navigate('/organizer/import')}>
-            Import CSV
+            {tr('Import CSV')}
           </Button>
         </div>
         </div>
@@ -125,24 +126,24 @@ export const VolunteerDetailsPage: React.FC = () => {
   const next = v.shifts.filter((s) => !s.ended);
 
   const rows = [
-    { label: 'Phone', value: v.phone },
-    { label: 'Email', value: v.email },
-    { label: 'Age', value: v.age },
-    { label: 'Availability', value: v.availability },
-    { label: 'Current assignment', value: next.map(shiftLine).join(', ') || 'None' },
-    { label: 'Hours worked', value: fmtMinutes(v.minutes) },
+    { label: tr('Phone'), value: v.phone },
+    { label: tr('Email'), value: v.email },
+    { label: tr('Age'), value: v.age },
+    { label: tr('Availability'), value: v.availability },
+    { label: tr('Current assignment'), value: next.map(shiftLine).join(', ') || tr('None') },
+    { label: tr('Hours worked'), value: fmtMinutes(v.minutes) },
   ];
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Volunteer details" />
+      <TopBar title={tr('Volunteer details')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           {v.name.toUpperCase()}
         </h1>
         <p className="mt-1.5 text-[14px] font-semibold text-[#00543B]">
-          {next.length ? `Assigned  ·  ${next[0].role}` : 'No upcoming shift'}
+          {next.length ? tr('Assigned · {0}', next[0].role) : tr('No upcoming shift')}
         </p>
 
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
@@ -156,18 +157,18 @@ export const VolunteerDetailsPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={() => navigate('/organizer/shifts')}>
-            Assign to shift
+            {tr('Assign to shift')}
           </Button>
-          <Button variant="outline" className="mt-2.5" onClick={() => setSlots(v.slots)}>Edit availability</Button>
+          <Button variant="outline" className="mt-2.5" onClick={() => setSlots(v.slots)}>{tr('Edit availability')}</Button>
         </div>
       </main>
-      <BottomSheet open={!!slots} onClose={() => setSlots(null)} title="AVAILABILITY">
+      <BottomSheet open={!!slots} onClose={() => setSlots(null)} title={tr('AVAILABILITY')}>
         <AvailabilityEditor slots={slots ?? []} onChange={setSlots} />
         <Button variant="primary" className="mt-4" onClick={async () => {
-          const ok = await act(() => api(`/organizer/volunteers/${v.id}/availability`, { method: 'PUT', body: slots }), 'Availability updated');
+          const ok = await act(() => api(`/organizer/volunteers/${v.id}/availability`, { method: 'PUT', body: slots }), tr('Availability updated'));
           if (ok) setSlots(null);
         }}>
-          Save availability
+          {tr('Save availability')}
         </Button>
       </BottomSheet>
     </PageTransition>
@@ -183,14 +184,14 @@ export const ImportCsvPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Import CSV" onBack={() => navigate('/organizer/volunteers')} />
+      <TopBar title={tr('Import CSV')} onBack={() => navigate('/organizer/volunteers')} />
 
       <main className={card}>
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          IMPORT CSV
+          {tr('IMPORT CSV')}
         </h1>
         <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-          Upload your files for {activeEvent!.title}. Volunteers and shifts can be in one file or several.
+          {tr('Upload your files for {0}. Volunteers and shifts can be in one file or several.', activeEvent!.title)}
         </p>
 
         <div className="mt-6 flex flex-col gap-3">
@@ -201,20 +202,20 @@ export const ImportCsvPage: React.FC = () => {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-bold text-[#102D24]">{f.name}</p>
-                <p className="text-[12px] font-medium text-[#52665D]">{Math.ceil(f.size / 1024)} KB</p>
+                <p className="text-[12px] font-medium text-[#52665D]">{tr('{0} KB', Math.ceil(f.size / 1024))}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setImportFiles(importFiles.filter((x) => x !== f))}
                 className="text-[13px] font-bold text-[#00543B] cursor-pointer"
               >
-                Remove
+                {tr('Remove')}
               </button>
             </div>
           ))}
           <label className="flex items-center justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed border-[#00543B] p-5 text-[14px] font-bold text-[#00543B] cursor-pointer focus-within:border-solid">
             <Icon name="upload_file" size={20} />
-            {importFiles.length ? 'Add another file' : 'Choose CSV or Excel files'}
+            {importFiles.length ? tr('Add another file') : tr('Choose CSV or Excel files')}
             <input
               type="file"
               multiple
@@ -231,15 +232,15 @@ export const ImportCsvPage: React.FC = () => {
         </div>
 
         <div className="mt-6 rounded-[18px] bg-[#E3F5CE] p-4">
-          <p className="text-[14px] font-bold text-[#102D24]">Duplicate sign-ups</p>
+          <p className="text-[14px] font-bold text-[#102D24]">{tr('Duplicate sign-ups')}</p>
           <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">
-            Matching emails or phones are merged.
+            {tr('Matching emails or phones are merged.')}
           </p>
         </div>
 
         <div className="mt-auto pt-8">
           <Button variant="primary" disabled={!importFiles.length} onClick={() => navigate('/organizer/import/preview')}>
-            Review import
+            {tr('Review import')}
           </Button>
         </div>
       </main>
@@ -273,7 +274,7 @@ export const ImportPreviewPage: React.FC = () => {
     form.append('consent', 'true');
     const ok = await act(
       () => api('/organizer/import', { form }),
-      `${summary!.volunteers} volunteers and ${summary!.shifts} shifts imported`
+      tr('{0} volunteers and {1} shifts imported', summary!.volunteers, summary!.shifts)
     );
     setBusy(false);
     if (!ok) return;
@@ -283,23 +284,23 @@ export const ImportPreviewPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Import preview" onBack={() => navigate('/organizer/import')} />
+      <TopBar title={tr('Import preview')} onBack={() => navigate('/organizer/import')} />
 
       <main className={card}>
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          IMPORT RESULTS
+          {tr('IMPORT RESULTS')}
         </h1>
         <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-          {error || (summary ? `Nothing is saved yet. These go into ${activeEvent!.title}.` : 'Reading your files…')}
+          {error ? tr(error) : (summary ? tr('Nothing is saved yet. These go into {0}.', activeEvent!.title) : tr('Reading your files…'))}
         </p>
 
         {summary && (
           <>
             <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
               {[
-                { label: 'Volunteers', value: summary.volunteers },
-                { label: 'Shifts', value: summary.shifts },
-                { label: 'Assignments', value: summary.assignments },
+                { label: tr('Volunteers'), value: summary.volunteers },
+                { label: tr('Shifts'), value: summary.shifts },
+                { label: tr('Assignments'), value: summary.assignments },
               ].map((x) => (
                 <div key={x.label}>
                   <p className="font-display text-[30px] leading-none text-[#102D24]">{x.value}</p>
@@ -311,25 +312,25 @@ export const ImportPreviewPage: React.FC = () => {
             <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
               <div className="flex items-center justify-between gap-3 py-4">
                 <div>
-                  <p className="text-[15px] font-bold text-[#102D24]">Availability</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">Unclear times to check after the import</p>
+                  <p className="text-[15px] font-bold text-[#102D24]">{tr('Availability')}</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">{tr('Unclear times to check after the import')}</p>
                 </div>
-                <StatusBadge tone={summary.to_review ? 'error' : 'confirmed'}>{summary.to_review} to review</StatusBadge>
+                <StatusBadge tone={summary.to_review ? 'error' : 'confirmed'}>{tr('{0} to review', summary.to_review)}</StatusBadge>
               </div>
               <div className="flex items-center justify-between gap-3 py-4">
                 <div>
-                  <p className="text-[15px] font-bold text-[#102D24]">Merged sign-ups</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">The same person with different details</p>
+                  <p className="text-[15px] font-bold text-[#102D24]">{tr('Merged sign-ups')}</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">{tr('The same person with different details')}</p>
                 </div>
-                <StatusBadge tone="pending">{summary.merge_conflicts} with differences</StatusBadge>
+                <StatusBadge tone="pending">{tr('{0} with differences', summary.merge_conflicts)}</StatusBadge>
               </div>
             </div>
 
             {summary.warnings.length > 0 && (
               <details className="mt-5 rounded-[18px] bg-[#F3F8F0] p-4">
-                <summary className="text-[14px] font-bold text-[#102D24] cursor-pointer">Notes from the import</summary>
+                <summary className="text-[14px] font-bold text-[#102D24] cursor-pointer">{tr('Notes from the import')}</summary>
                 <ul className="mt-2 flex flex-col gap-1 text-[13px] font-medium text-[#52665D]">
-                  {summary.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                  {summary.warnings.map((w, i) => <li key={i}>{tr(w)}</li>)}
                 </ul>
               </details>
             )}
@@ -341,7 +342,7 @@ export const ImportPreviewPage: React.FC = () => {
                 onChange={(e) => setConsent(e.target.checked)}
                 className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#00543B]"
               />
-              <span>The people in these files agreed to share their details for this event.</span>
+              <span>{tr('The people in these files agreed to share their details for this event.')}</span>
             </label>
           </>
         )}
@@ -352,7 +353,7 @@ export const ImportPreviewPage: React.FC = () => {
             disabled={!consent || busy || !summary || !(summary.volunteers || summary.shifts)}
             onClick={handleImport}
           >
-            {busy ? 'Importing…' : 'Confirm import'}
+            {busy ? tr('Importing…') : tr('Confirm import')}
           </Button>
         </div>
       </main>
@@ -368,20 +369,20 @@ export const ReviewAvailabilityPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Review availability" onBack={() => navigate('/organizer/volunteers')} />
+      <TopBar title={tr('Review availability')} onBack={() => navigate('/organizer/volunteers')} />
       <main className={card}>
         <div className="flex items-baseline justify-between">
           <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-            AVAILABILITY
+            {tr('AVAILABILITY')}
           </h1>
-          <span className="text-[14px] font-bold text-[#00543B]">{left.length} left</span>
+          <span className="text-[14px] font-bold text-[#00543B]">{tr('{0} left', left.length)}</span>
         </div>
         {left[0] ? (
           <AvailabilityForm key={left[0].id} person={left[0]} onSkip={() => setSkipped([...skipped, left[0].id])} />
         ) : (
           <div className="mt-6 flex flex-col gap-4">
-            <Empty icon="check_circle" title={skipped.length ? 'The rest can wait' : 'All times are clear'} />
-            <Button variant="primary" onClick={() => navigate('/organizer/volunteers')}>Back to volunteers</Button>
+            <Empty icon="check_circle" title={skipped.length ? tr('The rest can wait') : tr('All times are clear')} />
+            <Button variant="primary" onClick={() => navigate('/organizer/volunteers')}>{tr('Back to volunteers')}</Button>
           </div>
         )}
       </main>
@@ -398,13 +399,13 @@ const AvailabilityForm: React.FC<{ person: VolunteerRecord; onSkip: () => void }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (until <= from) return showToast('“Until” must be after “From”');
+    if (until <= from) return showToast(tr('“Until” must be after “From”'));
     setBusy(true);
     await act(
       () => api(`/organizer/volunteers/${person.id}/availability`, {
         method: 'PUT', body: [{ weekday: Number(day), start: from, end: until }],
       }),
-      'Availability updated'
+      tr('Availability updated')
     );
     setBusy(false);
   };
@@ -414,25 +415,25 @@ const AvailabilityForm: React.FC<{ person: VolunteerRecord; onSkip: () => void }
       <p className="mt-3 text-[20px] font-bold text-[#102D24]">{person.name}</p>
       <div className="mt-3 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
         <p className="text-[11px] font-bold uppercase tracking-wide text-[#52665D]">
-          What they wrote
+          {tr('What they wrote')}
         </p>
         <p className="mt-1 text-[16px] font-bold text-[#102D24]">“{person.availabilityRaw}”</p>
       </div>
 
       <div className="mt-5 flex flex-col gap-3.5">
-        <Select label="Day" value={day} onChange={(e) => setDay(e.target.value)}>
-          <option value="-1">Any day</option>
-          {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+        <Select label={tr('Day')} value={day} onChange={(e) => setDay(e.target.value)}>
+          <option value="-1">{tr('Any day')}</option>
+          {DAYS.map((d, i) => <option key={d} value={i}>{tr(d)}</option>)}
         </Select>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="From" type="time" required value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Input label="Until" type="time" required value={until} onChange={(e) => setUntil(e.target.value)} />
+          <Input label={tr('From')} type="time" required value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input label={tr('Until')} type="time" required value={until} onChange={(e) => setUntil(e.target.value)} />
         </div>
       </div>
 
       <div className="mt-auto flex flex-col gap-2.5 pt-8">
-        <Button type="submit" variant="primary" disabled={busy}>Save changes</Button>
-        <Button type="button" variant="outline" onClick={onSkip}>Skip for now</Button>
+        <Button type="submit" variant="primary" disabled={busy}>{tr('Save changes')}</Button>
+        <Button type="button" variant="outline" onClick={onSkip}>{tr('Skip for now')}</Button>
       </div>
     </form>
   );
@@ -445,25 +446,25 @@ export const AutoAssignPage: React.FC = () => {
 
   // What assign_volunteers() in the database does, in its order.
   const rules = [
-    { title: 'Full availability', desc: 'Only people who are free for the whole shift.' },
-    { title: 'Earliest shifts first', desc: 'Shifts are filled in the order they start.' },
-    { title: 'Respect capacity', desc: 'Stops at the maximum, or at the minimum when there is no limit.' },
-    { title: 'No overlapping shifts', desc: 'Nobody gets two shifts at the same time.' },
-    { title: 'Share the work', desc: 'People with fewer shifts are picked first.' },
+    { title: tr('Full availability'), desc: tr('Only people who are free for the whole shift.') },
+    { title: tr('Earliest shifts first'), desc: tr('Shifts are filled in the order they start.') },
+    { title: tr('Respect capacity'), desc: tr('Stops at the maximum, or at the minimum when there is no limit.') },
+    { title: tr('No overlapping shifts'), desc: tr('Nobody gets two shifts at the same time.') },
+    { title: tr('Share the work'), desc: tr('People with fewer shifts are picked first.') },
   ];
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Auto-assign" onBack={() => navigate('/organizer/shifts')} />
+      <TopBar title={tr('Auto-assign')} onBack={() => navigate('/organizer/shifts')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          AUTO-ASSIGN
+          {tr('AUTO-ASSIGN')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">{activeEvent!.title}</p>
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          ASSIGNMENT RULES
+          {tr('ASSIGNMENT RULES')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {rules.map((r) => (
@@ -479,7 +480,7 @@ export const AutoAssignPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={() => navigate('/organizer/auto-assign/preview')}>
-            Preview assignments
+            {tr('Preview assignments')}
           </Button>
         </div>
       </main>
@@ -510,28 +511,28 @@ export const AssignmentPreviewPage: React.FC = () => {
 
   const handleConfirm = async () => {
     setBusy(true);
-    const ok = await act(() => api('/organizer/assign', { body: { event: ev.title } }), 'Volunteers assigned and notified');
+    const ok = await act(() => api('/organizer/assign', { body: { event: ev.title } }), tr('Volunteers assigned and notified'));
     setBusy(false);
     if (ok) navigate('/organizer/shifts');
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Assignment preview" onBack={() => navigate('/organizer/auto-assign')} />
+      <TopBar title={tr('Assignment preview')} onBack={() => navigate('/organizer/auto-assign')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          REVIEW PLAN
+          {tr('REVIEW PLAN')}
         </h1>
 
-        {!plan && <p className="mt-4 text-[14px] font-medium text-[#52665D]">{error || 'Working out the plan…'}</p>}
+        {!plan && <p className="mt-4 text-[14px] font-medium text-[#52665D]">{error ? tr(error) : tr('Working out the plan…')}</p>}
         {plan && (
           <>
             <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
               {[
-                { label: 'New assignments', value: plan.length },
-                { label: 'Shifts', value: after.length },
-                { label: 'Covered', value: after.length - short.length },
+                { label: tr('New assignments'), value: plan.length },
+                { label: tr('Shifts'), value: after.length },
+                { label: tr('Covered'), value: after.length - short.length },
               ].map((x) => (
                 <div key={x.label}>
                   <p className="font-display text-[30px] leading-none text-[#102D24]">{x.value}</p>
@@ -543,7 +544,7 @@ export const AssignmentPreviewPage: React.FC = () => {
             {short.length > 0 && (
               <>
                 <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-                  STILL BELOW MINIMUM
+                  {tr('STILL BELOW MINIMUM')}
                 </h2>
                 <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
                   {short.map((s) => (
@@ -556,10 +557,10 @@ export const AssignmentPreviewPage: React.FC = () => {
                       <div>
                         <p className="text-[15px] font-bold text-[#102D24]">{s.role}</p>
                         <p className="text-[13px] font-medium text-[#52665D]">
-                          {s.date}, {s.startTime} – {s.endTime}  ·  {s.registered} of {s.min}
+                          {tr('{0}, {1} – {2} · {3} of {4}', s.date, s.startTime, s.endTime, s.registered, s.min)}
                         </p>
                       </div>
-                      <StatusBadge tone="error">Need {s.min - s.registered}</StatusBadge>
+                      <StatusBadge tone="error">{tr('Need {0}', s.min - s.registered)}</StatusBadge>
                     </button>
                   ))}
                 </div>
@@ -570,14 +571,14 @@ export const AssignmentPreviewPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <p className="mb-3 text-center text-[12px] font-medium text-[#52665D]">
-            Everyone who gets a shift is notified.
+            {tr('Everyone who gets a shift is notified.')}
           </p>
           <Button
             variant="primary"
             disabled={!plan?.length || busy}
             onClick={handleConfirm}
           >
-            {plan?.length === 0 ? 'Nobody else fits' : 'Confirm assignments'}
+            {plan?.length === 0 ? tr('Nobody else fits') : tr('Confirm assignments')}
           </Button>
         </div>
       </main>

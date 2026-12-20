@@ -2,12 +2,14 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader, TopBar } from '../../components/ui/TopBar';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { PageTransition } from '../../components/ui/Overlays';
 import { api } from '../../lib/api';
 import { Empty } from '../../components/ui/Empty';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const AdminRequestsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,9 +21,12 @@ export const AdminRequestsPage: React.FC = () => {
     <PageTransition className="flex flex-col pb-10">
       <BrandHeader
         right={
-          <span className="rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[11px] font-bold text-[#00543B]">
-            PLATFORM ADMIN
-          </span>
+          <>
+            <span className="rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[11px] font-bold text-[#00543B]">
+              {tr('PLATFORM ADMIN')}
+            </span>
+            <LanguageSwitcher variant="compact" layoutId="lang-admin-mobile" />
+          </>
         }
       />
 
@@ -29,26 +34,26 @@ export const AdminRequestsPage: React.FC = () => {
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <h1 className="font-display text-[32px] leading-none text-[#102D24] md:text-[40px]">
-              ORGANIZER REQUESTS
+              {tr('ORGANIZER REQUESTS')}
             </h1>
             <p className="mt-2.5 text-[14px] leading-snug font-normal text-[#52665D] md:text-[15px]">
-              Review incoming organization registrations and grant or decline platform access.
+              {tr('Review incoming organization registrations and grant or decline platform access.')}
             </p>
           </div>
           <Button
             variant="primary"
             size="md"
             fullWidth={false}
-            className="hidden md:inline-flex"
+            className="max-md:hidden"
             disabled={!nextPending}
             onClick={() => nextPending && navigate(`/admin/request/${nextPending.id}`)}
           >
-            Review next pending request
+            {tr('Review next pending request')}
           </Button>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 md:mt-7 md:grid-cols-2 lg:grid-cols-3 md:gap-4">
-          {requests.length === 0 && <Empty icon="inbox" title="No requests yet" />}
+          {requests.length === 0 && <Empty icon="inbox" title={tr('No requests yet')} />}
           {requests.map((req, idx) => {
             const isHighlighted = idx === 0 && req.status === 'Pending';
             const badgeTone =
@@ -77,7 +82,7 @@ export const AdminRequestsPage: React.FC = () => {
                   {req.name} · {req.submitted}
                 </p>
                 <div className="mt-auto hidden pt-2 text-[12px] font-bold text-[#00543B] md:block">
-                  Open review →
+                  {tr('Open review →')}
                 </div>
               </motion.button>
             );
@@ -90,10 +95,10 @@ export const AdminRequestsPage: React.FC = () => {
             disabled={!nextPending}
             onClick={() => nextPending && navigate(`/admin/request/${nextPending.id}`)}
           >
-            Review next pending request
+            {tr('Review next pending request')}
           </Button>
           <Button variant="outline" onClick={signOut}>
-            Sign out
+            {tr('Sign out')}
           </Button>
         </div>
       </main>
@@ -110,7 +115,7 @@ export const AdminRequestDetailsPage: React.FC = () => {
   const handleDecision = async (approve: boolean) => {
     const ok = await act(
       () => api(`/staff/access_requests/${req.id}`, { body: { approve } }),
-      `${req.name} ${approve ? 'approved' : 'declined'}`
+      approve ? tr('{0} approved', req.name) : tr('{0} declined', req.name)
     );
     if (ok) navigate('/admin');
   };
@@ -118,11 +123,11 @@ export const AdminRequestDetailsPage: React.FC = () => {
   return (
     <PageTransition className="flex flex-col pb-10">
       <TopBar
-        title="Requests"
+        title={tr('Requests')}
         onBack={() => navigate('/admin')}
         right={
           <span className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[10px] font-bold text-[#00543B]">
-            ADMIN
+            {tr('ADMIN')}
           </span>
         }
       />
@@ -134,22 +139,22 @@ export const AdminRequestDetailsPage: React.FC = () => {
               {req.organization.toUpperCase()}
             </h1>
             <p className="mt-2 text-[14px] leading-snug text-[#52665D]">
-              Verify organization details before approving organizer privileges.
+              {tr('Verify organization details before approving organizer privileges.')}
             </p>
 
             <div className="mt-5 flex flex-col gap-3">
               <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-[14px] font-bold text-[#102D24]">Organization Details</p>
-                  <StatusBadge tone="pending">Not verified</StatusBadge>
+                  <p className="text-[14px] font-bold text-[#102D24]">{tr('Organization Details')}</p>
+                  <StatusBadge tone="pending">{tr('Not verified')}</StatusBadge>
                 </div>
                 <p className="mt-2 text-[13px] leading-relaxed text-[#52665D]">
-                  {req.organization}, as typed at sign-up. Nobody has checked it yet.
+                  {tr('{0}, as typed at sign-up. Nobody has checked it yet.', req.organization)}
                 </p>
               </div>
 
               <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
-                <p className="text-[14px] font-bold text-[#102D24]">Primary Contact</p>
+                <p className="text-[14px] font-bold text-[#102D24]">{tr('Primary Contact')}</p>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-[#52665D]">
                   {req.name} · {req.email}
                 </p>
@@ -157,7 +162,7 @@ export const AdminRequestDetailsPage: React.FC = () => {
 
               <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
                 <p className="text-[14px] font-bold text-[#102D24]">
-                  Submitted
+                  {tr('Submitted')}
                 </p>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-[#52665D]">
                   {req.submitted}
@@ -168,16 +173,16 @@ export const AdminRequestDetailsPage: React.FC = () => {
 
           <div className="mt-6 flex flex-col gap-2.5 lg:col-span-5 lg:mt-0 lg:sticky lg:top-8 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
             <h2 className="hidden lg:block font-display text-[24px] leading-none text-[#102D24] mb-1">
-              DECISION
+              {tr('DECISION')}
             </h2>
             <p className="hidden lg:block text-[13px] font-medium text-[#52665D] mb-3">
-              Current status: <strong className="text-[#102D24]">{req.status}</strong>
+              {tr('Current status:')} <strong className="text-[#102D24]">{tr(req.status)}</strong>
             </p>
             <Button variant="primary" disabled={req.status !== 'Pending'} onClick={() => handleDecision(true)}>
-              Approve organizer account
+              {tr('Approve organizer account')}
             </Button>
             <Button variant="danger" disabled={req.status !== 'Pending'} onClick={() => handleDecision(false)}>
-              Reject request
+              {tr('Reject request')}
             </Button>
           </div>
         </div>

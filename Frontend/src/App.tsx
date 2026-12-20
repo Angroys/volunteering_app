@@ -5,6 +5,7 @@ import { BottomNav } from './components/ui/BottomNav';
 import { AppShell } from './components/ui/AppShell';
 import { Toast } from './components/ui/Overlays';
 import { Button } from './components/ui/Button';
+import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { AppProvider, RANK, useApp } from './store/AppContext';
 import { HOME, type UserRole } from './data/types';
 
@@ -78,6 +79,7 @@ import {
 
 // Admin
 import { AdminRequestDetailsPage, AdminRequestsPage } from './pages/admin/AdminPages';
+import { tr } from './i18n/tr';
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -156,10 +158,10 @@ const AnimatedRoutes: React.FC = () => {
     if (status === 'error') {
       return (
         <div className="mx-auto flex h-[100dvh] max-w-[360px] flex-col items-center justify-center gap-4 px-5 text-center">
-          <h1 className="font-display text-[30px] leading-none text-[#102D24]">COULDN’T LOAD</h1>
-          <p className="text-[14px] font-medium text-[#52665D]">{errorMessage}</p>
-          <Button onClick={refresh}>Try again</Button>
-          <Button variant="outline" onClick={signOut}>Sign out</Button>
+          <h1 className="font-display text-[30px] leading-none text-[#102D24]">{tr('COULDN’T LOAD')}</h1>
+          <p className="text-[14px] font-medium text-[#52665D]">{tr(errorMessage)}</p>
+          <Button onClick={refresh}>{tr('Try again')}</Button>
+          <Button variant="outline" onClick={signOut}>{tr('Sign out')}</Button>
         </div>
       );
     }
@@ -257,16 +259,26 @@ const AnimatedRoutes: React.FC = () => {
   );
 };
 
+// A new key on language change redraws every screen, including text from tr().
+const Screens: React.FC = () => {
+  const { lang } = useI18n();
+  return (
+    <AppShell key={lang}>
+      <AnimatedRoutes />
+    </AppShell>
+  );
+};
+
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AppProvider>
-        <BrowserRouter>
-          <AppShell>
-            <AnimatedRoutes />
-          </AppShell>
-        </BrowserRouter>
-      </AppProvider>
+      <I18nProvider>
+        <AppProvider>
+          <BrowserRouter>
+            <Screens />
+          </BrowserRouter>
+        </AppProvider>
+      </I18nProvider>
     </MotionConfig>
   );
 }

@@ -6,6 +6,7 @@ import { QRCodeGraphic } from '../../components/ui/QRCodeGraphic';
 import { PageTransition } from '../../components/ui/Overlays';
 import { api } from '../../lib/api';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const QrPassPage: React.FC = () => {
   const { id } = useParams();
@@ -31,11 +32,11 @@ export const QrPassPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="My Events" onBack={() => navigate('/volunteer/my-events')} />
+      <TopBar title={tr('My Events')} onBack={() => navigate('/volunteer/my-events')} />
 
       <main className="flex flex-1 flex-col items-center px-5 pt-4 text-center md:mx-auto md:my-4 md:w-full md:max-w-[520px] md:flex-none md:rounded-[32px] md:border md:border-[#DDE8DF] md:bg-white md:p-10">
         <h1 className="font-display text-[48px] leading-none text-[#102D24]">
-          SHIFT PASS
+          {tr('SHIFT PASS')}
         </h1>
         <p className="mt-3 text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">
           {shift.eventTitle}
@@ -49,15 +50,15 @@ export const QrPassPage: React.FC = () => {
         </div>
 
         <p className="max-w-[290px] text-[15px] font-semibold text-[#102D24]">
-          Show this pass on arrival and departure.
+          {tr('Show this pass on arrival and departure.')}
         </p>
         <p className="mt-2 text-[13px] font-medium text-[#52665D]">
-          {error || shift.role}
+          {error ? tr(error) : shift.role}
         </p>
 
         <div className="mt-auto w-full pt-8">
           <Button variant="primary" onClick={() => navigate('/volunteer/my-events')}>
-            Done
+            {tr('Done')}
           </Button>
         </div>
       </main>

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import QRCode from 'qrcode';
+import { tr } from '../../i18n/tr';
 
 interface QRCodeGraphicProps {
   /** null while the pass is loading */
@@ -22,7 +23,7 @@ export const QRCodeGraphic: React.FC<QRCodeGraphicProps> = ({ value, size = 240 
     <div className="flex h-[288px] w-[288px] items-center justify-center rounded-[32px] border border-[#DDE8DF] bg-[#F3F8F0]">
       <div className="rounded-[20px] bg-white p-4 shadow-[0_8px_24px_rgba(16,45,36,0.06)]">
         {qr ? (
-          <svg width={size} height={size} viewBox={`0 0 ${qr.n} ${qr.n}`} shapeRendering="crispEdges" role="img" aria-label="Shift QR Pass">
+          <svg width={size} height={size} viewBox={`0 0 ${qr.n} ${qr.n}`} shapeRendering="crispEdges" role="img" aria-label={tr('Shift QR Pass')}>
             <path d={qr.path} fill="#102D24" />
           </svg>
         ) : (

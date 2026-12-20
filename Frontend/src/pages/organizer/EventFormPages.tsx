@@ -9,6 +9,7 @@ import { PageTransition } from '../../components/ui/Overlays';
 import { api, imageUrl } from '../../lib/api';
 import { readAndCompressImage } from '../../utils/notifications';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 /** Creates an event, or edits the one in the URL. */
 export const EventFormPage: React.FC = () => {
@@ -59,7 +60,7 @@ export const EventFormPage: React.FC = () => {
         },
       });
       id = created.id;
-    }, editId ? 'Event updated' : 'Event created!');
+    }, editId ? tr('Event updated') : tr('Event created!'));
     setBusy(false);
     if (!ok) return;
     setDraft(null);
@@ -70,11 +71,11 @@ export const EventFormPage: React.FC = () => {
 
   return (
     <PageTransition className="pb-10">
-      <TopBar title={editId ? 'Edit event' : 'Create event'} onBack={() => navigate(editId ? `/organizer/event/${editId}` : '/organizer')} />
+      <TopBar title={editId ? tr('Edit event') : tr('Create event')} onBack={() => navigate(editId ? `/organizer/event/${editId}` : '/organizer')} />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <div className="relative h-[112px] w-full overflow-hidden rounded-[20px]">
-          <img src={imageUrl(draft.photo)} alt="Event cover" className="h-full w-full object-cover" />
+          <img src={imageUrl(draft.photo)} alt={tr('Event cover')} className="h-full w-full object-cover" />
           <button
             type="button"
             onClick={() =>
@@ -84,20 +85,20 @@ export const EventFormPage: React.FC = () => {
             }
             className="absolute bottom-3 right-3 inline-flex h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer"
           >
-            Change photo
+            {tr('Change photo')}
           </button>
           <label className="absolute bottom-3 left-3 inline-flex h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer">
-            Upload photo
+            {tr('Upload photo')}
             <input type="file" accept="image/*" className="sr-only" onChange={upload} disabled={busy} />
           </label>
         </div>
 
-        <Input label="Event name" value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} required />
-        <Input label="Description" value={draft.desc} onChange={(e) => setDraft({ desc: e.target.value })} required />
+        <Input label={tr('Event name')} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} required />
+        <Input label={tr('Description')} value={draft.desc} onChange={(e) => setDraft({ desc: e.target.value })} required />
 
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Starts" type="date" value={draft.starts} onChange={(e) => setDraft({ starts: e.target.value, ends: e.target.value > draft.ends ? e.target.value : draft.ends })} required />
-          <Input label="Ends" type="date" min={draft.starts} value={draft.ends} onChange={(e) => setDraft({ ends: e.target.value })} required />
+          <Input label={tr('Starts')} type="date" value={draft.starts} onChange={(e) => setDraft({ starts: e.target.value, ends: e.target.value > draft.ends ? e.target.value : draft.ends })} required />
+          <Input label={tr('Ends')} type="date" min={draft.starts} value={draft.ends} onChange={(e) => setDraft({ ends: e.target.value })} required />
         </div>
 
         <button
@@ -105,12 +106,12 @@ export const EventFormPage: React.FC = () => {
           onClick={() => navigate('/organizer/meeting-point')}
           className="flex flex-col gap-1 text-left cursor-pointer"
         >
-          <span className="text-[13px] font-semibold text-[#102D24]">Location</span>
+          <span className="text-[13px] font-semibold text-[#102D24]">{tr('Location')}</span>
           <div className="flex h-[52px] items-center justify-between rounded-[16px] border border-[#CDDCCF] bg-white px-4">
             <div>
-              <p className="text-[14px] font-semibold text-[#102D24]">{place || 'Set the meeting point'}</p>
+              <p className="text-[14px] font-semibold text-[#102D24]">{place || tr('Set the meeting point')}</p>
               <p className="text-[11px] font-medium text-[#52665D]">
-                Chișinău
+                {tr('Chișinău')}
               </p>
             </div>
             <Icon name="chevron_right" size={20} className="text-[#52665D]" />
@@ -119,8 +120,8 @@ export const EventFormPage: React.FC = () => {
 
         <div className="flex items-center justify-between rounded-[16px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-3">
           <div>
-            <p className="text-[13px] font-semibold text-[#102D24]">Age requirement</p>
-            <p className="text-[12px] font-medium text-[#52665D]">{draft.adultsOnly ? '18+' : 'All ages'}</p>
+            <p className="text-[13px] font-semibold text-[#102D24]">{tr('Age requirement')}</p>
+            <p className="text-[12px] font-medium text-[#52665D]">{draft.adultsOnly ? '18+' : tr('All ages')}</p>
           </div>
           <Button
             type="button"
@@ -129,12 +130,12 @@ export const EventFormPage: React.FC = () => {
             fullWidth={false}
             onClick={() => setDraft({ adultsOnly: !draft.adultsOnly })}
           >
-            Edit
+            {tr('Edit')}
           </Button>
         </div>
 
         <Button type="submit" variant="primary" className="mt-3" disabled={busy}>
-          {editId ? 'Save changes' : 'Create event'}
+          {editId ? tr('Save changes') : tr('Create event')}
         </Button>
       </form>
     </PageTransition>
@@ -157,14 +158,14 @@ export const MeetingPointPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Meeting point" onBack={() => navigate(back)} />
+      <TopBar title={tr('Meeting point')} onBack={() => navigate(back)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[780px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          SET LOCATION
+          {tr('SET LOCATION')}
         </h1>
         <p className="mt-1.5 text-[14px] font-medium text-[#52665D]">
-          {draft.title || 'New event'}, Chișinău
+          {tr('{0}, Chișinău', draft.title || tr('New event'))}
         </p>
 
         <div className="mt-4">
@@ -176,18 +177,18 @@ export const MeetingPointPage: React.FC = () => {
             onMovePin={setPin}
           />
           <p className="mt-2 text-center text-[12px] font-semibold text-[#00543B]">
-            Tap the map to move the pin to the meeting point.
+            {tr('Tap the map to move the pin to the meeting point.')}
           </p>
         </div>
 
         <div className="mt-5 flex flex-col gap-3.5">
-          <Input label="Street" value={street} onChange={(e) => setStreet(e.target.value)} />
-          <Input label="Landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
+          <Input label={tr('Street')} value={street} onChange={(e) => setStreet(e.target.value)} />
+          <Input label={tr('Landmark')} value={landmark} onChange={(e) => setLandmark(e.target.value)} />
         </div>
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={handleSave}>
-            Use this location
+            {tr('Use this location')}
           </Button>
         </div>
       </main>

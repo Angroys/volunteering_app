@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader, TopBar } from '../../components/ui/TopBar';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Button } from '../../components/ui/Button';
 import { Input, Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -13,6 +14,7 @@ import { initials } from '../../lib/format';
 import { MarkButtons, memberTimes, memberTone, ReplacementPage, shiftLine, ShiftPicker, useMyShift } from '../shared/staff';
 import { AccountActions, PushToggle } from '../shared/account';
 import { countOnSite, useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const CoordinatorHomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,7 +28,7 @@ export const CoordinatorHomePage: React.FC = () => {
     highlight: n.unread,
     title: n.title,
     meta: [n.body, n.time].filter(Boolean).join(' · '),
-    badge: n.unread ? 'New' : undefined,
+    badge: n.unread ? tr('New') : undefined,
     to: '/coordinator/team',
   }));
   const openItem = (to: string) => {
@@ -40,7 +42,7 @@ export const CoordinatorHomePage: React.FC = () => {
       <PageTransition className="pb-32 md:pb-12">
         <BrandHeader />
         <main className="px-5 md:mx-auto md:max-w-[680px] md:py-8">
-          <Empty title="No shifts assigned to you yet">An organizer picks the coordinator of each shift.</Empty>
+          <Empty title={tr('No shifts assigned to you yet')}>{tr('An organizer picks the coordinator of each shift.')}</Empty>
         </main>
       </PageTransition>
     );
@@ -60,7 +62,7 @@ export const CoordinatorHomePage: React.FC = () => {
             onClick={() => setInboxOpen(true)}
             className="h-[38px] rounded-full bg-[#00543B] px-4 text-[13px] font-bold tracking-[-0.02em] text-white cursor-pointer"
           >
-            Inbox  ·  {unread}
+            {tr('Inbox · {0}', unread)}
           </motion.button>
         }
       />
@@ -68,7 +70,7 @@ export const CoordinatorHomePage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[1120px] md:px-8 md:py-8">
         <div className="mb-3 flex items-baseline justify-between md:mb-6">
           <h1 className="font-display text-[32px] leading-none text-[#102D24] md:text-[40px]">
-            {currentShift.ended ? 'LAST SHIFT' : 'CURRENT SHIFT'}
+            {currentShift.ended ? tr('LAST SHIFT') : tr('CURRENT SHIFT')}
           </h1>
           <span className="text-[14px] font-bold text-[#52665D]">{currentShift.role}</span>
         </div>
@@ -105,19 +107,19 @@ export const CoordinatorHomePage: React.FC = () => {
                 <p className="font-display text-[29px] leading-none text-[#102D24]">
                   {members.length}
                 </p>
-                <p className="mt-1 text-[13px] font-medium text-[#52665D]">Registered</p>
+                <p className="mt-1 text-[13px] font-medium text-[#52665D]">{tr('Registered')}</p>
               </div>
               <div className="md:rounded-[20px] md:bg-[#E3F5CE] md:p-4">
                 <p className="font-display text-[29px] leading-none text-[#00543B]">
                   {presentCount}
                 </p>
-                <p className="mt-1 text-[13px] font-medium text-[#52665D]">Checked in</p>
+                <p className="mt-1 text-[13px] font-medium text-[#52665D]">{tr('Checked in')}</p>
               </div>
               <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
                 <p className="font-display text-[29px] leading-none text-[#102D24]">
                   {waitingCount}
                 </p>
-                <p className="mt-1 text-[13px] font-medium text-[#52665D]">Waiting</p>
+                <p className="mt-1 text-[13px] font-medium text-[#52665D]">{tr('Waiting')}</p>
               </div>
             </button>
 
@@ -133,22 +135,22 @@ export const CoordinatorHomePage: React.FC = () => {
               </div>
               <div className="flex-1">
                 <p className="text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">
-                  Next team
+                  {tr('Next team')}
                 </p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  {nextShift ? `${nextShift.role}  ·  ${nextShift.startTime} – ${nextShift.endTime}` : 'No shift after this one'}
+                  {nextShift ? `${nextShift.role}  ·  ${nextShift.startTime} – ${nextShift.endTime}` : tr('No shift after this one')}
                 </p>
               </div>
-              <span className="text-[13px] font-bold text-[#00543B]">Handover</span>
+              <span className="text-[13px] font-bold text-[#00543B]">{tr('Handover')}</span>
               <Icon name="chevron_right" size={22} className="text-[#102D24]" />
             </motion.button>
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <Button size="md" variant="primary" onClick={() => navigate('/coordinator/team')}>
-                View team
+                {tr('View team')}
               </Button>
               <Button size="md" variant="outline" onClick={() => navigate('/coordinator/replacement')}>
-                Find replacement
+                {tr('Find replacement')}
               </Button>
             </div>
             <Button
@@ -157,9 +159,9 @@ export const CoordinatorHomePage: React.FC = () => {
               onClick={() => navigate('/coordinator/scan')}
             >
               <Icon name="qr_code_scanner" size={19} className="hidden md:inline-flex" />
-              <span>Scan QR pass</span>
+              <span>{tr('Scan QR pass')}</span>
               <span className="hidden md:inline-flex rounded-full bg-[#DDE8DF] px-2.5 py-0.5 text-[10px] font-bold text-[#52665D]">
-                Mobile only
+                {tr('Mobile only')}
               </span>
             </Button>
           </div>
@@ -168,14 +170,14 @@ export const CoordinatorHomePage: React.FC = () => {
           <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-8 rounded-[28px] border border-[#DDE8DF] bg-white p-6">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-[24px] leading-none text-[#102D24]">
-                INBOX
+                {tr('INBOX')}
               </h2>
               <span className="rounded-full bg-[#00543B] px-3 py-1 text-[11px] font-bold text-white">
-                {unread} new
+                {tr('{0} new', unread)}
               </span>
             </div>
             <div className="flex flex-col divide-y divide-[#DDE8DF]">
-              {inboxItems.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nothing new.</p>}
+              {inboxItems.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nothing new.')}</p>}
               {inboxItems.map((item) => (
                 <button
                   key={item.id}
@@ -213,9 +215,9 @@ export const CoordinatorHomePage: React.FC = () => {
         </div>
       </main>
 
-      <BottomSheet open={inboxOpen} onClose={() => setInboxOpen(false)} title="INBOX">
+      <BottomSheet open={inboxOpen} onClose={() => setInboxOpen(false)} title={tr('INBOX')}>
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
-          {inboxItems.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nothing new.</p>}
+          {inboxItems.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nothing new.')}</p>}
               {inboxItems.map((item) => (
             <button
               key={item.id}
@@ -265,13 +267,13 @@ export const TeamAttendancePage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Team attendance" onBack={() => navigate('/coordinator')} />
+      <TopBar title={tr('Team attendance')} onBack={() => navigate('/coordinator')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <div className="flex items-baseline justify-between">
-          <h1 className="font-display text-[34px] leading-none text-[#102D24]">MY TEAM</h1>
+          <h1 className="font-display text-[34px] leading-none text-[#102D24]">{tr('MY TEAM')}</h1>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {countOnSite(members)} of {members.length} here
+            {tr('{0} of {1} here', countOnSite(members), members.length)}
           </span>
         </div>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
@@ -282,12 +284,12 @@ export const TeamAttendancePage: React.FC = () => {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name"
+          placeholder={tr('Search by name')}
           className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
 
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody here yet.</p>}
+          {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody here yet.')}</p>}
           {filtered.map((v) => {
             return (
               <div key={v.id} className="flex items-center justify-between gap-2 py-3.5">
@@ -302,7 +304,7 @@ export const TeamAttendancePage: React.FC = () => {
                     type="button"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => navigate(`/coordinator/chat/${v.id}`)}
-                    aria-label={`Message ${v.shortName}`}
+                    aria-label={tr('Message {0}', v.shortName)}
                     className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F8F0] text-[#00543B] cursor-pointer"
                   >
                     <Icon name="chat_bubble_outline" size={17} />
@@ -320,13 +322,13 @@ export const TeamAttendancePage: React.FC = () => {
             className="md:bg-[#F3F8F0] md:text-[#52665D] md:border md:border-[#DDE8DF]"
             onClick={() => navigate(`/coordinator/scan?shift=${shift.id}`)}
           >
-            <span>Scan QR</span>
+            <span>{tr('Scan QR')}</span>
             <span className="hidden md:inline-flex rounded-full bg-[#DDE8DF] px-2 py-0.5 text-[10px] font-bold text-[#52665D]">
-              Mobile
+              {tr('Mobile')}
             </span>
           </Button>
           <Button size="md" variant="outline" onClick={() => navigate(`/coordinator/replacement?shift=${shift.id}`)}>
-            Find replacement
+            {tr('Find replacement')}
           </Button>
         </div>
       </main>
@@ -361,18 +363,18 @@ export const ShiftHandoverPage: React.FC = () => {
   if (view === 'extend') {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Extend shift" onBack={() => setView('main')} />
+        <TopBar title={tr('Extend shift')} onBack={() => setView('main')} />
         <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            ASK TO STAY
+            {tr('ASK TO STAY')}
           </h1>
           <p className="mt-1 mb-5 text-[14px] font-medium text-[#52665D]">
-            {current.role}  ·  Shift ends at {current.endTime}
+            {tr('{0} · Shift ends at {1}', current.role, current.endTime)}
           </p>
-          <Input label="Stay until" type="time" value={until} onChange={(e) => setUntil(e.target.value)} />
+          <Input label={tr('Stay until')} type="time" value={until} onChange={(e) => setUntil(e.target.value)} />
           <div className="mt-auto pt-8">
             <p className="mb-3 text-center text-[12px] font-medium text-[#52665D]">
-              Everyone on this shift gets a notification. They answer you in messages.
+              {tr('Everyone on this shift gets a notification. They answer you in messages.')}
             </p>
             <Button
               variant="primary"
@@ -382,16 +384,17 @@ export const ShiftHandoverPage: React.FC = () => {
                   () => api('/coordinator/announce', {
                     body: {
                       shift_id: current.id,
+                      // Goes to other people, who may read another language: English like every notification.
                       title: `Can you stay until ${until}?`,
                       body: `${current.role} needs more time. Message your coordinator if you can.`,
                     },
                   }),
-                  'Request sent'
+                  tr('Request sent')
                 );
                 if (ok) setView('main');
               }}
             >
-              Send request
+              {tr('Send request')}
             </Button>
           </div>
         </main>
@@ -405,18 +408,18 @@ export const ShiftHandoverPage: React.FC = () => {
   if (view === 'incoming' && nextShift) {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Incoming team" onBack={() => setView('main')} />
+        <TopBar title={tr('Incoming team')} onBack={() => setView('main')} />
         <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            NEXT TEAM
+            {tr('NEXT TEAM')}
           </h1>
           <p className="mt-1 text-[13px] font-medium text-[#52665D]">{shiftLine(nextShift)}</p>
 
           <div className="mt-4 grid grid-cols-3 gap-3 rounded-[20px] bg-[#F3F8F0] p-4">
             {[
-              { label: 'On site', value: incomingHere },
-              { label: 'Minimum', value: nextShift.min },
-              { label: 'Registered', value: incoming.length },
+              { label: tr('On site'), value: incomingHere },
+              { label: tr('Minimum'), value: nextShift.min },
+              { label: tr('Registered'), value: incoming.length },
             ].map((x) => (
               <div key={x.label}>
                 <p className="font-display text-[28px] leading-none text-[#102D24]">{x.value}</p>
@@ -426,7 +429,7 @@ export const ShiftHandoverPage: React.FC = () => {
           </div>
 
           <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            {incoming.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody has joined this shift yet.</p>}
+            {incoming.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody has joined this shift yet.')}</p>}
             {incoming.map((m) => (
               <div key={m.id} className="flex items-center justify-between gap-2 py-3">
                 <span className="flex-1 text-[15px] font-bold text-[#102D24]">{m.shortName}</span>
@@ -438,7 +441,7 @@ export const ShiftHandoverPage: React.FC = () => {
 
           <div className="mt-auto pt-6">
             <Button variant="primary" onClick={() => navigate('/coordinator/scan/incoming')}>
-              Scan next crew
+              {tr('Scan next crew')}
             </Button>
           </div>
         </main>
@@ -448,9 +451,9 @@ export const ShiftHandoverPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Shift handover" onBack={() => navigate('/coordinator')} />
+      <TopBar title={tr('Shift handover')} onBack={() => navigate('/coordinator')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">HANDOVER</h1>
+        <h1 className="font-display text-[36px] leading-none text-[#102D24]">{tr('HANDOVER')}</h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
           {current.role}  ·  {current.date}
         </p>
@@ -458,30 +461,30 @@ export const ShiftHandoverPage: React.FC = () => {
         <div className="mt-5 flex flex-col gap-3">
           <div className="rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#52665D]">
-              Current team · {current.startTime} – {current.endTime}
+              {tr('Current team · {0} – {1}', current.startTime, current.endTime)}
             </p>
-            <p className="mt-1 text-[18px] font-bold text-[#102D24]">{here.length} on site</p>
+            <p className="mt-1 text-[18px] font-bold text-[#102D24]">{tr('{0} on site', here.length)}</p>
           </div>
           {nextShift ? (
             <div className="rounded-[20px] border border-[#DDE8DF] bg-[#E3F5CE] p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-[#00543B]">
-                  Next team · {nextShift.startTime} – {nextShift.endTime}
+                  {tr('Next team · {0} – {1}', nextShift.startTime, nextShift.endTime)}
                 </p>
                 <StatusBadge tone={incomingHere >= nextShift.min ? 'checked-in' : 'error'}>
-                  {incomingHere >= nextShift.min ? 'Ready' : `${nextShift.min - incomingHere} below min`}
+                  {incomingHere >= nextShift.min ? tr('Ready') : tr('{0} below min', nextShift.min - incomingHere)}
                 </StatusBadge>
               </div>
               <p className="mt-1 text-[18px] font-bold text-[#102D24]">
-                {incomingHere} of {incoming.length} here
+                {tr('{0} of {1} here', incomingHere, incoming.length)}
               </p>
               <p className="mt-0.5 text-[12px] font-medium text-[#52665D]">
-                {nextShift.role}  ·  {nextShift.date}  ·  Min {nextShift.min}
+                {tr('{0} · {1} · Min {2}', nextShift.role, nextShift.date, nextShift.min)}
               </p>
             </div>
           ) : (
             <p className="rounded-[20px] border border-[#DDE8DF] p-4 text-[14px] font-medium text-[#52665D]">
-              You don’t run another shift after this one.
+              {tr('You don’t run another shift after this one.')}
             </p>
           )}
         </div>
@@ -493,10 +496,10 @@ export const ShiftHandoverPage: React.FC = () => {
         >
           <div>
             <p className="text-[15px] font-bold text-[#102D24]">
-              Ask the current team to stay
+              {tr('Ask the current team to stay')}
             </p>
             <p className="text-[12px] font-medium text-[#52665D]">
-              Extra time requires their consent.
+              {tr('Extra time requires their consent.')}
             </p>
           </div>
           <Icon name="chevron_right" size={20} className="text-[#102D24]" />
@@ -506,14 +509,14 @@ export const ShiftHandoverPage: React.FC = () => {
           <div className="mt-auto flex flex-col gap-2.5 pt-8">
             <div className="grid grid-cols-2 gap-2.5">
               <Button size="md" variant="primary" onClick={() => navigate('/coordinator/scan/incoming')}>
-                Scan next crew
+                {tr('Scan next crew')}
               </Button>
               <Button size="md" variant="outline" onClick={() => navigate(`/coordinator/replacement?shift=${nextShift.id}`)}>
-                Find backup
+                {tr('Find backup')}
               </Button>
             </div>
             <Button variant="secondary" onClick={() => setView('incoming')}>
-              View incoming team
+              {tr('View incoming team')}
             </Button>
           </div>
         )}
@@ -541,7 +544,7 @@ export const CoordinatorProfilePage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[860px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">PROFILE</h1>
+        <h1 className="font-display text-[36px] leading-none text-[#102D24]">{tr('PROFILE')}</h1>
         <div className="mt-4 flex items-center gap-4">
           <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#102D24] text-[19px] font-bold text-white">
             {initials(me.name)}
@@ -549,16 +552,16 @@ export const CoordinatorProfilePage: React.FC = () => {
           <div>
             <p className="text-[21px] font-bold text-[#102D24]">{me.name}</p>
             <p className="text-[14px] font-medium text-[#52665D]">
-              Coordinator  ·  {me.email}
+              {tr('Coordinator · {0}', me.email)}
             </p>
           </div>
         </div>
 
         <h2 className="font-display mb-2 mt-7 text-[17px] leading-none text-[#52665D]">
-          ASSIGNED SHIFTS
+          {tr('ASSIGNED SHIFTS')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {myLed.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">None yet.</p>}
+          {myLed.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('None yet.')}</p>}
           {myLed.map((s) => (
             <button
               key={s.id}
@@ -571,7 +574,7 @@ export const CoordinatorProfilePage: React.FC = () => {
                 <p className="text-[13px] font-medium text-[#52665D]">{shiftLine(s)}</p>
               </div>
               <StatusBadge tone={s.ended ? 'checked-out' : s.id === currentShift?.id ? 'checked-in' : 'confirmed'}>
-                {s.ended ? 'Done' : s.id === currentShift?.id ? 'Current' : 'Next'}
+                {s.ended ? tr('Done') : s.id === currentShift?.id ? tr('Current') : tr('Next')}
               </StatusBadge>
             </button>
           ))}
@@ -584,9 +587,9 @@ export const CoordinatorProfilePage: React.FC = () => {
             className="flex items-center justify-between py-4 text-left cursor-pointer"
           >
             <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Scan help</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{tr('Scan help')}</p>
               <p className="text-[13px] font-medium text-[#52665D]">
-                QR check-in and check-out
+                {tr('QR check-in and check-out')}
               </p>
             </div>
             <Icon name="chevron_right" size={20} className="text-[#102D24]" />
@@ -597,17 +600,19 @@ export const CoordinatorProfilePage: React.FC = () => {
             className="flex items-center justify-between py-4 text-left cursor-pointer"
           >
             <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Settings</p>
-              <p className="text-[13px] font-medium text-[#52665D]">Notifications</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{tr('Settings')}</p>
+              <p className="text-[13px] font-medium text-[#52665D]">{tr('Notifications')}</p>
             </div>
             <Icon name="chevron_right" size={20} className="text-[#102D24]" />
           </button>
         </div>
 
+        <LanguageSwitcher variant="card" layoutId="lang-coord-profile" className="mt-6" />
+
         <AccountActions />
         <div className="mt-2.5 md:hidden">
           <Button variant="outline" onClick={signOut}>
-            Sign out
+            {tr('Sign out')}
           </Button>
         </div>
         </div>
@@ -624,7 +629,7 @@ export const AssignedShiftPage: React.FC = () => {
   const ev = events.find((e) => e.id === shift.eventId)!;
   return (
     <PageTransition className="pb-28">
-      <TopBar title="Assigned shift" onBack={() => navigate('/coordinator/profile')} />
+      <TopBar title={tr('Assigned shift')} onBack={() => navigate('/coordinator/profile')} />
       <main className="px-5 md:mx-auto md:max-w-[760px] md:px-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <div className="h-[132px] w-full overflow-hidden rounded-[22px] md:h-[220px]">
@@ -645,18 +650,18 @@ export const AssignedShiftPage: React.FC = () => {
         </p>
         <div className="mt-5 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
           <p className="text-[12px] font-bold uppercase tracking-wide text-[#00543B]">
-            Your team
+            {tr('Your team')}
           </p>
           <p className="mt-1 text-[16px] font-bold text-[#102D24]">
-            {shift.registered} volunteers  ·  Min {shift.min}{shift.capped && `  ·  Max ${shift.max}`}
+            {tr('{0} volunteers · Min {1}{2}', shift.registered, shift.min, shift.capped && (' '+tr('· Max {0}', shift.max)))}
           </p>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-            {shift.task || 'No task description yet.'}
+            {shift.task || tr('No task description yet.')}
           </p>
         </div>
         <div className="mt-7">
           <Button variant="primary" onClick={() => navigate('/coordinator')}>
-            Back to current shift
+            {tr('Back to current shift')}
           </Button>
         </div>
         </div>
@@ -671,40 +676,42 @@ export const CoordinatorSettingsPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Settings" onBack={() => navigate('/coordinator/profile')} />
+      <TopBar title={tr('Settings')} onBack={() => navigate('/coordinator/profile')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          NOTIFICATIONS
+          {tr('NOTIFICATIONS')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Coordinator  ·  {me.name}
+          {tr('Coordinator · {0}', me.name)}
         </p>
+
+        <LanguageSwitcher variant="card" layoutId="lang-coord-settings" className="mt-6" />
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <PushToggle />
           {Object.entries(prefs.coordinator).map(([label, enabled]) => (
             <div key={label} className="flex items-center justify-between py-4">
-              <span className="text-[15px] font-semibold text-[#102D24]">{label}</span>
+              <span className="text-[15px] font-semibold text-[#102D24]">{tr(label)}</span>
               <Toggle
                 checked={enabled}
                 onChange={(val) => setPref('coordinator', label, val)}
-                label={label}
+                label={tr(label)}
               />
             </div>
           ))}
         </div>
 
-        <NotConnected>The choices above, except browser notifications, are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.</NotConnected>
+        <NotConnected>{tr('The choices above, except browser notifications, are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.')}</NotConnected>
 
         <div className="mt-auto pt-8">
           <Button
             variant="primary"
             onClick={() => {
-              showToast('Preferences saved');
+              showToast(tr('Preferences saved'));
               navigate('/coordinator/profile');
             }}
           >
-            Save preferences
+            {tr('Save preferences')}
           </Button>
         </div>
       </main>

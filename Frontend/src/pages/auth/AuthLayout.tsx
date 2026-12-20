@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BrandHeader } from '../../components/ui/TopBar';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { api, imageUrl } from '../../lib/api';
 import { fmtDate, fmtRange, isoDay } from '../../lib/format';
+import { tr } from '../../i18n/tr';
 
 interface PublicEvent {
   event: string; first_shift: string; last_shift: string; open_spots: number; total_hours: string;
@@ -29,7 +31,11 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
   return (
   <PageTransition className="flex flex-col md:grid md:min-h-[100dvh] md:grid-cols-12 md:bg-[#F3F8F0]">
     {/* Mobile-only header */}
-    <BrandHeader showDot onLogoClick={onLogoClick} />
+    <BrandHeader
+      showDot
+      onLogoClick={onLogoClick}
+      right={<LanguageSwitcher variant="compact" layoutId="lang-auth-mobile" />}
+    />
 
     {/* Desktop Left Editorial Brand Panel */}
     <div className="hidden md:flex md:col-span-6 lg:col-span-7 md:flex-col md:justify-between bg-[#00543B] p-10 lg:p-14 text-white relative overflow-hidden">
@@ -60,13 +66,12 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
 
       <div className="relative z-10 my-8 max-w-[520px]">
         <h2 className="font-display text-[44px] lg:text-[56px] leading-[1.02] text-white">
-          COORDINATE SHIFTS.
+          {tr('COORDINATE SHIFTS.')}
           <br />
-          <span className="text-[#E3F5CE]">MOBILIZE COMMUNITIES.</span>
+          <span className="text-[#E3F5CE]">{tr('MOBILIZE COMMUNITIES.')}</span>
         </h2>
         <p className="mt-4 max-w-[440px] text-[15px] leading-relaxed font-medium text-white/80">
-          One platform for volunteers, organizers, and coordinators to plan shifts,
-          communicate in real time, and track every hour of community impact.
+          {tr('One platform for volunteers, organizers, and coordinators to plan shifts, communicate in real time, and track every hour of community impact.')}
         </p>
 
         {/* Next published event */}
@@ -89,7 +94,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
               </p>
             </div>
             <span className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold text-[#E3F5CE]">
-              {next.open_spots ? `${next.open_spots} open spots` : 'Full'}
+              {next.open_spots ? tr('{0} open spots', next.open_spots) : tr('Full')}
             </span>
           </div>
         </div>}
@@ -98,9 +103,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
       {/* Bottom Stat Pills */}
       <div className="relative z-10 flex flex-wrap gap-2.5">
         {[
-          ...(hours ? [{ icon: 'groups', label: `${hours} volunteer hours` }] : []),
-          { icon: 'location_on', label: 'Chișinău' },
-          { icon: 'schedule', label: 'Live shift coverage' },
+          ...(hours ? [{ icon: 'groups', label: tr('{0} volunteer hours', hours) }] : []),
+          { icon: 'location_on', label: tr('Chișinău') },
+          { icon: 'schedule', label: tr('Live shift coverage') },
         ].map((pill) => (
           <div
             key={pill.label}
@@ -115,6 +120,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
 
     {/* Right Auth Form Panel */}
     <div className="flex flex-1 flex-col md:col-span-6 lg:col-span-5 md:items-center md:justify-center md:p-8 lg:p-10">
+      <div className="hidden md:flex md:w-full md:max-w-[440px] md:justify-end md:mb-3">
+        <LanguageSwitcher variant="compact" layoutId="lang-auth-desktop" />
+      </div>
       <div className="flex flex-1 flex-col w-full md:flex-none md:max-w-[440px] md:rounded-[32px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:shadow-[0_24px_60px_-28px_rgba(16,45,36,0.16)]">
         {children}
       </div>

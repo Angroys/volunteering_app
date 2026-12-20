@@ -2,11 +2,13 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { useI18n } from '../../i18n/I18nContext';
+import { TranslationKey } from '../../i18n/translations';
 
 type RoleNav = 'volunteer' | 'organizer' | 'coordinator';
 
 interface NavItem {
-  label: string;
+  labelKey: TranslationKey;
   icon: string;
   to: string;
   match: string[];
@@ -15,19 +17,19 @@ interface NavItem {
 const navConfigs: Record<RoleNav, NavItem[]> = {
   volunteer: [
     {
-      label: 'Home',
+      labelKey: 'nav.home',
       icon: 'home',
       to: '/volunteer',
       match: ['/volunteer', '/volunteer/event'],
     },
     {
-      label: 'My Events',
+      labelKey: 'nav.myEvents',
       icon: 'event_available',
       to: '/volunteer/my-events',
-      match: ['/volunteer/my-events', '/volunteer/qr', '/volunteer/split-shift', '/volunteer/help'],
+      match: ['/volunteer/my-events', '/volunteer/qr', '/volunteer/split-shift', '/volunteer/swap-shift', '/volunteer/help'],
     },
     {
-      label: 'Profile',
+      labelKey: 'nav.profile',
       icon: 'person',
       to: '/volunteer/profile',
       match: ['/volunteer/profile', '/volunteer/friends', '/volunteer/certificates'],
@@ -35,7 +37,7 @@ const navConfigs: Record<RoleNav, NavItem[]> = {
   ],
   organizer: [
     {
-      label: 'Home',
+      labelKey: 'nav.home',
       icon: 'home',
       to: '/organizer',
       match: [
@@ -52,7 +54,7 @@ const navConfigs: Record<RoleNav, NavItem[]> = {
       ],
     },
     {
-      label: 'Volunteers',
+      labelKey: 'nav.volunteers',
       icon: 'groups',
       to: '/organizer/volunteers',
       match: [
@@ -63,7 +65,7 @@ const navConfigs: Record<RoleNav, NavItem[]> = {
       ],
     },
     {
-      label: 'Profile',
+      labelKey: 'nav.profile',
       icon: 'person',
       to: '/organizer/profile',
       match: ['/organizer/profile', '/organizer/access-requests', '/organizer/settings'],
@@ -71,7 +73,7 @@ const navConfigs: Record<RoleNav, NavItem[]> = {
   ],
   coordinator: [
     {
-      label: 'Home',
+      labelKey: 'nav.home',
       icon: 'home',
       to: '/coordinator',
       match: [
@@ -83,13 +85,13 @@ const navConfigs: Record<RoleNav, NavItem[]> = {
       ],
     },
     {
-      label: 'Scan QR',
+      labelKey: 'nav.scanQr',
       icon: 'qr_code_scanner',
       to: '/coordinator/scan',
       match: ['/coordinator/scan'],
     },
     {
-      label: 'Profile',
+      labelKey: 'nav.profile',
       icon: 'person',
       to: '/coordinator/profile',
       match: ['/coordinator/profile', '/coordinator/settings'],
@@ -104,6 +106,7 @@ interface BottomNavProps {
 export const BottomNav: React.FC<BottomNavProps> = ({ role }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { t } = useI18n();
   const items = navConfigs[role];
 
   const getActiveIndex = () => {
@@ -142,7 +145,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role }) => {
                 />
               )}
               <Icon name={item.icon} size={22} filled={isActive} />
-              <span className="text-[12px] font-semibold leading-none">{item.label}</span>
+              <span className="truncate px-1 text-[11px] font-semibold leading-none sm:text-[12px]">{t(item.labelKey)}</span>
             </button>
           );
         })}

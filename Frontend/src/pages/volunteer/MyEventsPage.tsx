@@ -11,6 +11,7 @@ import { fmtMinutes } from '../../lib/format';
 import type { ShiftItem } from '../../data/types';
 import { LeaveSheet } from '../shared/account';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const MyEventsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -25,33 +26,33 @@ export const MyEventsPage: React.FC = () => {
   const handleConfirm = () =>
     act(
       () => api(`/me/shifts/${primary.shift.id}/confirm`, { method: 'PUT', body: { coming: !primary.confirmed } }),
-      primary.confirmed ? 'Confirmation cleared' : 'Attendance confirmed!'
+      primary.confirmed ? tr('Confirmation cleared') : tr('Attendance confirmed!')
     );
 
   const canGiveUp = !!primary?.shift.startsAt && new Date(primary.shift.startsAt) > new Date();
   const toolsList = !primary ? [] : [
     {
       icon: 'swap_horiz',
-      title: 'Swap shift',
-      desc: 'Trade it for someone else’s',
+      title: tr('Swap shift'),
+      desc: tr('Trade it for someone else’s'),
       to: `/volunteer/swap-shift?shift=${primary.shift.id}`,
     },
     {
       icon: 'call_split',
-      title: 'Split shift',
-      desc: 'Share one spot with a partner',
+      title: tr('Split shift'),
+      desc: tr('Share one spot with a partner'),
       to: '/volunteer/split-shift',
     },
     {
       icon: 'chat',
-      title: 'Message coordinator',
-      desc: `${primary.shift.coordinator || 'No coordinator yet'}  ·  ${primary.shift.role}`,
+      title: tr('Message coordinator'),
+      desc: `${primary.shift.coordinator || tr('No coordinator yet')}  ·  ${primary.shift.role}`,
       to: `/volunteer/chat/${primary.shift.coordinatorId ?? ''}`,
     },
     {
       icon: 'help',
-      title: 'Request help',
-      desc: 'Report an issue or ask for backup',
+      title: tr('Request help'),
+      desc: tr('Report an issue or ask for backup'),
       to: '/volunteer/help',
     },
   ];
@@ -64,7 +65,7 @@ export const MyEventsPage: React.FC = () => {
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={() => navigate('/volunteer/notifications')}
-            aria-label="Inbox"
+            aria-label={tr('Inbox')}
             className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer"
           >
             <Icon name="notifications" size={21} />
@@ -76,17 +77,17 @@ export const MyEventsPage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[1080px] md:px-8 md:py-8">
         <div className="mb-3 flex items-baseline justify-between md:mb-6">
           <h1 className="font-display text-[36px] leading-none text-[#102D24] md:text-[40px]">
-            MY EVENTS
+            {tr('MY EVENTS')}
           </h1>
-          <span className="text-[14px] font-semibold text-[#52665D]">Upcoming</span>
+          <span className="text-[14px] font-semibold text-[#52665D]">{tr('Upcoming')}</span>
         </div>
 
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
           <div className="lg:col-span-7">
             {/* Featured Upcoming Shift */}
             {!primary && (
-              <Empty title="No upcoming shifts">
-                <button type="button" onClick={() => navigate('/volunteer')} className="font-bold text-[#00543B] cursor-pointer">Find an event</button>
+              <Empty title={tr('No upcoming shifts')}>
+                <button type="button" onClick={() => navigate('/volunteer')} className="font-bold text-[#00543B] cursor-pointer">{tr('Find an event')}</button>
               </Empty>
             )}
             {primary && <div className="overflow-hidden rounded-[24px] border border-[#DDE8DF] bg-white p-3.5 md:p-5">
@@ -102,7 +103,7 @@ export const MyEventsPage: React.FC = () => {
 
               <div className="mt-3 border-t border-[#DDE8DF] pt-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-[#52665D]">
-                  Location
+                  {tr('Location')}
                 </p>
                 <p className="mt-0.5 text-[14px] font-semibold text-[#102D24]">
                   {ev.meetingPoint}
@@ -115,18 +116,18 @@ export const MyEventsPage: React.FC = () => {
                   variant="primary"
                   onClick={() => navigate(`/volunteer/qr/${primary.shift.id}`)}
                 >
-                  Show QR pass
+                  {tr('Show QR pass')}
                 </Button>
                 <Button
                   size="md"
                   variant={primary.confirmed ? 'lime' : 'outline'}
                   onClick={handleConfirm}
                 >
-                  {primary.confirmed ? 'Confirmed ✓' : 'Confirm I’m coming'}
+                  {primary.confirmed ? tr('Confirmed ✓') : tr('Confirm I’m coming')}
                 </Button>
               </div>
               {canGiveUp && (
-                <Button size="sm" variant="danger" className="mt-2.5" onClick={() => setLeaving(primary.shift)}>Leave shift</Button>
+                <Button size="sm" variant="danger" className="mt-2.5" onClick={() => setLeaving(primary.shift)}>{tr('Leave shift')}</Button>
               )}
             </div>}
 
@@ -157,10 +158,10 @@ export const MyEventsPage: React.FC = () => {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
-                  Shift tools
+                  {tr('Shift tools')}
                 </p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  Swap, messages and help
+                  {tr('Swap, messages and help')}
                 </p>
               </div>
               <Icon name="chevron_right" size={22} className="text-[#102D24]" />
@@ -169,10 +170,10 @@ export const MyEventsPage: React.FC = () => {
             {/* Completed Section */}
             <div className="mt-7 md:rounded-[24px] md:border md:border-[#DDE8DF] md:bg-white md:p-5">
               <h3 className="font-display mb-3 text-[22px] leading-none text-[#102D24]">
-                COMPLETED
+                {tr('COMPLETED')}
               </h3>
               {completed.length === 0 && (
-                <p className="border-t border-[#DDE8DF] py-3.5 text-[13px] font-medium text-[#52665D]">Shifts you finish show up here.</p>
+                <p className="border-t border-[#DDE8DF] py-3.5 text-[13px] font-medium text-[#52665D]">{tr('Shifts you finish show up here.')}</p>
               )}
               {completed.map(({ shift, minutes }) => (
                 <div key={shift.id} className="flex items-center gap-3.5 border-t border-[#DDE8DF] py-3.5">
@@ -183,7 +184,7 @@ export const MyEventsPage: React.FC = () => {
                   </div>
                   <Button size="sm" variant="outline" fullWidth={false}
                     onClick={() => navigate(`/volunteer/event/${shift.eventId}?shift=${shift.id}`)}>
-                    View details
+                    {tr('View details')}
                   </Button>
                 </div>
               ))}
@@ -193,10 +194,10 @@ export const MyEventsPage: React.FC = () => {
           {/* Desktop Inline Shift Tools Panel */}
           {primary && <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-8 rounded-[28px] border border-[#DDE8DF] bg-white p-6">
             <h2 className="font-display text-[24px] leading-none text-[#102D24]">
-              SHIFT TOOLS
+              {tr('SHIFT TOOLS')}
             </h2>
             <p className="mt-1.5 text-[13px] font-medium text-[#52665D]">
-              Manage your upcoming shift with quick actions
+              {tr('Manage your upcoming shift with quick actions')}
             </p>
             <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF]">
               {toolsList.map((tool) => (
@@ -227,7 +228,7 @@ export const MyEventsPage: React.FC = () => {
       <BottomSheet
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}
-        title="SHIFT TOOLS"
+        title={tr('SHIFT TOOLS')}
       >
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
           {toolsList.map((tool) => (

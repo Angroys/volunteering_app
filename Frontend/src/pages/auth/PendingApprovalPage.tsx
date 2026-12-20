@@ -7,39 +7,40 @@ import { AuthLayout } from './AuthLayout';
 import { HOME } from '../../data/types';
 import { supabase } from '../../lib/supabase';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const PendingApprovalPage: React.FC = () => {
   const navigate = useNavigate();
   const { me, refresh, signOut, showToast } = useApp();
   const role = me.accessRequest?.role ?? 'organizer';
-  const reviewer = role === 'coordinator' ? 'an organizer' : 'a platform admin';
+  const reviewer = role === 'coordinator' ? tr('an organizer') : tr('a platform admin');
 
   // The role sits in the session token, so ask for a new one.
   const checkAgain = async () => {
     const { data } = await supabase.auth.refreshSession();
     await refresh();
     const now = (data.user?.app_metadata.role ?? 'volunteer') as keyof typeof HOME;
-    if (now === 'volunteer') showToast('Still waiting for approval');
+    if (now === 'volunteer') showToast(tr('Still waiting for approval'));
     else navigate(HOME[now]);
   };
 
   const steps = [
     {
       icon: 'check_circle',
-      title: 'Request submitted',
-      desc: `Your request went to ${reviewer}.`,
+      title: tr('Request submitted'),
+      desc: tr('Your request went to {0}.', reviewer),
       active: true,
     },
     {
       icon: 'hourglass_top',
-      title: 'Pending review',
-      desc: 'They check who you are and what you asked for.',
+      title: tr('Pending review'),
+      desc: tr('They check who you are and what you asked for.'),
       active: true,
     },
     {
       icon: 'dashboard',
-      title: 'Check back after approval',
-      desc: `Open your ${role} dashboard.`,
+      title: tr('Check back after approval'),
+      desc: tr('Open your {0} dashboard.', tr(role)),
       active: false,
     },
   ];
@@ -57,10 +58,10 @@ export const PendingApprovalPage: React.FC = () => {
         </motion.div>
 
         <h1 className="font-display mb-3 text-[38px] leading-[1.05] text-[#102D24]">
-          REQUEST SENT
+          {tr('REQUEST SENT')}
         </h1>
         <p className="mb-8 text-[15px] leading-relaxed font-medium text-[#52665D]">
-          Your request for {role} access is waiting for approval.
+          {tr('Your request for {0} access is waiting for approval.', tr(role))}
         </p>
 
         <div className="flex flex-col">
@@ -92,9 +93,9 @@ export const PendingApprovalPage: React.FC = () => {
 
         <div className="mt-auto pt-10">
           <div className="flex flex-col gap-2.5">
-            <Button variant="primary" size="lg" onClick={checkAgain}>Check again</Button>
-            <Button variant="outline" size="lg" onClick={() => navigate('/volunteer')}>Continue as volunteer</Button>
-            <Button variant="outline" size="lg" onClick={signOut}>Sign out</Button>
+            <Button variant="primary" size="lg" onClick={checkAgain}>{tr('Check again')}</Button>
+            <Button variant="outline" size="lg" onClick={() => navigate('/volunteer')}>{tr('Continue as volunteer')}</Button>
+            <Button variant="outline" size="lg" onClick={signOut}>{tr('Sign out')}</Button>
           </div>
         </div>
       </div>

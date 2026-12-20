@@ -10,6 +10,7 @@ import { shiftBody } from './ShiftPages';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { countOnSite, useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const EventDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -24,43 +25,43 @@ export const EventDashboardPage: React.FC = () => {
   const short = ev.totalShifts - ev.shiftsCovered;
   const [deleting, setDeleting] = React.useState(false);
   const unpublish = () =>
-    act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'DELETE' }), 'Back to draft. Volunteers can’t see it now.');
+    act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'DELETE' }), tr('Back to draft. Volunteers can’t see it now.'));
   const remove = async () => {
-    if (await act(() => api(`/organizer/events/${ev.id}`, { method: 'DELETE' }), 'Event deleted')) navigate('/organizer');
+    if (await act(() => api(`/organizer/events/${ev.id}`, { method: 'DELETE' }), tr('Event deleted'))) navigate('/organizer');
   };
   const publish = async () => {
     if (ev.published) return navigate('/organizer/schedule/published');
-    const ok = await act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'POST' }), 'Schedule published!');
+    const ok = await act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'POST' }), tr('Schedule published!'));
     if (ok) navigate('/organizer/schedule/published');
   };
 
   const rows = [
-    { icon: 'schedule', label: 'Shifts', meta: short ? `${short} short` : `${ev.totalShifts}`, to: '/organizer/shifts' },
-    { icon: 'groups', label: 'Volunteers', meta: `${ev.registered}`, to: '/organizer/volunteers' },
+    { icon: 'schedule', label: tr('Shifts'), meta: short ? tr('{0} short', short) : `${ev.totalShifts}`, to: '/organizer/shifts' },
+    { icon: 'groups', label: tr('Volunteers'), meta: `${ev.registered}`, to: '/organizer/volunteers' },
     {
       icon: 'badge',
-      label: 'Coordinators',
+      label: tr('Coordinators'),
       meta: `${new Set(ev.shifts.flatMap((s) => s.coordinatorId ?? [])).size}`,
       to: '/organizer/coordinators',
     },
-    { icon: 'fact_check', label: 'Attendance & hours', meta: '', to: '/organizer/attendance' },
-    { icon: 'public', label: 'Public schedule', meta: ev.published ? 'Live' : 'Preview', to: '/organizer/schedule' },
+    { icon: 'fact_check', label: tr('Attendance & hours'), meta: '', to: '/organizer/attendance' },
+    { icon: 'public', label: tr('Public schedule'), meta: ev.published ? tr('Live') : tr('Preview'), to: '/organizer/schedule' },
   ];
 
   return (
     <PageTransition className="pb-32 md:pb-12">
       <TopBar
-        title="Event dashboard"
+        title={tr('Event dashboard')}
         onBack={() => navigate('/organizer')}
         right={
           <Button
             variant="primary"
             size="sm"
             fullWidth={false}
-            className="hidden md:inline-flex"
+            className="max-md:hidden"
             onClick={publish}
           >
-            {ev.published ? 'Share schedule' : 'Publish schedule'}
+            {ev.published ? tr('Share schedule') : tr('Publish schedule')}
           </Button>
         }
       />
@@ -88,17 +89,17 @@ export const EventDashboardPage: React.FC = () => {
               <p className="font-display text-[30px] leading-none text-[#102D24]">
                 {ev.registered}
               </p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Registered</p>
+              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('Registered')}</p>
             </div>
             <div className="md:rounded-[20px] md:bg-[#E3F5CE] md:p-4">
               <p className="font-display text-[30px] leading-none text-[#00543B]">
                 {checkedInCount}
               </p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Checked in</p>
+              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('Checked in')}</p>
             </div>
             <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
               <p className="font-display text-[30px] leading-none text-[#102D24]">{ev.missing}</p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Unfilled spots</p>
+              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('Unfilled spots')}</p>
             </div>
           </div>
 
@@ -125,9 +126,9 @@ export const EventDashboardPage: React.FC = () => {
           </div>
 
           <div className={`mt-4 grid gap-2.5 ${ev.published ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            <Button size="sm" variant="outline" onClick={() => navigate(`/organizer/event/${ev.id}/edit`)}>Edit event</Button>
-            {ev.published && <Button size="sm" variant="outline" onClick={unpublish}>Unpublish</Button>}
-            <Button size="sm" variant="danger" onClick={() => setDeleting(true)}>Delete event</Button>
+            <Button size="sm" variant="outline" className="leading-tight" onClick={() => navigate(`/organizer/event/${ev.id}/edit`)}>{tr('Edit event')}</Button>
+            {ev.published && <Button size="sm" variant="outline" onClick={unpublish}>{tr('Unpublish')}</Button>}
+            <Button size="sm" variant="danger" className="leading-tight" onClick={() => setDeleting(true)}>{tr('Delete event')}</Button>
           </div>
 
           <div className="mt-4 pb-2 md:hidden">
@@ -135,13 +136,13 @@ export const EventDashboardPage: React.FC = () => {
               variant="primary"
               onClick={publish}
             >
-              {ev.published ? 'Share schedule' : 'Publish schedule'}
+              {ev.published ? tr('Share schedule') : tr('Publish schedule')}
             </Button>
           </div>
         </div>
       </main>
-      <ConfirmSheet open={deleting} onClose={() => setDeleting(false)} title="DELETE EVENT?" confirm="Delete event" keep="Keep event" onConfirm={remove}>
-        {ev.title} and its {ev.totalShifts} shifts are removed, and everyone on them is told. This can’t be undone.
+      <ConfirmSheet open={deleting} onClose={() => setDeleting(false)} title={tr('DELETE EVENT?')} confirm={tr('Delete event')} keep={tr('Keep event')} onConfirm={remove}>
+        {tr('{0} and its {1} shifts are removed, and everyone on them is told. This can’t be undone.', ev.title, ev.totalShifts)}
       </ConfirmSheet>
     </PageTransition>
   );
@@ -163,29 +164,29 @@ export const CoordinatorsPage: React.FC = () => {
     const c = picking!;
     const ok = await act(
       () => api(`/organizer/shifts/${shift.id}`, { method: 'PUT', body: { ...shiftBody(shift), coordinator_id: c.id } }),
-      `${c.name} runs ${shift.role}`
+      tr('{0} runs {1}', c.name, shift.role)
     );
     if (ok) setPicking(null);
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Coordinators" onBack={() => navigate(eventHome)} />
+      <TopBar title={tr('Coordinators')} onBack={() => navigate(eventHome)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8 md:py-2">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          COORDINATORS
+          {tr('COORDINATORS')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
           {ev.title}
         </p>
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          ASSIGNED
+          {tr('ASSIGNED')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {assigned.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody yet.</p>}
+          {assigned.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody yet.')}</p>}
           {assigned.map((c) => (
             <button
               key={c.id}
@@ -203,25 +204,25 @@ export const CoordinatorsPage: React.FC = () => {
         </div>
 
         <h2 className="font-display mb-2.5 mt-7 text-[17px] leading-none text-[#52665D]">
-          AVAILABLE
+          {tr('AVAILABLE')}
         </h2>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search approved coordinators"
+          placeholder={tr('Search approved coordinators')}
           className="mb-3 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {available.length === 0 && (
             <p className="py-4 text-[13px] font-medium text-[#52665D]">
-              Nobody else. Approve coordinators under Profile → Access requests.
+              {tr('Nobody else. Approve coordinators under Profile → Access requests.')}
             </p>
           )}
           {available.map((c) => (
             <div key={c.id} className="flex items-center justify-between py-4">
               <div>
                 <p className="text-[16px] font-bold text-[#102D24]">{c.name}</p>
-                <p className="text-[13px] font-medium text-[#52665D]">{c.shifts.length ? `${c.shifts.length} at other events` : 'No shifts yet'}</p>
+                <p className="text-[13px] font-medium text-[#52665D]">{c.shifts.length ? tr('{0} at other events', c.shifts.length) : tr('No shifts yet')}</p>
               </div>
               <Button
                 size="sm"
@@ -229,7 +230,7 @@ export const CoordinatorsPage: React.FC = () => {
                 fullWidth={false}
                 onClick={() => setPicking(c)}
               >
-                Assign
+                {tr('Assign')}
               </Button>
             </div>
           ))}
@@ -237,15 +238,15 @@ export const CoordinatorsPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={() => navigate('/organizer/shifts')}>
-            Manage shifts
+            {tr('Manage shifts')}
           </Button>
         </div>
         </div>
       </main>
 
-      <BottomSheet open={!!picking} onClose={() => setPicking(null)} title="PICK A SHIFT">
+      <BottomSheet open={!!picking} onClose={() => setPicking(null)} title={tr('PICK A SHIFT')}>
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
-          {ev.shifts.length === 0 && <p className="py-4 text-[14px] font-medium text-[#52665D]">This event has no shifts yet.</p>}
+          {ev.shifts.length === 0 && <p className="py-4 text-[14px] font-medium text-[#52665D]">{tr('This event has no shifts yet.')}</p>}
           {ev.shifts.map((s) => (
             <button
               key={s.id}
@@ -256,7 +257,7 @@ export const CoordinatorsPage: React.FC = () => {
             >
               <p className="text-[15px] font-bold text-[#102D24]">{s.role}</p>
               <p className="text-[13px] font-medium text-[#52665D]">
-                {s.date}  ·  {s.startTime} – {s.endTime}  ·  {s.coordinator || 'No coordinator'}
+                {s.date}  ·  {s.startTime} – {s.endTime}  ·  {s.coordinator || tr('No coordinator')}
               </p>
             </button>
           ))}

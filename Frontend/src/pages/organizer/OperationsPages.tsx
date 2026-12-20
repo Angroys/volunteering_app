@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { BrandHeader, TopBar } from '../../components/ui/TopBar';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Button } from '../../components/ui/Button';
 import { Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -13,6 +14,7 @@ import { fmtDate, fmtMinutes, initials } from '../../lib/format';
 import { coverage, MarkButtons, memberTimes, memberTone, ReplacementPage } from '../shared/staff';
 import { AccountActions, PushToggle } from '../shared/account';
 import { toShift, useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 /** Everyone on this event's shifts, and the hours they logged. */
 const useAttendance = (ev: EventItem) => {
@@ -51,11 +53,11 @@ export const AttendanceHoursPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Attendance & hours" onBack={() => navigate(eventHome)} />
+      <TopBar title={tr('Attendance & hours')} onBack={() => navigate(eventHome)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          ATTENDANCE
+          {tr('ATTENDANCE')}
         </h1>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
           {ev.title}  ·  {ev.dateShort}
@@ -64,25 +66,25 @@ export const AttendanceHoursPage: React.FC = () => {
         <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
           <div>
             <p className="font-display text-[28px] leading-none text-[#102D24]">{rows.length}</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Registered</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('Registered')}</p>
           </div>
           <div>
             <p className="font-display text-[28px] leading-none text-[#00543B]">{rows.filter((x) => x.checkOut).length}</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Checked out</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('Checked out')}</p>
           </div>
           <div>
             <p className="font-display text-[28px] leading-none text-[#102D24]">{rows.filter((x) => !x.checkIn).length}</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">No scans</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('No scans')}</p>
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between rounded-[18px] bg-[#E3F5CE] px-4 py-3">
-          <span className="text-[14px] font-semibold text-[#102D24]">Hours worked</span>
+          <span className="text-[14px] font-semibold text-[#102D24]">{tr('Hours worked')}</span>
           <span className="text-[16px] font-bold text-[#00543B]">{fmtMinutes(minutes)}</span>
         </div>
 
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {rows.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody is registered yet.</p>}
+          {rows.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody is registered yet.')}</p>}
           {rows.map((row) => (
             <div key={row.shiftId + row.id} className="flex items-center justify-between py-3">
               <div>
@@ -96,10 +98,10 @@ export const AttendanceHoursPage: React.FC = () => {
 
         <div className="mt-auto grid grid-cols-2 gap-2.5 pt-6">
           <Button size="md" variant="primary" disabled={!rows.length} onClick={handleExportCsv}>
-            Export CSV
+            {tr('Export CSV')}
           </Button>
           <Button size="md" variant="outline" onClick={() => navigate('/organizer/shifts')}>
-            Manage shifts
+            {tr('Manage shifts')}
           </Button>
         </div>
       </main>
@@ -108,7 +110,7 @@ export const AttendanceHoursPage: React.FC = () => {
 };
 
 const ScheduleBlocks: React.FC<{ shifts: ShiftItem[] }> = ({ shifts }) => {
-  if (!shifts.length) return <div className="mt-4"><Empty title="No shifts yet" /></div>;
+  if (!shifts.length) return <div className="mt-4"><Empty title={tr('No shifts yet')} /></div>;
   return (
     <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
       {shifts.map((s) => {
@@ -140,22 +142,22 @@ export const PublicSchedulePage: React.FC = () => {
   const { minutes } = useAttendance(ev);
   const publish = async () => {
     const ok = ev.published
-      || (await act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'POST' }), 'Schedule is now live'));
+      || (await act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'POST' }), tr('Schedule is now live')));
     if (ok) navigate('/organizer/schedule/published');
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Public schedule" onBack={() => navigate(eventHome)} />
+      <TopBar title={tr('Public schedule')} onBack={() => navigate(eventHome)} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-          SHIFT SCHEDULE
+          {tr('SHIFT SCHEDULE')}
         </h1>
         <p className="mt-1.5 text-[16px] font-bold text-[#102D24]">{ev.title}</p>
         <p className="text-[13px] font-medium text-[#52665D]">{ev.dateShort}  ·  {ev.city}</p>
 
         <div className="mt-4 flex items-center justify-between rounded-[18px] bg-[#E3F5CE] px-4 py-3">
-          <span className="text-[13px] font-semibold text-[#102D24]">Total hours worked</span>
+          <span className="text-[13px] font-semibold text-[#102D24]">{tr('Total hours worked')}</span>
           <span className="text-[15px] font-bold text-[#00543B]">{fmtMinutes(minutes)}</span>
         </div>
 
@@ -166,7 +168,7 @@ export const PublicSchedulePage: React.FC = () => {
             variant="primary"
             onClick={publish}
           >
-            {ev.published ? 'Share schedule' : 'Publish schedule'}
+            {ev.published ? tr('Share schedule') : tr('Publish schedule')}
           </Button>
         </div>
       </main>
@@ -186,47 +188,47 @@ export const PublishedSchedulePage: React.FC = () => {
       await navigator.clipboard.writeText(publicUrl(ev));
       navigate('/organizer/confirm/link');
     } catch {
-      showToast('Couldn’t copy. Select the link and copy it by hand.');
+      showToast(tr('Couldn’t copy. Select the link and copy it by hand.'));
     }
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Published schedule" onBack={() => navigate(eventHome)} />
+      <TopBar title={tr('Published schedule')} onBack={() => navigate(eventHome)} />
       <main className="flex flex-1 flex-col px-5 pt-4 md:mx-auto md:max-w-[660px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-4">
         <div className="mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
           <Icon name="public" size={28} />
         </div>
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          SCHEDULE LIVE
+          {tr('SCHEDULE LIVE')}
         </h1>
         <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-          Anyone with the link can view the schedule.
+          {tr('Anyone with the link can view the schedule.')}
         </p>
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Event</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('Event')}</p>
             <p className="text-[15px] font-bold text-[#102D24]">{ev.title}</p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Public link</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('Public link')}</p>
             <p className="text-[15px] font-bold break-all text-[#00543B]">{publicUrl(ev)}</p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Public view</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('Public view')}</p>
             <p className="text-[14px] font-medium text-[#102D24]">
-              Only abbreviated volunteer names appear.
+              {tr('Only abbreviated volunteer names appear.')}
             </p>
           </div>
         </div>
 
         <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
           <Button size="md" variant="primary" onClick={handleCopy}>
-            Copy link
+            {tr('Copy link')}
           </Button>
           <Button size="md" variant="outline" onClick={() => navigate(`/s/${ev.slug}`)}>
-            Preview
+            {tr('Preview')}
           </Button>
         </div>
       </main>
@@ -263,25 +265,28 @@ export const PublicGuestSchedulePage: React.FC = () => {
       <BrandHeader
         keepOnDesktop
         right={
-          <span className="rounded-full bg-[#E3F5CE] px-3 py-1 text-[11px] font-bold text-[#00543B]">
-            Public schedule
-          </span>
+          <>
+            <span className="max-sm:hidden rounded-full bg-[#E3F5CE] px-3 py-1 text-[11px] font-bold text-[#00543B]">
+              {tr('Public schedule')}
+            </span>
+            <LanguageSwitcher variant="compact" layoutId="lang-public" />
+          </>
         }
         onLogoClick={() => navigate('/login')}
       />
       <main className="px-5 md:mx-auto md:w-full md:max-w-[880px] md:px-8 md:pb-12">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          SHIFT SCHEDULE
+          {tr('SHIFT SCHEDULE')}
         </h1>
-        {!ev && <p className="mt-3 text-[15px] font-medium text-[#52665D]">{error || 'Loading…'}</p>}
+        {!ev && <p className="mt-3 text-[15px] font-medium text-[#52665D]">{error ? tr(error) : tr('Loading…')}</p>}
         {ev && (
           <>
             <p className="mt-1.5 text-[18px] font-bold text-[#102D24]">{ev.name}</p>
             <p className="text-[13px] font-medium text-[#52665D]">{fmtDate(ev.starts_at)}  ·  {ev.city}</p>
 
             <div className="mt-4 flex items-center justify-between rounded-[18px] bg-[#F3F8F0] px-4 py-3 border border-[#DDE8DF]">
-              <span className="text-[13px] font-semibold text-[#102D24]">Total hours worked</span>
+              <span className="text-[13px] font-semibold text-[#102D24]">{tr('Total hours worked')}</span>
               <span className="text-[15px] font-bold text-[#00543B]">{fmtMinutes(ev.total_minutes)}</span>
             </div>
 
@@ -291,7 +296,7 @@ export const PublicGuestSchedulePage: React.FC = () => {
 
         <div className="mt-8">
           <Button variant="outline" onClick={() => navigate('/login')}>
-            Open Relay app
+            {tr('Open Relay app')}
           </Button>
         </div>
         </div>
@@ -321,7 +326,7 @@ export const OrganizerProfilePage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[880px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">PROFILE</h1>
+        <h1 className="font-display text-[36px] leading-none text-[#102D24]">{tr('PROFILE')}</h1>
         <div className="mt-4 flex items-center gap-4">
           <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#00543B] text-[19px] font-bold text-white">
             {initials(me.name)}
@@ -329,7 +334,7 @@ export const OrganizerProfilePage: React.FC = () => {
           <div>
             <p className="text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">{me.name}</p>
             <p className="text-[14px] font-medium text-[#52665D]">
-              Organizer  ·  {me.email}
+              {tr('Organizer · {0}', me.email)}
             </p>
           </div>
         </div>
@@ -338,33 +343,33 @@ export const OrganizerProfilePage: React.FC = () => {
           {[
             {
               icon: 'how_to_reg',
-              title: 'Access requests',
-              desc: 'Coordinators waiting for approval',
+              title: tr('Access requests'),
+              desc: tr('Coordinators waiting for approval'),
               badge: pendingCount > 0 ? String(pendingCount) : undefined,
               to: '/organizer/access-requests',
             },
             {
               icon: 'badge',
-              title: 'Coordinators',
-              desc: 'Manage assigned shifts',
+              title: tr('Coordinators'),
+              desc: tr('Manage assigned shifts'),
               to: '/organizer/coordinators',
             },
             {
               icon: 'fact_check',
-              title: 'Attendance & hours',
-              desc: 'Export volunteer hours',
+              title: tr('Attendance & hours'),
+              desc: tr('Export volunteer hours'),
               to: '/organizer/attendance',
             },
             {
               icon: 'public',
-              title: 'Public schedule',
-              desc: 'Publish or share your event',
+              title: tr('Public schedule'),
+              desc: tr('Publish or share your event'),
               to: '/organizer/schedule/published',
             },
             {
               icon: 'settings',
-              title: 'Settings',
-              desc: 'Notifications and alerts',
+              title: tr('Settings'),
+              desc: tr('Notifications and alerts'),
               to: '/organizer/settings',
             },
           ].map((item) => (
@@ -391,10 +396,12 @@ export const OrganizerProfilePage: React.FC = () => {
           ))}
         </div>
 
+        <LanguageSwitcher variant="card" layoutId="lang-org-profile" className="mt-6" />
+
         <AccountActions />
         <div className="mt-2.5 md:hidden">
           <Button variant="outline" onClick={signOut}>
-            Sign out
+            {tr('Sign out')}
           </Button>
         </div>
         </div>
@@ -415,17 +422,17 @@ export const AccessRequestsPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Access requests" onBack={() => navigate('/organizer/profile')} />
+      <TopBar title={tr('Access requests')} onBack={() => navigate('/organizer/profile')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          ACCESS REQUESTS
+          {tr('ACCESS REQUESTS')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Check who they are before you approve
+          {tr('Check who they are before you approve')}
         </p>
 
         <div className="mt-6 flex flex-col gap-3">
-          {requests.length === 0 && <Empty icon="inbox" title="No requests yet" />}
+          {requests.length === 0 && <Empty icon="inbox" title={tr('No requests yet')} />}
           {requests.map((req) => (
             <div
               key={req.id}
@@ -438,7 +445,7 @@ export const AccessRequestsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[16px] font-bold text-[#102D24]">{req.name}</p>
-                  <p className="text-[13px] font-semibold text-[#00543B]">{req.role === 'coordinator' ? 'Coordinator' : 'Organizer'}  ·  {req.organization}</p>
+                  <p className="text-[13px] font-semibold text-[#00543B]">{req.role === 'coordinator' ? tr('Coordinator') : tr('Organizer')}  ·  {req.organization}</p>
                   <p className="text-[13px] font-medium text-[#52665D]">{req.email}</p>
                 </div>
                 <StatusBadge
@@ -460,14 +467,14 @@ export const AccessRequestsPage: React.FC = () => {
                     variant="primary"
                     onClick={() => decide(req.id, true)}
                   >
-                    Approve
+                    {tr('Approve')}
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => decide(req.id, false)}
                   >
-                    Decline
+                    {tr('Decline')}
                   </Button>
                 </div>
               )}
@@ -477,7 +484,7 @@ export const AccessRequestsPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="outline" onClick={() => navigate('/organizer/profile')}>
-            Back to profile
+            {tr('Back to profile')}
           </Button>
         </div>
       </main>
@@ -496,7 +503,7 @@ export const ShiftTeamPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Shift team" onBack={() => navigate(`/organizer/shift/${shift.id}`)} />
+      <TopBar title={tr('Shift team')} onBack={() => navigate(`/organizer/shift/${shift.id}`)} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           {shift.role.toUpperCase()}
@@ -508,12 +515,12 @@ export const ShiftTeamPage: React.FC = () => {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Find a volunteer"
+          placeholder={tr('Find a volunteer')}
           className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
 
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {members.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody here yet.</p>}
+          {members.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody here yet.')}</p>}
           {members.map((m) => (
             <div key={m.id} className="flex items-center justify-between gap-2 py-3.5">
               <button
@@ -533,16 +540,16 @@ export const ShiftTeamPage: React.FC = () => {
         <div className="mt-auto flex flex-col gap-2.5 pt-6">
           <div className="grid grid-cols-2 gap-2.5">
             <Button size="md" variant="primary" onClick={() => navigate(`/organizer/shift/${shift.id}/assign`)}>
-              Add volunteer
+              {tr('Add volunteer')}
             </Button>
             <Button size="md" variant="outline" onClick={() => navigate(`/organizer/shift/${shift.id}/replacement`)}>
-              Find replacement
+              {tr('Find replacement')}
             </Button>
           </div>
           <Button size="md" variant="secondary" onClick={() => navigate(`/organizer/scan?shift=${shift.id}`)}>
-            <span>Scan QR</span>
+            <span>{tr('Scan QR')}</span>
             <span className="hidden md:inline-flex rounded-full bg-[#E3F5CE] px-2 py-0.5 text-[10px] font-bold text-[#00543B]">
-              Mobile only
+              {tr('Mobile only')}
             </span>
           </Button>
         </div>
@@ -577,35 +584,35 @@ export const OrgConfirmationPage: React.FC = () => {
     { title: string; desc: string; label: string; value: string; cta: string; to: string }
   > = {
     approved: {
-      title: 'ACCESS APPROVED',
-      desc: 'They get staff access the next time they sign in.',
-      label: 'Access requests',
-      value: `${waiting} waiting`,
-      cta: 'Back to requests',
+      title: tr('ACCESS APPROVED'),
+      desc: tr('They get staff access the next time they sign in.'),
+      label: tr('Access requests'),
+      value: tr('{0} waiting', waiting),
+      cta: tr('Back to requests'),
       to: '/organizer/access-requests',
     },
     declined: {
-      title: 'REQUEST DECLINED',
-      desc: 'No staff access was granted.',
-      label: 'Access requests',
-      value: `${waiting} waiting`,
-      cta: 'Back to requests',
+      title: tr('REQUEST DECLINED'),
+      desc: tr('No staff access was granted.'),
+      label: tr('Access requests'),
+      value: tr('{0} waiting', waiting),
+      cta: tr('Back to requests'),
       to: '/organizer/access-requests',
     },
     export: {
-      title: 'REPORT READY',
-      desc: 'The file is in your downloads.',
-      label: 'File',
+      title: tr('REPORT READY'),
+      desc: tr('The file is in your downloads.'),
+      label: tr('File'),
       value: activeEvent ? reportName(activeEvent) : '',
-      cta: 'Done',
+      cta: tr('Done'),
       to: '/organizer/attendance',
     },
     link: {
-      title: 'LINK COPIED',
-      desc: 'Share your public schedule with the team.',
-      label: 'Public schedule',
+      title: tr('LINK COPIED'),
+      desc: tr('Share your public schedule with the team.'),
+      label: tr('Public schedule'),
       value: activeEvent?.title ?? '',
-      cta: 'Back to schedule',
+      cta: tr('Back to schedule'),
       to: '/organizer/schedule/published',
     },
   };
@@ -613,7 +620,7 @@ export const OrgConfirmationPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Confirmation" onBack={() => navigate(cfg.to)} />
+      <TopBar title={tr('Confirmation')} onBack={() => navigate(cfg.to)} />
       <main className="flex flex-1 flex-col px-5 pt-8 md:mx-auto md:max-w-[640px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-6">
         <div className="mb-6 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
           <Icon name="check_circle" size={32} filled />
@@ -625,7 +632,7 @@ export const OrgConfirmationPage: React.FC = () => {
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Signed in as</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('Signed in as')}</p>
             <p className="text-[15px] font-bold text-[#102D24]">{me.name}</p>
           </div>
           <div className="py-3.5">
@@ -650,40 +657,42 @@ export const OrgSettingsPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Settings" onBack={() => navigate('/organizer/profile')} />
+      <TopBar title={tr('Settings')} onBack={() => navigate('/organizer/profile')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          NOTIFICATIONS
+          {tr('NOTIFICATIONS')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Organizer  ·  {me.name}
+          {tr('Organizer · {0}', me.name)}
         </p>
+
+        <LanguageSwitcher variant="card" layoutId="lang-org-settings" className="mt-6" />
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <PushToggle />
           {Object.entries(prefs.organizer).map(([label, enabled]) => (
             <div key={label} className="flex items-center justify-between py-4">
-              <span className="text-[15px] font-semibold text-[#102D24]">{label}</span>
+              <span className="text-[15px] font-semibold text-[#102D24]">{tr(label)}</span>
               <Toggle
                 checked={enabled}
                 onChange={(val) => setPref('organizer', label, val)}
-                label={label}
+                label={tr(label)}
               />
             </div>
           ))}
         </div>
 
-        <NotConnected>The choices above, except browser notifications, are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.</NotConnected>
+        <NotConnected>{tr('The choices above, except browser notifications, are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.')}</NotConnected>
 
         <div className="mt-auto pt-8">
           <Button
             variant="primary"
             onClick={() => {
-              showToast('Preferences saved');
+              showToast(tr('Preferences saved'));
               navigate('/organizer/profile');
             }}
           >
-            Save preferences
+            {tr('Save preferences')}
           </Button>
         </div>
       </main>

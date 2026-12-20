@@ -7,6 +7,7 @@ import { NotConnected } from '../../components/ui/Empty';
 import { fmtMinutes, fmtTime } from '../../lib/format';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const SplitShiftPage: React.FC = () => {
   const { upcoming } = useApp();
@@ -25,11 +26,11 @@ export const SplitShiftPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Split shift" />
+      <TopBar title={tr('Split shift')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[680px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          SHARE ONE SPOT
+          {tr('SHARE ONE SPOT')}
         </h1>
         <p className="mt-2 text-[19px] font-bold tracking-[-0.02em] text-[#102D24]">
           {shift.eventTitle}
@@ -40,7 +41,7 @@ export const SplitShiftPage: React.FC = () => {
 
         {/* Handover time selector */}
         <p className="mt-7 text-[13px] font-semibold text-[#102D24]">
-          Handover time
+          {tr('Handover time')}
         </p>
         <div className="mt-2 flex gap-2 overflow-x-auto no-scrollbar pb-1">
           {slots.map((opt, i) => {
@@ -81,14 +82,14 @@ export const SplitShiftPage: React.FC = () => {
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">You</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('You')}</p>
             <p className="mt-0.5 text-[16px] font-bold text-[#102D24]">
               {shift.startTime} – {slot.time}   ·   {slot.youHours}
             </p>
           </div>
           <div className="py-3.5">
             <p className="text-[12px] font-semibold text-[#52665D]">
-              Partner
+              {tr('Partner')}
             </p>
             <p className="mt-0.5 text-[16px] font-bold text-[#102D24]">
               {slot.time} – {shift.endTime}   ·   {slot.partnerHours}
@@ -99,18 +100,18 @@ export const SplitShiftPage: React.FC = () => {
         <div className="mt-5 flex items-center gap-3 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
           <Icon name="qr_code_scanner" size={22} className="shrink-0 text-[#00543B]" />
           <div>
-            <p className="text-[14px] font-bold text-[#102D24]">One spot, two passes</p>
+            <p className="text-[14px] font-bold text-[#102D24]">{tr('One spot, two passes')}</p>
             <p className="text-[12px] font-medium text-[#52665D]">
-              The coordinator scans each pass twice.
+              {tr('The coordinator scans each pass twice.')}
             </p>
           </div>
         </div>
 
-        <NotConnected>You can plan a split here, but partner invites aren’t available yet. Agree it with your coordinator for now.</NotConnected>
+        <NotConnected>{tr('You can plan a split here, but partner invites aren’t available yet. Agree it with your coordinator for now.')}</NotConnected>
 
         <div className="mt-auto pt-8">
           <Button variant="primary" disabled>
-            Choose partner
+            {tr('Choose partner')}
           </Button>
         </div>
       </main>

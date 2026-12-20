@@ -7,10 +7,13 @@ import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { Empty } from '../../components/ui/Empty';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
+import { tr } from '../../i18n/tr';
 
 export const OrganizerHomePage: React.FC = () => {
   const navigate = useNavigate();
   const { events } = useApp();
+  const { t } = useI18n();
   const [primary, ...secondary] = events;
 
   return (
@@ -18,7 +21,7 @@ export const OrganizerHomePage: React.FC = () => {
       <BrandHeader
         right={
           <span className="text-[14px] font-bold tracking-[-0.02em] text-[#102D24]">
-            Organizer
+            {tr('Organizer')}
           </span>
         }
       />
@@ -27,24 +30,24 @@ export const OrganizerHomePage: React.FC = () => {
         <div className="mb-4 flex items-center justify-between gap-4 md:mb-6">
           <div className="flex items-baseline gap-3">
             <h1 className="font-display text-[34px] leading-none text-[#102D24] md:text-[40px]">
-              MY EVENTS
+              {t('org.myEvents')}
             </h1>
             <span className="text-[14px] font-bold tracking-[-0.02em] text-[#52665D]">
-              {events.filter((e) => !e.ended).length} upcoming
+              {tr('{0} upcoming', events.filter((e) => !e.ended).length)}
             </span>
           </div>
           <Button
             variant="primary"
             size="md"
             fullWidth={false}
-            className="hidden md:inline-flex"
+            className="max-md:hidden"
             onClick={() => navigate('/organizer/create-event')}
           >
-            +  Create event
+            {tr('+ Create event')}
           </Button>
         </div>
 
-        {!primary && <Empty title="No events yet">Create one, then add shifts or import your sheets.</Empty>}
+        {!primary && <Empty title={tr('No events yet')}>{tr('Create one, then add shifts or import your sheets.')}</Empty>}
         {primary && <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
           {/* Hero event card */}
           <motion.button
@@ -71,10 +74,10 @@ export const OrganizerHomePage: React.FC = () => {
             </p>
             <div className="mt-3 flex items-center justify-between">
               <span className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
-                {primary.shiftsCovered} of {primary.totalShifts} shifts covered
+                {tr('{0} of {1} shifts covered', primary.shiftsCovered, primary.totalShifts)}
               </span>
               <span className="text-[14px] font-bold tracking-[-0.02em] text-[#00543B]">
-                {primary.missing > 0 && `${primary.missing} more needed`}
+                {primary.missing > 0 && tr('{0} more needed', primary.missing)}
               </span>
             </div>
           </motion.button>
@@ -84,7 +87,7 @@ export const OrganizerHomePage: React.FC = () => {
           {/* Secondary Events */}
           <div className={`${secondary.length ? 'flex' : 'hidden'} flex-col gap-4 lg:col-span-5 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6`}>
             <h3 className="hidden lg:block font-display text-[22px] leading-none text-[#102D24] mb-1">
-              OTHER EVENTS
+              {tr('OTHER EVENTS')}
             </h3>
             {secondary.map((ev) => (
               <motion.button
@@ -104,10 +107,10 @@ export const OrganizerHomePage: React.FC = () => {
                     {ev.title}
                   </p>
                   <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">
-                    {ev.dateShort}  ·  {ev.ended ? 'Finished' : ev.published ? 'Published' : 'Not published'}
+                    {ev.dateShort}  ·  {ev.ended ? tr('Finished') : ev.published ? tr('Published') : tr('Not published')}
                   </p>
                   <p className="mt-1.5 text-[13px] font-bold tracking-[-0.02em] text-[#00543B]">
-                    {ev.shiftsCovered} of {ev.totalShifts} shifts covered
+                    {tr('{0} of {1} shifts covered', ev.shiftsCovered, ev.totalShifts)}
                   </p>
                 </div>
               </motion.button>
@@ -117,7 +120,7 @@ export const OrganizerHomePage: React.FC = () => {
 
         <div className="mt-10 md:hidden">
           <Button variant="primary" onClick={() => navigate('/organizer/create-event')}>
-            +  Create event
+            {tr('+ Create event')}
           </Button>
         </div>
       </main>

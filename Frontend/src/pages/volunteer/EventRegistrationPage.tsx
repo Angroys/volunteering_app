@@ -6,6 +6,7 @@ import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { api } from '../../lib/api';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const EventRegistrationPage: React.FC = () => {
   const { id } = useParams();
@@ -21,22 +22,22 @@ export const EventRegistrationPage: React.FC = () => {
     setBusy(true);
     const ok = await act(
       () => api(`/me/shifts/${shift.id}`, { method: 'POST' }),
-      'Shift registered! Your QR pass is ready.'
+      tr('Shift registered! Your QR pass is ready.')
     );
     setBusy(false);
     if (ok) navigate('/volunteer/my-events');
   };
 
   const rows = [
-    { label: 'Date and time', value: `${shift.date}   ·   ${shift.startTime} – ${shift.endTime}` },
-    { label: 'Your role', value: shift.role },
-    { label: 'Meeting point', value: ev.meetingPoint },
-    { label: 'Registering as', value: me.name },
+    { label: tr('Date and time'), value: `${shift.date}   ·   ${shift.startTime} – ${shift.endTime}` },
+    { label: tr('Your role'), value: shift.role },
+    { label: tr('Meeting point'), value: ev.meetingPoint },
+    { label: tr('Registering as'), value: me.name },
   ];
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Registration" />
+      <TopBar title={tr('Registration')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[680px] md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <div className="mt-1 h-[128px] w-full overflow-hidden rounded-[24px]">
@@ -61,13 +62,13 @@ export const EventRegistrationPage: React.FC = () => {
         <div className="mt-5 flex items-center gap-3 rounded-[18px] bg-[#E3F5CE] px-4 py-3.5 text-[#102D24]">
           <Icon name="qr_code_2" size={24} className="shrink-0 text-[#00543B]" />
           <p className="text-[13px] font-semibold leading-snug">
-            Your QR pass will appear in My Events.
+            {tr('Your QR pass will appear in My Events.')}
           </p>
         </div>
 
         <div className="mt-auto pt-8">
           <Button variant="primary" disabled={busy} onClick={handleConfirm}>
-            Confirm registration
+            {tr('Confirm registration')}
           </Button>
         </div>
       </main>

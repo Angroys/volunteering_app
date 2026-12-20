@@ -4,12 +4,15 @@ import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
 import { Toggle } from '../../components/ui/Input';
 import { Icon } from '../../components/ui/Icon';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { api } from '../../lib/api';
 import { useContacts } from './ChatPage';
 import { PushToggle } from '../shared/account';
 import { NotConnected } from '../../components/ui/Empty';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
+import { useI18n } from '../../i18n/I18nContext';
 
 const ICONS: Record<string, string> = {
   reminder: 'schedule', announcement: 'campaign', assigned: 'event_available', invite: 'person_add',
@@ -20,6 +23,7 @@ export const NotificationsPage: React.FC = () => {
   const navigate = useNavigate();
   const { prefs, setPref, notifications, messages, shifts, refresh, showToast } = useApp();
   const contacts = useContacts();
+  const { t } = useI18n();
   // Keep the "New" labels while the page is open, even though opening it marks them read.
   const [fresh] = useState(() => new Set(notifications.filter((n) => n.unread).map((n) => n.id)));
 
@@ -30,22 +34,22 @@ export const NotificationsPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-10">
-      <TopBar title="Inbox" />
+      <TopBar title={tr('Inbox')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8 md:py-2">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <div className="mb-5 flex items-center justify-between">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            INBOX
+            {tr('INBOX')}
           </h1>
         </div>
 
         {/* Shift Updates */}
         <h2 className="font-display mb-2 text-[17px] leading-none text-[#52665D]">
-          SHIFT UPDATES
+          {tr('SHIFT UPDATES')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {notifications.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nothing new.</p>}
+          {notifications.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nothing new.')}</p>}
           {notifications.map((n) => (
             <button
               key={n.id}
@@ -66,7 +70,7 @@ export const NotificationsPage: React.FC = () => {
                   {[n.body, n.time].filter(Boolean).join('  ·  ')}
                 </p>
               </div>
-              {fresh.has(n.id) && <span className="text-[12px] font-bold text-[#00543B]">New</span>}
+              {fresh.has(n.id) && <span className="text-[12px] font-bold text-[#00543B]">{tr('New')}</span>}
               <Icon name="chevron_right" size={20} className="text-[#102D24]" />
             </button>
           ))}
@@ -74,11 +78,11 @@ export const NotificationsPage: React.FC = () => {
 
         {/* Messages */}
         <h2 className="font-display mb-2 mt-7 text-[17px] leading-none text-[#52665D]">
-          MESSAGES
+          {tr('MESSAGES')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {contacts.length === 0 && (
-            <p className="py-4 text-[13px] font-medium text-[#52665D]">You can message your coordinator once you join a shift.</p>
+            <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('You can message your coordinator once you join a shift.')}</p>
           )}
           {contacts.map((c) => {
             const last = messages[c.id]?.at(-1);
@@ -105,7 +109,7 @@ export const NotificationsPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={() => setSettingsOpen(true)}>
-            Reminder settings
+            {tr('Reminder settings')}
           </Button>
         </div>
         </div>
@@ -114,31 +118,35 @@ export const NotificationsPage: React.FC = () => {
       <BottomSheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        title="REMINDERS"
+        title={tr('REMINDERS')}
       >
+        <div className="flex items-center justify-between rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-3">
+          <span className="text-[14px] font-semibold text-[#102D24]">{t('lang.shortLabel')}</span>
+          <LanguageSwitcher variant="compact" layoutId="lang-vol-sheet" />
+        </div>
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
           <PushToggle />
           {Object.entries(prefs.volunteer).map(([label, enabled]) => (
             <div key={label} className="flex items-center justify-between py-4">
-              <span className="text-[15px] font-semibold text-[#102D24]">{label}</span>
+              <span className="text-[15px] font-semibold text-[#102D24]">{tr(label)}</span>
               <Toggle
                 checked={enabled}
                 onChange={(val) => setPref('volunteer', label, val)}
-                label={label}
+                label={tr(label)}
               />
             </div>
           ))}
         </div>
-        <NotConnected>The reminder choices are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.</NotConnected>
+        <NotConnected>{tr('The reminder choices are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.')}</NotConnected>
         <Button
           variant="primary"
           className="mt-4"
           onClick={() => {
             setSettingsOpen(false);
-            showToast('Reminder settings saved');
+            showToast(tr('Reminder settings saved'));
           }}
         >
-          Save preferences
+          {tr('Save preferences')}
         </Button>
       </BottomSheet>
     </PageTransition>

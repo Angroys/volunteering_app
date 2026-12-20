@@ -15,6 +15,7 @@ import { isoDay } from '../../lib/format';
 import type { ShiftItem } from '../../data/types';
 import { coverage, FIT, memberTimes, memberTone, shiftLine, useCandidates } from '../shared/staff';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 /** A shift as the API wants it back. Times are Chișinău wall-clock time. */
 export const shiftBody = (s: ShiftItem) => ({
@@ -36,18 +37,18 @@ export const ShiftsPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Shifts" onBack={() => navigate(eventHome)} />
+      <TopBar title={tr('Shifts')} onBack={() => navigate(eventHome)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[980px] md:w-full md:px-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <div className="flex items-baseline justify-between">
-          <h1 className="font-display text-[36px] leading-none text-[#102D24]">SHIFTS</h1>
+          <h1 className="font-display text-[36px] leading-none text-[#102D24]">{tr('SHIFTS')}</h1>
           <span className="text-[14px] font-semibold text-[#52665D]">{ev.dateShort}</span>
         </div>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">{ev.title}</p>
 
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF] md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-none">
-          {ev.shifts.length === 0 && <Empty title="No shifts yet">Add one or import your sheets.</Empty>}
+          {ev.shifts.length === 0 && <Empty title={tr('No shifts yet')}>{tr('Add one or import your sheets.')}</Empty>}
           {ev.shifts.map((s) => {
             const badge = coverage(s);
             return (
@@ -67,7 +68,7 @@ export const ShiftsPage: React.FC = () => {
                 <div className="flex items-center justify-between text-[13px] font-medium text-[#52665D]">
                   <span>{s.date}  ·  {s.startTime} – {s.endTime}</span>
                   <span className="font-semibold text-[#102D24]">
-                    {s.registered}{s.capped && ` / ${s.max}`}  ·  Min {s.min}
+                    {tr('{0}{1} · Min {2}', s.registered, s.capped && ` / ${s.max}`, s.min)}
                   </span>
                 </div>
               </motion.button>
@@ -82,14 +83,14 @@ export const ShiftsPage: React.FC = () => {
               variant="primary"
               onClick={() => navigate('/organizer/shift/new/settings')}
             >
-              + Add shift
+              {tr('+ Add shift')}
             </Button>
             <Button
               size="md"
               variant="outline"
               onClick={() => navigate('/organizer/import')}
             >
-              Import CSV
+              {tr('Import CSV')}
             </Button>
           </div>
           <Button
@@ -98,7 +99,7 @@ export const ShiftsPage: React.FC = () => {
             disabled={!ev.shifts.length}
             onClick={() => navigate('/organizer/auto-assign')}
           >
-            Auto-assign volunteers
+            {tr('Auto-assign volunteers')}
           </Button>
         </div>
         </div>
@@ -145,7 +146,7 @@ export const ShiftSettingsPage: React.FC = () => {
           allow_split: allowSplit,
         },
       }),
-      existing ? 'Shift settings saved' : 'New shift added'
+      existing ? tr('Shift settings saved') : tr('New shift added')
     );
     setBusy(false);
     if (ok) navigate(existing ? `/organizer/shift/${existing.id}` : '/organizer/shifts');
@@ -153,7 +154,7 @@ export const ShiftSettingsPage: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
   const remove = async () => {
     navigate('/organizer/shifts');
-    if (!(await act(() => api(`/organizer/shifts/${existing!.id}`, { method: 'DELETE' }), 'Shift deleted'))) {
+    if (!(await act(() => api(`/organizer/shifts/${existing!.id}`, { method: 'DELETE' }), tr('Shift deleted')))) {
       navigate(`/organizer/shift/${existing!.id}/settings`);
     }
   };
@@ -162,44 +163,44 @@ export const ShiftSettingsPage: React.FC = () => {
 
   return (
     <PageTransition className="pb-10">
-      <TopBar title="Shift settings" />
+      <TopBar title={tr('Shift settings')} />
 
       <form onSubmit={handleSave} className="flex flex-col gap-3.5 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[32px] leading-none text-[#102D24]">
-          SHIFT DETAILS
+          {tr('SHIFT DETAILS')}
         </h1>
-        <Input label="Role" value={role} onChange={(e) => setRole(e.target.value)} required />
+        <Input label={tr('Role')} value={role} onChange={(e) => setRole(e.target.value)} required />
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Start date" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          <Input label="End date" type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <Input label={tr('Start date')} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <Input label={tr('End date')} type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Start time" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-          <Input label="End time" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          <Input label={tr('Start time')} type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          <Input label={tr('End time')} type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Minimum" type="number" min={1} required value={min} onChange={(e) => setMin(e.target.value)} />
-          <Input label="Maximum" type="number" min={Number(min) || 1} placeholder="No limit" value={max} onChange={(e) => setMax(e.target.value)} />
+          <Input label={tr('Minimum')} type="number" min={1} required value={min} onChange={(e) => setMin(e.target.value)} />
+          <Input label={tr('Maximum')} type="number" min={Number(min) || 1} placeholder={tr('No limit')} value={max} onChange={(e) => setMax(e.target.value)} />
         </div>
-        <Input label="Your team’s task" value={task} onChange={(e) => setTask(e.target.value)} />
-        <Select label="Coordinator" value={coordinatorId} onChange={(e) => setCoordinatorId(e.target.value)}>
-          <option value="">Not assigned yet</option>
+        <Input label={tr('Your team’s task')} value={task} onChange={(e) => setTask(e.target.value)} />
+        <Select label={tr('Coordinator')} value={coordinatorId} onChange={(e) => setCoordinatorId(e.target.value)}>
+          <option value="">{tr('Not assigned yet')}</option>
           {coordinatorId && !known && <option value={coordinatorId}>{existing?.coordinator}</option>}
           {coordinators.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
 
         <div className="flex items-center justify-between rounded-[18px] bg-[#F3F8F0] px-4 py-3.5">
-          <span className="text-[14px] font-bold text-[#102D24]">Allow split shifts</span>
-          <Toggle checked={allowSplit} onChange={setAllowSplit} label="Allow split shifts" />
+          <span className="text-[14px] font-bold text-[#102D24]">{tr('Allow split shifts')}</span>
+          <Toggle checked={allowSplit} onChange={setAllowSplit} label={tr('Allow split shifts')} />
         </div>
 
         <Button type="submit" variant="primary" className="mt-3" disabled={busy}>
-          Save shift
+          {tr('Save shift')}
         </Button>
-        {existing && <Button type="button" variant="danger" onClick={() => setDeleting(true)}>Delete shift</Button>}
+        {existing && <Button type="button" variant="danger" onClick={() => setDeleting(true)}>{tr('Delete shift')}</Button>}
       </form>
-      <ConfirmSheet open={deleting} onClose={() => setDeleting(false)} title="DELETE SHIFT?" confirm="Delete shift" keep="Keep shift" onConfirm={remove}>
-        Everyone on {role} is taken off it and told. This can’t be undone.
+      <ConfirmSheet open={deleting} onClose={() => setDeleting(false)} title={tr('DELETE SHIFT?')} confirm={tr('Delete shift')} keep={tr('Keep shift')} onConfirm={remove}>
+        {tr('Everyone on {0} is taken off it and told. This can’t be undone.', role)}
       </ConfirmSheet>
     </PageTransition>
   );
@@ -216,7 +217,7 @@ export const ShiftOverviewPage: React.FC = () => {
   return (
     <PageTransition className="flex flex-col pb-8">
       <TopBar
-        title="Shift overview"
+        title={tr('Shift overview')}
         onBack={() => navigate('/organizer/shifts')}
         right={
           <button
@@ -224,7 +225,7 @@ export const ShiftOverviewPage: React.FC = () => {
             onClick={() => navigate(`/organizer/shift/${shift.id}/settings`)}
             className="text-[14px] font-bold text-[#00543B] cursor-pointer"
           >
-            Edit
+            {tr('Edit')}
           </button>
         }
       />
@@ -237,16 +238,16 @@ export const ShiftOverviewPage: React.FC = () => {
           {shift.date}  ·  {shift.startTime} – {shift.endTime}
         </p>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-          Coordinator  ·  {shift.coordinator || 'Not assigned yet'}
+          {tr('Coordinator · {0}', shift.coordinator || tr('Not assigned yet'))}
         </p>
         <p className="mt-3 text-[14px] font-medium text-[#52665D]">{shift.task}</p>
 
         <div className="mt-5 flex items-baseline justify-between">
           <span className="text-[16px] font-bold text-[#102D24]">
-            {shift.registered} registered
+            {tr('{0} registered', shift.registered)}
           </span>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {need > 0 ? `${need} more needed` : 'Covered'}
+            {need > 0 ? tr('{0} more needed', need) : tr('Covered')}
           </span>
         </div>
         <CapacityBar
@@ -260,19 +261,19 @@ export const ShiftOverviewPage: React.FC = () => {
 
         <div className="mb-2 mt-6 flex items-baseline justify-between">
           <h2 className="font-display text-[17px] leading-none text-[#52665D]">
-            ASSIGNED VOLUNTEERS
+            {tr('ASSIGNED VOLUNTEERS')}
           </h2>
           <button
             type="button"
             onClick={() => navigate(`/organizer/shift/${shift.id}/team`)}
             className="text-[13px] font-bold text-[#00543B] cursor-pointer"
           >
-            View all {members.length}
+            {tr('View all {0}', members.length)}
           </button>
         </div>
 
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {members.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody yet.</p>}
+          {members.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody yet.')}</p>}
           {members.slice(0, 3).map((v) => (
             <button
               key={v.id}
@@ -296,14 +297,14 @@ export const ShiftOverviewPage: React.FC = () => {
               variant="primary"
               onClick={() => navigate(`/organizer/shift/${shift.id}/assign`)}
             >
-              Add volunteer
+              {tr('Add volunteer')}
             </Button>
             <Button
               size="md"
               variant="outline"
               onClick={() => navigate(`/organizer/shift/${shift.id}/replacement`)}
             >
-              Find replacement
+              {tr('Find replacement')}
             </Button>
           </div>
           <Button
@@ -311,7 +312,7 @@ export const ShiftOverviewPage: React.FC = () => {
             variant="secondary"
             onClick={() => navigate('/organizer/attendance')}
           >
-            View attendance
+            {tr('View attendance')}
           </Button>
         </div>
       </main>
@@ -333,11 +334,11 @@ export const AssignVolunteerPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Assign volunteer" onBack={() => navigate(`/organizer/shift/${shift.id}`)} />
+      <TopBar title={tr('Assign volunteer')} onBack={() => navigate(`/organizer/shift/${shift.id}`)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          ADD VOLUNTEER
+          {tr('ADD VOLUNTEER')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
           {shiftLine(shift)}
@@ -346,15 +347,15 @@ export const AssignVolunteerPage: React.FC = () => {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search volunteers"
+          placeholder={tr('Search volunteers')}
           className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          AVAILABLE
+          {tr('AVAILABLE')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {candidates && !available.length && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody to add.</p>}
+          {candidates && !available.length && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody to add.')}</p>}
           {available.map((c) => (
             <button
               key={c.id}
@@ -374,7 +375,7 @@ export const AssignVolunteerPage: React.FC = () => {
         </div>
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          UNAVAILABLE
+          {tr('UNAVAILABLE')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF] opacity-75">
           {unavailable.map((c) => (
@@ -392,7 +393,7 @@ export const AssignVolunteerPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="outline" onClick={() => navigate(`/organizer/shift/${shift.id}`)}>
-            Back to shift
+            {tr('Back to shift')}
           </Button>
         </div>
       </main>
@@ -412,26 +413,26 @@ export const AssignmentReviewPage: React.FC = () => {
   if (!person) {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Assignment" />
-        {candidates && <main className="px-5"><Empty title="This person can’t be added to this shift" /></main>}
+        <TopBar title={tr('Assignment')} />
+        {candidates && <main className="px-5"><Empty title={tr('This person can’t be added to this shift')} /></main>}
       </PageTransition>
     );
   }
   const blocked = person.fit === 'overlap' || shift.full;
   const note = shift.full
-    ? ['This shift is full', 'Raise the maximum in the shift settings first.']
+    ? [tr('This shift is full'), tr('Raise the maximum in the shift settings first.')]
     : {
-        fits: ['No scheduling conflicts', 'They are free for the whole shift.'],
-        unknown: ['No times given', 'Ask them before you confirm.'],
-        outside: ['Outside the hours they gave', 'Ask them before you confirm.'],
-        overlap: ['They have another shift then', 'Pick somebody else.'],
+        fits: [tr('No scheduling conflicts'), tr('They are free for the whole shift.')],
+        unknown: [tr('No times given'), tr('Ask them before you confirm.')],
+        outside: [tr('Outside the hours they gave'), tr('Ask them before you confirm.')],
+        overlap: [tr('They have another shift then'), tr('Pick somebody else.')],
       }[person.fit];
 
   const handleConfirm = async () => {
     setBusy(true);
     const ok = await act(
       () => api(`/staff/shifts/${shift.id}/assign`, { body: { volunteer_id: person.id } }),
-      `${person.name} assigned to ${shift.role}`
+      tr('{0} assigned to {1}', person.name, shift.role)
     );
     setBusy(false);
     if (ok) navigate(`/organizer/shift/${shift.id}/team`);
@@ -439,39 +440,39 @@ export const AssignmentReviewPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Assignment" />
+      <TopBar title={tr('Assignment')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[720px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          REVIEW SHIFT
+          {tr('REVIEW SHIFT')}
         </h1>
 
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Volunteer</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('Volunteer')}</p>
             <p className="text-[16px] font-bold text-[#102D24]">{person.name}</p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Shift</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('Shift')}</p>
             <p className="text-[16px] font-bold text-[#102D24]">
               {shift.role}  ·  {shift.startTime} – {shift.endTime}
             </p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Availability</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{tr('Availability')}</p>
             <p className="text-[16px] font-bold text-[#102D24]">{person.availability}</p>
           </div>
         </div>
 
         <h2 className="font-display mt-6 text-[18px] leading-none text-[#52665D]">
-          AFTER ASSIGNMENT
+          {tr('AFTER ASSIGNMENT')}
         </h2>
         <div className="mt-2 flex items-baseline justify-between">
           <span className="text-[16px] font-bold text-[#102D24]">
-            {shift.registered + 1} registered
+            {tr('{0} registered', shift.registered + 1)}
           </span>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {Math.max(0, shift.min - (shift.registered + 1))} more needed
+            {tr('{0} more needed', Math.max(0, shift.min - (shift.registered + 1)))}
           </span>
         </div>
         <CapacityBar
@@ -495,7 +496,7 @@ export const AssignmentReviewPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="primary" disabled={blocked || busy} onClick={handleConfirm}>
-            Confirm assignment
+            {tr('Confirm assignment')}
           </Button>
         </div>
       </main>

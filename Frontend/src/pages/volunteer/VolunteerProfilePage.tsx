@@ -4,11 +4,13 @@ import { motion } from 'framer-motion';
 import { BrandHeader } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { PageTransition } from '../../components/ui/Overlays';
 import { fmtAvailability, fmtMinutes, initials } from '../../lib/format';
 import { AccountActions } from '../shared/account';
 import { certificates } from './CertificatesPage';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const VolunteerProfilePage: React.FC = () => {
   const navigate = useNavigate();
@@ -33,7 +35,7 @@ export const VolunteerProfilePage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[960px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          PROFILE
+          {tr('PROFILE')}
         </h1>
 
         <div className="mt-4 flex items-center gap-4">
@@ -48,7 +50,7 @@ export const VolunteerProfilePage: React.FC = () => {
               {me.email}
             </p>
             <p className="mt-0.5 text-[12px] font-semibold text-[#00543B]">
-              {me.slots.length ? `Free ${fmtAvailability(me.slots)}` : 'Add the times you’re free'}
+              {me.slots.length ? tr('Free {0}', fmtAvailability(me.slots)) : tr('Add the times you’re free')}
             </p>
           </div>
         </div>
@@ -59,17 +61,17 @@ export const VolunteerProfilePage: React.FC = () => {
             <p className="font-display text-[26px] leading-none text-[#102D24]">
               {fmtMinutes(minutes)}
             </p>
-            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Hours</p>
+            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">{tr('Hours')}</p>
           </div>
           <div>
             <p className="font-display text-[26px] leading-none text-[#102D24]">{eventCount}</p>
-            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Events</p>
+            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">{tr('Events')}</p>
           </div>
           <div>
             <p className="font-display text-[26px] leading-none text-[#102D24]">
               0
             </p>
-            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Friends</p>
+            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">{tr('Friends')}</p>
           </div>
         </div>
 
@@ -78,16 +80,16 @@ export const VolunteerProfilePage: React.FC = () => {
           {[
             {
               icon: 'workspace_premium',
-              title: 'Certificates',
-              desc: 'Hours and events',
-              badge: `${earned} earned`,
+              title: tr('Certificates'),
+              desc: tr('Hours and events'),
+              badge: tr('{0} earned', earned),
               to: '/volunteer/certificates',
             },
             {
               icon: 'group',
-              title: 'Friends',
-              desc: 'Invites and recommendations',
-              badge: 'Soon',
+              title: tr('Friends'),
+              desc: tr('Invites and recommendations'),
+              badge: tr('Soon'),
               to: '/volunteer/friends',
             },
           ].map((item) => (
@@ -116,19 +118,19 @@ export const VolunteerProfilePage: React.FC = () => {
         {/* Event History */}
         <div className="mb-3 mt-6 flex items-baseline justify-between">
           <h2 className="font-display text-[22px] leading-none text-[#102D24]">
-            EVENT HISTORY
+            {tr('EVENT HISTORY')}
           </h2>
           <button
             type="button"
             onClick={() => navigate('/volunteer/my-events')}
             className="text-[13px] font-bold text-[#00543B] cursor-pointer"
           >
-            See all
+            {tr('See all')}
           </button>
         </div>
 
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
-          {completed.length === 0 && <p className="py-3 text-[13px] font-medium text-[#52665D]">No finished shifts yet.</p>}
+          {completed.length === 0 && <p className="py-3 text-[13px] font-medium text-[#52665D]">{tr('No finished shifts yet.')}</p>}
           {completed.slice(0, 3).map(({ shift, minutes }) => ({
             id: shift.id,
             title: shift.eventTitle,
@@ -151,10 +153,12 @@ export const VolunteerProfilePage: React.FC = () => {
           ))}
         </div>
 
+        <LanguageSwitcher variant="card" layoutId="lang-vol-profile" className="mt-7" />
+
         <AccountActions />
         <div className="mt-2.5 md:hidden">
           <Button variant="outline" onClick={signOut}>
-            Sign out
+            {tr('Sign out')}
           </Button>
         </div>
         </div>

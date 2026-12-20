@@ -9,6 +9,7 @@ import { PageTransition } from '../../components/ui/Overlays';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { Empty } from '../../components/ui/Empty';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const VolunteerHomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -18,7 +19,7 @@ export const VolunteerHomePage: React.FC = () => {
   const [selectedPin, setSelectedPin] = useState<string | undefined>();
 
   const visibleEvents = events.filter((e) => !e.ended);
-  const friendsSoon = () => showToast('Friends aren’t available yet');
+  const friendsSoon = () => showToast(tr('Friends aren’t available yet'));
 
   return (
     <PageTransition className="pb-28 md:pb-10">
@@ -31,13 +32,13 @@ export const VolunteerHomePage: React.FC = () => {
               onClick={friendsSoon}
               className={`h-[38px] rounded-full px-4 text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer bg-[#E3F5CE] text-[#102D24]`}
             >
-              With friends
+              {tr('With friends')}
             </motion.button>
             <motion.button
               type="button"
               whileTap={{ scale: 0.92 }}
               onClick={() => navigate('/volunteer/notifications')}
-              aria-label="Inbox"
+              aria-label={tr('Inbox')}
               className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer"
             >
               <Icon name="notifications" size={21} />
@@ -52,10 +53,10 @@ export const VolunteerHomePage: React.FC = () => {
         <div className="mb-6 hidden md:flex md:items-center md:justify-between">
           <div>
             <h1 className="font-display text-[40px] leading-none text-[#102D24]">
-              ALL EVENTS
+              {tr('ALL EVENTS')}
             </h1>
             <p className="mt-1.5 text-[14px] font-medium text-[#52665D]">
-              Discover volunteer shifts nearby in Chișinău
+              {tr('Discover volunteer shifts nearby in Chișinău')}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -65,17 +66,17 @@ export const VolunteerHomePage: React.FC = () => {
               onClick={friendsSoon}
               className={`h-[42px] rounded-full px-5 text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer bg-[#E3F5CE] text-[#102D24] hover:bg-[#d5efb8]`}
             >
-              With friends
+              {tr('With friends')}
             </motion.button>
             <motion.button
               type="button"
               whileTap={{ scale: 0.92 }}
               onClick={() => navigate('/volunteer/notifications')}
-              aria-label="Inbox"
+              aria-label={tr('Inbox')}
               className="relative inline-flex h-[42px] items-center gap-2 rounded-full border border-[#102D24] bg-white px-4 text-[13px] font-bold text-[#102D24] hover:bg-[#F3F8F0] transition-colors cursor-pointer"
             >
               <Icon name="notifications" size={19} />
-              <span>Inbox</span>
+              <span>{tr('Inbox')}</span>
               {unread && <span className="h-[8px] w-[8px] rounded-full bg-[#00543B]" />}
             </motion.button>
           </div>
@@ -112,17 +113,17 @@ export const VolunteerHomePage: React.FC = () => {
             {/* Section heading */}
             <div className="mb-3 mt-5 flex items-baseline justify-between md:mt-0">
               <h2 className="font-display text-[34px] leading-none text-[#102D24] md:text-[26px]">
-                <span className="md:hidden">ALL EVENTS</span>
-                <span className="hidden md:inline">NEARBY SHIFTS</span>
+                <span className="md:hidden">{tr('ALL EVENTS')}</span>
+                <span className="hidden md:inline">{tr('NEARBY SHIFTS')}</span>
               </h2>
               <span className="text-[14px] font-semibold text-[#52665D]">
-                {visibleEvents.length} open
+                {tr('{0} open', visibleEvents.length)}
               </span>
             </div>
 
             {/* Events List */}
             <div className="flex flex-col divide-y divide-[#DDE8DF]">
-              {visibleEvents.length === 0 && <Empty title="No events yet">New events show up here.</Empty>}
+              {visibleEvents.length === 0 && <Empty title={tr('No events yet')}>{tr('New events show up here.')}</Empty>}
               {visibleEvents.map((ev, idx) => (
                 <motion.button
                   key={ev.id}
@@ -144,12 +145,12 @@ export const VolunteerHomePage: React.FC = () => {
                       {ev.title}
                     </p>
                     <p className="mt-1 text-[12px] font-medium text-[#52665D]">
-                      {ev.dateShort}  ·  {ev.totalShifts} {ev.totalShifts === 1 ? 'shift' : 'shifts'}
+                      {ev.dateShort}  ·  {ev.totalShifts === 1 ? tr('{0} shift', ev.totalShifts) : tr('{0} shifts', ev.totalShifts)}
                     </p>
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div>
                         <p className="text-[13px] font-semibold text-[#102D24]">
-                          {ev.registered} of {ev.max} volunteers
+                          {tr('{0} of {1} volunteers', ev.registered, ev.max)}
                         </p>
                         <CapacityBar
                           current={ev.registered}

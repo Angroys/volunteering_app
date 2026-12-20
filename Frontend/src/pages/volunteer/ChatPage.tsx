@@ -8,6 +8,7 @@ import { PageTransition } from '../../components/ui/Overlays';
 import { api } from '../../lib/api';
 import { initials } from '../../lib/format';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 /** The coordinators of my shifts. They are who a volunteer can write to. */
 export const useContacts = () => {
@@ -15,7 +16,7 @@ export const useContacts = () => {
   const byId = new Map<string, { id: string; name: string; sub: string }>();
   for (const { shift } of myShifts) {
     if (shift.coordinatorId && shift.coordinatorId !== me.id) {
-      byId.set(shift.coordinatorId, { id: shift.coordinatorId, name: shift.coordinator, sub: `Coordinator  ·  ${shift.role}` });
+      byId.set(shift.coordinatorId, { id: shift.coordinatorId, name: shift.coordinator, sub: tr('Coordinator · {0}', shift.role) });
     }
   }
   return [...byId.values()];
@@ -47,10 +48,10 @@ export const ChatPage: React.FC = () => {
   if (!contact) {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Messages" onBack={() => navigate('/volunteer/my-events')} />
+        <TopBar title={tr('Messages')} onBack={() => navigate('/volunteer/my-events')} />
         <main className="px-5 md:mx-auto md:w-full md:max-w-[680px]">
-          <Empty icon="chat_bubble" title="Nobody to message yet">
-            Once your shift has a coordinator, you can write to them here.
+          <Empty icon="chat_bubble" title={tr('Nobody to message yet')}>
+            {tr('Once your shift has a coordinator, you can write to them here.')}
           </Empty>
         </main>
       </PageTransition>
@@ -64,14 +65,14 @@ export const ChatPage: React.FC = () => {
         <aside className="hidden md:flex md:col-span-4 md:flex-col border-r border-[#DDE8DF] bg-[#F3F8F0]/55 p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-[26px] leading-none text-[#102D24]">
-              MESSAGES
+              {tr('MESSAGES')}
             </h2>
             <button
               type="button"
               onClick={() => navigate('/volunteer/notifications')}
               className="text-[12px] font-bold text-[#00543B] cursor-pointer"
             >
-              Inbox
+              {tr('Inbox')}
             </button>
           </div>
           <div className="flex flex-col gap-2">
@@ -105,7 +106,7 @@ export const ChatPage: React.FC = () => {
         {/* Active Chat Thread */}
         <div className="flex flex-1 min-h-0 flex-col md:col-span-8">
           <div className="md:hidden">
-            <TopBar title="Coordinator" />
+            <TopBar title={tr('Coordinator')} />
           </div>
 
           <div className="flex items-center gap-3.5 border-b border-[#DDE8DF] px-5 pb-4 pt-1 md:py-4">
@@ -148,7 +149,7 @@ export const ChatPage: React.FC = () => {
                         isMe ? 'text-[#E3F5CE]' : 'text-[#52665D]'
                       }`}
                     >
-                      {isMe ? `You · ${msg.time}` : `${contact.name} · ${msg.time}`}
+                      {isMe ? tr('You · {0}', msg.time) : `${contact.name} · ${msg.time}`}
                     </p>
                   </motion.div>
                 );
@@ -163,20 +164,20 @@ export const ChatPage: React.FC = () => {
               onClick={() => navigate('/volunteer/my-events')}
               className="mb-3 inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
             >
-              Open my events
+              {tr('Open my events')}
             </button>
 
             <form onSubmit={handleSend} className="flex items-center gap-2.5">
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Write a message…"
+                placeholder={tr('Write a message…')}
                 className="h-[50px] flex-1 rounded-full border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
               />
               <motion.button
                 type="submit"
                 whileTap={{ scale: 0.9 }}
-                aria-label="Send message"
+                aria-label={tr('Send message')}
                 className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#00543B] text-white cursor-pointer"
               >
                 <Icon name="send" size={20} />

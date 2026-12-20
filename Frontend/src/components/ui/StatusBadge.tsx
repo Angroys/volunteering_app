@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../../i18n/tr';
 
 type BadgeTone =
   | 'confirmed'
@@ -35,6 +36,6 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   <span
     className={`inline-flex items-center justify-center rounded-full px-3 py-[5px] text-[12px] font-bold leading-none whitespace-nowrap ${toneClasses[tone]} ${className}`}
   >
-    {children}
+    {typeof children === 'string' ? tr(children) : children}
   </span>
 );

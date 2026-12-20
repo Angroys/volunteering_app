@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n/I18nContext';
+import { tr } from '../i18n/tr';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { api, ApiError, imageUrl } from '../lib/api';
@@ -122,7 +124,7 @@ export function toShift(s: ApiShift, ev: { id: string; name: string }): ShiftIte
 function toEvent(e: ApiEvent): EventItem {
   const shifts = e.shifts.map((s) => toShift(s, e));
   const sum = (f: (s: ShiftItem) => number) => shifts.reduce((n, s) => n + f(s), 0);
-  const point = [e.landmark, e.street].filter(Boolean).join(' · ') || e.address || 'To be announced';
+  const point = [e.landmark, e.street].filter(Boolean).join(' · ') || e.address || tr('To be announced');
   const oneDay = isoDay(e.starts_at) === isoDay(e.ends_at);
   return {
     id: e.id,
@@ -212,9 +214,9 @@ function buildView(d: Data, activeEventId: string | null) {
       id: v.id,
       name: fullName(v.first_name, v.last_name),
       shortName: shortName(v.first_name, v.last_name),
-      email: v.email || 'Not given',
-      phone: v.phone_e164 || v.phone_raw || 'Not given',
-      age: v.age ? String(v.age) : 'Not given',
+      email: v.email || tr('Not given'),
+      phone: v.phone_e164 || v.phone_raw || tr('Not given'),
+      age: v.age ? String(v.age) : tr('Not given'),
       slots: v.availability,
       availability: fmtAvailability(v.availability, v.availability_raw),
       availabilityRaw: v.availability_raw,
@@ -247,7 +249,7 @@ function buildView(d: Data, activeEventId: string | null) {
     time: `${fmtDate(n.send_at)}, ${fmtTime(n.send_at)}`, unread: !n.read_at,
   }));
 
-  const side = (s: ApiSwapSide) => `${s.task || 'Shift'}, ${s.event} · ${fmtDate(s.starts_at)} ${fmtRange(s.starts_at, s.ends_at)}`;
+  const side = (s: ApiSwapSide) => `${s.task || tr('Shift')}, ${s.event} · ${fmtDate(s.starts_at)} ${fmtRange(s.starts_at, s.ends_at)}`;
   const swaps: SwapRecord[] = d.swaps.map((s) => ({
     id: s.id, mine: s.mine, from: side(s.from_shift), to: side(s.to_shift), requester: s.requester, partner: s.partner,
     status: (s.status[0].toUpperCase() + s.status.slice(1)) as SwapRecord['status'],
@@ -255,7 +257,7 @@ function buildView(d: Data, activeEventId: string | null) {
 
   const accessRequests: AccessRequest[] = d.requests.map((r) => ({
     id: r.id, name: r.full_name, role: r.role, email: r.email,
-    organization: r.organization || 'No organization given',
+    organization: r.organization || tr('No organization given'),
     submitted: `${fmtDate(r.created_at)}, ${fmtTime(r.created_at)}`,
     status: r.status === 'pending' ? 'Pending' : r.status === 'approved' ? 'Approved' : 'Declined',
   }));
@@ -456,7 +458,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPrefs((p) => ({ ...p, [role]: { ...p[role], [key]: val } }));
   }, []);
 
-  const view = useMemo(() => (data ? buildView(data, activeEventId) : EMPTY), [data, activeEventId]);
+  const { lang } = useI18n();
+  // lang: dates and placeholders in the view are translated text
+  const view = useMemo(() => (data ? buildView(data, activeEventId) : EMPTY), [data, activeEventId, lang]);
   const team = useCallback((shiftId: string) => view.roster.filter((r) => r.shiftId === shiftId), [view]);
 
   return (

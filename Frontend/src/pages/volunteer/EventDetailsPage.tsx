@@ -9,6 +9,7 @@ import { Empty } from '../../components/ui/Empty';
 import type { ShiftItem } from '../../data/types';
 import { LeaveSheet } from '../shared/account';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const EventDetailsPage: React.FC = () => {
   const { id } = useParams();
@@ -32,7 +33,7 @@ export const EventDetailsPage: React.FC = () => {
 
   return (
     <PageTransition className="pb-28 md:pb-12">
-      <TopBar title="Event details" onBack={() => navigate('/volunteer')} />
+      <TopBar title={tr('Event details')} onBack={() => navigate('/volunteer')} />
 
       <main className="px-5 md:mx-auto md:max-w-[1080px] md:px-8">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
@@ -59,7 +60,7 @@ export const EventDetailsPage: React.FC = () => {
 
             {ev.shifts.length > 1 && (
               <div className="mt-5">
-                <h3 className="font-display mb-2 text-[21px] leading-none text-[#102D24]">PICK A SHIFT</h3>
+                <h3 className="font-display mb-2 text-[21px] leading-none text-[#102D24]">{tr('PICK A SHIFT')}</h3>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
                   {ev.shifts.map((s) => (
                     <button
@@ -73,7 +74,7 @@ export const EventDetailsPage: React.FC = () => {
                     >
                       <span className="block text-[14px] font-bold text-[#102D24]">{s.role}</span>
                       <span className="block text-[12px] font-medium text-[#52665D]">
-                        {s.date}  ·  {s.startTime} – {s.endTime}{s.full ? '  ·  Full' : ''}
+                        {s.date}  ·  {s.startTime} – {s.endTime}{s.full ? (' '+tr('· Full')) : ''}
                       </span>
                     </button>
                   ))}
@@ -83,16 +84,16 @@ export const EventDetailsPage: React.FC = () => {
 
             <div className="mt-5 flex items-baseline justify-between">
               <h3 className="font-display text-[21px] leading-none text-[#102D24]">
-                YOUR TASK
+                {tr('YOUR TASK')}
               </h3>
               <span className="text-[14px] font-semibold text-[#52665D]">{shift?.role}</span>
             </div>
             <p className="mt-2 text-[14px] leading-relaxed font-medium text-[#52665D] md:text-[15px]">
-              {shift ? shift.task || 'Your coordinator will explain the task on site.' : 'Shifts for this event aren’t ready yet.'}
+              {shift ? shift.task || tr('Your coordinator will explain the task on site.') : tr('Shifts for this event aren’t ready yet.')}
             </p>
 
             <h3 className="font-display mt-6 text-[21px] leading-none text-[#102D24]">
-              MEETING POINT
+              {tr('MEETING POINT')}
             </h3>
             <p className="mt-2 text-[14px] font-semibold text-[#102D24]">
               {ev.meetingPoint}
@@ -120,10 +121,10 @@ export const EventDetailsPage: React.FC = () => {
 
           {/* Right sticky registration card */}
           <div className="mt-5 lg:col-span-5 lg:sticky lg:top-6 lg:mt-0 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
-            {!shift ? <Empty title="No shifts yet" /> : <>
+            {!shift ? <Empty title={tr('No shifts yet')} /> : <>
             <div className="hidden lg:block mb-5 border-b border-[#DDE8DF] pb-4">
               <p className="text-[12px] font-bold uppercase tracking-wide text-[#00543B]">
-                Shift summary
+                {tr('Shift summary')}
               </p>
               <p className="mt-1.5 text-[18px] font-bold text-[#102D24]">
                 {shift.date}
@@ -138,10 +139,10 @@ export const EventDetailsPage: React.FC = () => {
 
             <div className="flex items-baseline justify-between">
               <span className="text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">
-                {shift.registered} registered
+                {tr('{0} registered', shift.registered)}
               </span>
               <span className="text-[14px] font-bold tracking-[-0.02em] text-[#00543B]">
-                {moreNeeded > 0 ? `${moreNeeded} more needed` : 'Minimum covered'}
+                {moreNeeded > 0 ? tr('{0} more needed', moreNeeded) : tr('Minimum covered')}
               </span>
             </div>
 
@@ -156,30 +157,30 @@ export const EventDetailsPage: React.FC = () => {
 
             {ev.ageRestriction && (
               <p className={`mt-4 text-[13px] font-bold ${tooYoung ? 'text-[#B91C1C]' : 'text-[#102D24]'}`}>
-                {tooYoung ? `You have to be ${ev.minAge} or older.` : `${ev.ageRestriction} only`}
+                {tooYoung ? tr('You have to be {0} or older.', ev.minAge) : tr('{0} only', ev.ageRestriction)}
               </p>
             )}
 
             <div className="mt-6">
               {isRegistered ? (
                 <div className="flex flex-col gap-2.5">
-                  <Button variant="secondary" onClick={() => navigate(`/volunteer/qr/${shift.id}`)}>View QR pass</Button>
+                  <Button variant="secondary" onClick={() => navigate(`/volunteer/qr/${shift.id}`)}>{tr('View QR pass')}</Button>
                   {upcoming && (
                     <div className="grid grid-cols-2 gap-2.5">
-                      <Button size="md" variant="outline" onClick={() => navigate(`/volunteer/swap-shift?shift=${shift.id}`)}>Swap shift</Button>
-                      <Button size="md" variant="danger" onClick={() => setLeaving(shift)}>Leave shift</Button>
+                      <Button size="md" variant="outline" onClick={() => navigate(`/volunteer/swap-shift?shift=${shift.id}`)}>{tr('Swap shift')}</Button>
+                      <Button size="md" variant="danger" onClick={() => setLeaving(shift)}>{tr('Leave shift')}</Button>
                     </div>
                   )}
                 </div>
               ) : noAge ? (
-                <Button variant="primary" onClick={() => navigate('/volunteer/profile/edit')}>Add your age to register</Button>
+                <Button variant="primary" onClick={() => navigate('/volunteer/profile/edit')}>{tr('Add your age to register')}</Button>
               ) : (
                 <Button
                   variant="primary"
                   disabled={shift.full || shift.ended || tooYoung}
                   onClick={() => navigate(`/volunteer/event/${ev.id}/register?shift=${shift.id}`)}
                 >
-                  {shift.ended ? 'This shift is over' : shift.full ? 'This shift is full' : 'Register for this shift'}
+                  {shift.ended ? tr('This shift is over') : shift.full ? tr('This shift is full') : tr('Register for this shift')}
                 </Button>
               )}
             </div>

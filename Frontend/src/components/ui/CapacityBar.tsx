@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface CapacityBarProps {
   current: number;
@@ -18,6 +19,7 @@ export const CapacityBar: React.FC<CapacityBarProps> = ({
   height = 'sm',
   className = '',
 }) => {
+  const { t } = useI18n();
   const fillPct = Math.min(100, Math.max(0, (current / Math.max(1, max)) * 100));
   const minPct = min ? Math.min(100, Math.max(0, (min / Math.max(1, max)) * 100)) : null;
 
@@ -49,9 +51,9 @@ export const CapacityBar: React.FC<CapacityBarProps> = ({
             className="absolute -translate-x-1/2 whitespace-nowrap"
             style={{ left: `${Math.min(82, Math.max(12, minPct ?? 50))}%` }}
           >
-            Min {min}
+            {t('common.min', { n: min })}
           </span>
-          <span className="absolute right-0 whitespace-nowrap">Max {max}</span>
+          <span className="absolute right-0 whitespace-nowrap">{t('common.max', { n: max })}</span>
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import jsQR from 'jsqr';
 import { Icon } from './Icon';
+import { tr } from '../../i18n/tr';
 
 interface QRScannerViewProps {
   /** Called once per pass. Scanning pauses until it settles. */
@@ -46,7 +47,7 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({ onScan, label }) =
 
     (async () => {
       if (!navigator.mediaDevices) {
-        setProblem('The camera needs HTTPS. Open the app over a secure link.');
+        setProblem(tr('The camera needs HTTPS. Open the app over a secure link.'));
         return;
       }
       try {
@@ -58,7 +59,7 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({ onScan, label }) =
         videoRef.current!.srcObject = stream;
         await videoRef.current!.play();
       } catch {
-        if (!stopped) setProblem('Allow camera access, then try again.');
+        if (!stopped) setProblem(tr('Allow camera access, then try again.'));
       }
     })();
 
@@ -127,7 +128,7 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({ onScan, label }) =
       {/* Hint badge */}
       <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
         <span className="rounded-full bg-[#102D24]/70 px-3.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-          {locking ? 'Reading QR pass…' : label}
+          {locking ? tr('Reading QR pass…') : label}
         </span>
       </div>
 
@@ -136,7 +137,7 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({ onScan, label }) =
         type="button"
         whileTap={{ scale: 0.9 }}
         onClick={toggleTorch}
-        aria-label="Toggle flashlight"
+        aria-label={tr('Toggle flashlight')}
         className={`absolute bottom-4 left-1/2 flex h-[48px] w-[48px] -translate-x-1/2 items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
           torch
             ? 'bg-[#E3F5CE] text-[#00543B] shadow-[0_0_20px_rgba(227,245,206,0.7)]'

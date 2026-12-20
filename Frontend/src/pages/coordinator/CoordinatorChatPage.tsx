@@ -8,6 +8,7 @@ import { api } from '../../lib/api';
 import { initials } from '../../lib/format';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 export const CoordinatorChatPage: React.FC = () => {
   const { thread } = useParams();
@@ -44,9 +45,9 @@ export const CoordinatorChatPage: React.FC = () => {
   if (!contact) {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Messages" onBack={() => navigate('/coordinator')} />
+        <TopBar title={tr('Messages')} onBack={() => navigate('/coordinator')} />
         <main className="px-5 md:mx-auto md:w-full md:max-w-[680px]">
-          <Empty icon="chat_bubble" title="Nobody to message yet">Volunteers on your shifts show up here.</Empty>
+          <Empty icon="chat_bubble" title={tr('Nobody to message yet')}>{tr('Volunteers on your shifts show up here.')}</Empty>
         </main>
       </PageTransition>
     );
@@ -56,7 +57,7 @@ export const CoordinatorChatPage: React.FC = () => {
   const conversationItems = contacts.map((c) => ({
     ...c,
     initials: initials(c.name),
-    lastText: messages[c.id]?.at(-1)?.text ?? `${c.status} · ${c.role}`,
+    lastText: messages[c.id]?.at(-1)?.text ?? `${tr(c.status)} · ${c.role}`,
   }));
 
   return (
@@ -66,10 +67,10 @@ export const CoordinatorChatPage: React.FC = () => {
         <aside className="hidden md:flex md:col-span-4 md:flex-col border-r border-[#DDE8DF] bg-[#F3F8F0]/55 p-5 min-h-0">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-[26px] leading-none text-[#102D24]">
-              MESSAGES
+              {tr('MESSAGES')}
             </h2>
             <span className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[11px] font-bold text-[#00543B]">
-              {contacts.length} team
+              {tr('{0} team', contacts.length)}
             </span>
           </div>
           <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto no-scrollbar">
@@ -102,7 +103,7 @@ export const CoordinatorChatPage: React.FC = () => {
         {/* Active Chat Pane */}
         <div className="flex flex-1 min-h-0 flex-col md:col-span-8">
           <div className="md:hidden">
-            <TopBar title="Volunteer" />
+            <TopBar title={tr('Volunteer')} />
           </div>
 
           <div className="flex items-center gap-3.5 border-b border-[#DDE8DF] px-5 pb-4 pt-1 md:py-4">
@@ -114,7 +115,7 @@ export const CoordinatorChatPage: React.FC = () => {
                 {contactName}
               </p>
               <p className="text-[13px] font-medium text-[#52665D]">
-                Volunteer  ·  {contact.role}
+                {tr('Volunteer · {0}', contact.role)}
               </p>
             </div>
           </div>
@@ -127,7 +128,7 @@ export const CoordinatorChatPage: React.FC = () => {
             <div className="flex flex-col gap-3">
               {threadMessages.length === 0 ? (
                 <p className="py-8 text-center text-[13px] font-medium text-[#52665D]">
-                  Start a conversation with {contactName}.
+                  {tr('Start a conversation with {0}.', contactName)}
                 </p>
               ) : (
                 threadMessages.map((msg) => {
@@ -152,7 +153,7 @@ export const CoordinatorChatPage: React.FC = () => {
                           isMe ? 'text-[#E3F5CE]' : 'text-[#52665D]'
                         }`}
                       >
-                        {isMe ? `You · ${msg.time}` : `${contactName} · ${msg.time}`}
+                        {isMe ? tr('You · {0}', msg.time) : `${contactName} · ${msg.time}`}
                       </p>
                     </motion.div>
                   );
@@ -169,14 +170,14 @@ export const CoordinatorChatPage: React.FC = () => {
                 onClick={() => navigate('/coordinator/team')}
                 className="inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
               >
-                View team
+                {tr('View team')}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/coordinator/replacement')}
                 className="inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
               >
-                Find replacement
+                {tr('Find replacement')}
               </button>
             </div>
 
@@ -184,13 +185,13 @@ export const CoordinatorChatPage: React.FC = () => {
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Write a message…"
+                placeholder={tr('Write a message…')}
                 className="h-[50px] flex-1 rounded-full border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
               />
               <motion.button
                 type="submit"
                 whileTap={{ scale: 0.9 }}
-                aria-label="Send message"
+                aria-label={tr('Send message')}
                 className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#00543B] text-white cursor-pointer"
               >
                 <Icon name="send" size={20} />
