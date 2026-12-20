@@ -6,6 +6,8 @@ Relay is a web app for organizing event volunteers. Organizers import a sign-up 
 
 It runs in English, Russian and Romanian, on phones and on desktop.
 
+The frontend, API and database live together on `main`.
+
 ## The problem
 
 Event teams collect sign-ups in forms and spreadsheets, then plan shifts by hand. The same person signs up twice, availability is free text, and nobody knows who showed up or how many hours they worked. Relay keeps all of it in one place, from the messy spreadsheet to the final hours report.
@@ -99,6 +101,7 @@ backend/
   app/api/main.py       API routes
   app/ingest/           CSV and Excel import
   app/auth/             token checks and the role command
+  app/notify/           phone push and sign-up email
   tests/                import and API tests
 api/index.py            Vercel entry point for the API
 supabase/migrations/    tables, access rules, database functions
@@ -106,14 +109,85 @@ supabase/migrations/    tables, access rules, database functions
 
 ## For developers
 
-You need Node.js 20, Python 3.11, a Supabase project and the Supabase CLI.
+You need Node.js 20, Python 3.12, a Supabase project and the Supabase CLI. The backend also runs on Python 3.11.
 
 1. Copy `backend/.env.example` to `backend/.env` and `Frontend/.env.example` to `Frontend/.env.local`, then fill them in.
 2. In Supabase Vault, create `pii_master` (32 random bytes, base64) and `qr_jwt_secret`.
-3. Run `make migrate` to create the database tables.
-4. Run `make api` and `make web` in two terminals.
+3. Apply the migrations.
+4. Start the API and the frontend in two terminals.
 
-`make test` runs the tests. The API tests need a local Supabase stack in Docker, started with `supabase start` and `RELAY_LOCAL_STACK=1`.
+Google Maps, phone notifications and sign-up emails are optional for local work. Without a Maps key the app draws its own map. Push and email stay off until their keys are set.
+
+On macOS or Linux you can use Make:
+
+```bash
+make migrate
+make api
+make web
+```
+
+On Windows, Make expects a Unix virtualenv path, so run the same steps directly:
+
+```bash
+# database
+supabase db push
+
+# API
+cd backend
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+# load backend/.env into the shell, then:
+uvicorn app.api.main:app --host 0.0.0.0 --port 8089 --reload
+
+# frontend, in a second terminal
+cd Frontend
+npm install
+npm run dev
+```
+
+The frontend is at [http://localhost:5173](http://localhost:5173). In development it proxies `/api` to [http://localhost:8089](http://localhost:8089).
+
+To preview an import without writing to the database:
+
+```bash
+cd backend
+python -m app.ingest.cli path/to/signups.csv
+```
+
+That prints JSON with volunteers, shifts, assignments and warnings. Use the organizer import screen to save a file into the app.
+
+### Tests
+
+```bash
+make test
+```
+
+On Windows:
+
+```bash
+cd backend
+.venv\Scripts\python -m pytest -q
+```
+
+Import tests can run on their own. The API tests need a local Supabase stack in Docker:
+
+```bash
+supabase start
+```
+
+Then, from `backend/`:
+
+```bash
+RELAY_LOCAL_STACK=1 python -m pytest -q
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:RELAY_LOCAL_STACK=1
+python -m pytest -q
+```
 
 Grant a role from `backend/`, for example the first admin:
 
