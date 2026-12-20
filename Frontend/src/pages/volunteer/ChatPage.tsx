@@ -10,15 +10,16 @@ import { initials } from '../../lib/format';
 import { useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
 
-/** The coordinators of my shifts. They are who a volunteer can write to. */
+/** Who a volunteer can write to: the coordinators of their shifts, and friends. */
 export const useContacts = () => {
-  const { myShifts, me } = useApp();
+  const { myShifts, me, friends } = useApp();
   const byId = new Map<string, { id: string; name: string; sub: string }>();
   for (const { shift } of myShifts) {
     if (shift.coordinatorId && shift.coordinatorId !== me.id) {
       byId.set(shift.coordinatorId, { id: shift.coordinatorId, name: shift.coordinator, sub: tr('Coordinator · {0}', shift.role) });
     }
   }
+  for (const f of friends) if (!byId.has(f.id)) byId.set(f.id, { id: f.id, name: f.name, sub: tr('Friend') });
   return [...byId.values()];
 };
 
@@ -30,7 +31,10 @@ export const ChatPage: React.FC = () => {
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
-  const contact = threads.find((t) => t.id === thread) ?? threads[0];
+  // Stays on one person: a reload that drops them must not put someone else here.
+  const first = useRef<string>(undefined);
+  const openId = thread || (first.current ??= threads[0]?.id);
+  const contact = threads.find((t) => t.id === openId);
   const threadMessages = contact ? messages[contact.id] ?? [] : [];
 
   useEffect(() => {
@@ -40,7 +44,7 @@ export const ChatPage: React.FC = () => {
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const body = text.trim();
-    if (!body) return;
+    if (!body || !contact) return;
     setText('');
     if (!(await act(() => api('/me/messages', { body: { to: contact.id, body } })))) setText(body);
   };
@@ -50,8 +54,10 @@ export const ChatPage: React.FC = () => {
       <PageTransition className="flex flex-col pb-8">
         <TopBar title={tr('Messages')} onBack={() => navigate('/volunteer/my-events')} />
         <main className="px-5 md:mx-auto md:w-full md:max-w-[680px]">
-          <Empty icon="chat_bubble" title={tr('Nobody to message yet')}>
-            {tr('Once your shift has a coordinator, you can write to them here.')}
+          <Empty icon="chat_bubble" title={openId ? tr('This chat is closed') : tr('Nobody to message yet')}>
+            {openId
+              ? tr('You can write to your friends and to the coordinators of your shifts.')
+              : tr('Once your shift has a coordinator, you can write to them here.')}
           </Empty>
         </main>
       </PageTransition>
@@ -106,7 +112,7 @@ export const ChatPage: React.FC = () => {
         {/* Active Chat Thread */}
         <div className="flex flex-1 min-h-0 flex-col md:col-span-8">
           <div className="md:hidden">
-            <TopBar title={tr('Coordinator')} />
+            <TopBar title={tr('Messages')} />
           </div>
 
           <div className="flex items-center gap-3.5 border-b border-[#DDE8DF] px-5 pb-4 pt-1 md:py-4">

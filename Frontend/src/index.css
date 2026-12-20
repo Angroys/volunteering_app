@@ -101,6 +101,24 @@ html[lang="ru"] .font-logo {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
+/* Phones, admins outside /admin: the strip on top pushes down whatever fills or sticks to the screen. */
+.admin-strip {
+  height: calc(60px + env(safe-area-inset-top));
+}
+@media (width < 48rem) {
+  .admin-strip ~ * header.sticky,
+  .admin-strip ~ header.sticky {
+    top: calc(60px + env(safe-area-inset-top));
+    padding-top: 14px;
+  }
+  .admin-strip ~ .h-\[100dvh\] {
+    height: calc(100dvh - 60px - env(safe-area-inset-top));
+  }
+  .admin-strip ~ .min-h-\[100dvh\] {
+    min-height: calc(100dvh - 60px - env(safe-area-inset-top));
+  }
+}
+
 .safe-pt {
   padding-top: max(14px, env(safe-area-inset-top));
 }

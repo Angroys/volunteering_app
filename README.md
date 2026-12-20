@@ -13,7 +13,7 @@ Event teams collect sign-ups in forms and spreadsheets, then plan shifts by hand
 ## Try it
 
 1. Open [www.arrakis.digital](https://www.arrakis.digital) and create a volunteer account. It works right away.
-2. Pick an event and register for a shift.
+2. Pick an event and ask to join a shift. An organizer approves you once per event.
 3. Open My Events to see the shift and its QR pass.
 
 Coordinator and organizer accounts need approval. Choose the role at sign-up: an organizer approves coordinators, and an admin approves organizers.
@@ -21,7 +21,10 @@ Coordinator and organizer accounts need approval. Choose the role at sign-up: an
 ## What each person can do
 
 **Volunteer**
-- Browse events and register for shifts
+- Browse events on a map and ask to join a shift
+- Add friends and see which events they go to
+- Split a shift with someone on the same event
+- Get notifications on the phone with the app closed. On an iPhone, add Relay to the Home Screen first.
 - Show a QR pass at check-in
 - Swap a shift with another volunteer, or leave it
 - Message the coordinator and ask for help
@@ -30,13 +33,14 @@ Coordinator and organizer accounts need approval. Choose the role at sign-up: an
 
 **Coordinator**
 - See their shift and its team
-- Check people in and out by scanning QR passes, or mark attendance by hand
+- Check people in and out by scanning QR passes, or by hand
 - Find a replacement when someone drops out
 - Hand over to the next shift
 
 **Organizer**
 - Create, edit, publish and delete events and shifts
-- Import CSV and Excel sign-up lists, and review unclear rows
+- Approve volunteers who ask to join an event
+- Import CSV and Excel sign-up lists up to 20 MB per file, and review unclear rows
 - Auto-assign volunteers by availability, or assign them by hand
 - Follow attendance and export hours
 - Share a public schedule link that needs no login
@@ -44,18 +48,7 @@ Coordinator and organizer accounts need approval. Choose the role at sign-up: an
 **Admin**
 - Approve organizers
 - Do everything an organizer can
-
-## In progress
-
-These are built and being tested. They are not on the live site yet.
-
-- Friends, and events you go to together
-- Splitting one shift between two people
-- Organizer approval when a volunteer joins an event
-- Phone notifications when the app is closed
-- Import files up to 20 MB
-- Google Maps for meeting points
-- Sign-up links by email for imported volunteers
+- See any event as an organizer, a coordinator or a volunteer
 
 ## How it works
 
@@ -79,6 +72,8 @@ Both the frontend and the API run on Vercel. People sign in with Supabase Auth. 
 **Import.** The pipeline reads CSV and Excel files, works out which column is which, merges duplicate people and turns text such as "Saturday morning" into times. Rows it can't read are flagged for the organizer to review.
 
 **Check-in.** The QR pass is a signed code that expires after a short time. Hours are counted from the two scans, in and out.
+
+**Imported people.** Someone from a sign-up list gets their record only through a personal link sent by email, or when an organizer links the account. Signing up with the same address is not enough. The links need a mail account on the server.
 
 ## Personal data
 
@@ -135,5 +130,10 @@ Every push to `main` deploys to [www.arrakis.digital](https://www.arrakis.digita
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Project URL and public key |
 | `SUPABASE_DB_URL` | Transaction pooler address, port 6543 |
 | `SUPABASE_JWKS_URL`, `SUPABASE_JWT_AUD` | For checking sign-in tokens |
+| `VITE_GOOGLE_MAPS_KEY` | Google Maps key limited to the site address. Without it a drawn map is shown. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_SECRET` | Phone notifications |
+| `APP_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Sign-up links by email |
+
+Phone notifications also need two Vault secrets in Supabase: `push_url`, the site address followed by `/api/internal/push`, and `push_secret`, the same value as `PUSH_SECRET`. Email needs a third one, `email_on`. Apply new migrations before deploying code that uses them.
 
 Never commit `.env` files, the service-role key or real volunteer lists.

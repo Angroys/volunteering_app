@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader } from '../../components/ui/TopBar';
 import { ChisinauMap } from '../../components/ui/ChisinauMap';
@@ -14,12 +14,15 @@ import { tr } from '../../i18n/tr';
 export const VolunteerHomePage: React.FC = () => {
   const navigate = useNavigate();
   const isDesktop = useIsDesktop(1024);
-  const { events, notifications, showToast } = useApp();
+  const { events, notifications, friends } = useApp();
+  const [params, setParams] = useSearchParams();
+  const withFriends = params.has('friends');
   const unread = notifications.some((n) => n.unread);
   const [selectedPin, setSelectedPin] = useState<string | undefined>();
 
-  const visibleEvents = events.filter((e) => !e.ended);
-  const friendsSoon = () => showToast(tr('Friends aren’t available yet'));
+  const going = (eventId: string) => friends.filter((f) => f.shifts.some((s) => s.event_id === eventId)).map((f) => f.name);
+  const visibleEvents = events.filter((e) => !e.ended && (!withFriends || going(e.id).length > 0));
+  const toggleFriends = () => setParams(withFriends ? {} : { friends: '1' }, { replace: true });
 
   return (
     <PageTransition className="pb-28 md:pb-10">
@@ -29,8 +32,9 @@ export const VolunteerHomePage: React.FC = () => {
             <motion.button
               type="button"
               whileTap={{ scale: 0.94 }}
-              onClick={friendsSoon}
-              className={`h-[38px] rounded-full px-4 text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer bg-[#E3F5CE] text-[#102D24]`}
+              onClick={toggleFriends}
+              aria-pressed={withFriends}
+              className={`h-[38px] rounded-full px-4 text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer ${withFriends ? 'bg-[#00543B] text-white' : 'bg-[#E3F5CE] text-[#102D24]'}`}
             >
               {tr('With friends')}
             </motion.button>
@@ -63,8 +67,9 @@ export const VolunteerHomePage: React.FC = () => {
             <motion.button
               type="button"
               whileTap={{ scale: 0.94 }}
-              onClick={friendsSoon}
-              className={`h-[42px] rounded-full px-5 text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer bg-[#E3F5CE] text-[#102D24] hover:bg-[#d5efb8]`}
+              onClick={toggleFriends}
+              aria-pressed={withFriends}
+              className={`h-[42px] rounded-full px-5 text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer ${withFriends ? 'bg-[#00543B] text-white' : 'bg-[#E3F5CE] text-[#102D24] hover:bg-[#d5efb8]'}`}
             >
               {tr('With friends')}
             </motion.button>
@@ -99,6 +104,8 @@ export const VolunteerHomePage: React.FC = () => {
                 color: ev.mapPin.color,
                 x: ev.mapPin.x,
                 y: ev.mapPin.y,
+                lat: ev.lat,
+                lng: ev.lng,
               }))}
               selectedPinId={selectedPin}
               onSelectPin={(id) => {
@@ -123,7 +130,9 @@ export const VolunteerHomePage: React.FC = () => {
 
             {/* Events List */}
             <div className="flex flex-col divide-y divide-[#DDE8DF]">
-              {visibleEvents.length === 0 && <Empty title={tr('No events yet')}>{tr('New events show up here.')}</Empty>}
+              {visibleEvents.length === 0 && (withFriends
+                ? <Empty title={tr('No events with friends yet')}>{tr('You see a friend’s events here once they join one and share it.')}</Empty>
+                : <Empty title={tr('No events yet')}>{tr('New events show up here.')}</Empty>)}
               {visibleEvents.map((ev, idx) => (
                 <motion.button
                   key={ev.id}
@@ -147,6 +156,9 @@ export const VolunteerHomePage: React.FC = () => {
                     <p className="mt-1 text-[12px] font-medium text-[#52665D]">
                       {ev.dateShort}  ·  {ev.totalShifts === 1 ? tr('{0} shift', ev.totalShifts) : tr('{0} shifts', ev.totalShifts)}
                     </p>
+                    {going(ev.id).length > 0 && (
+                      <p className="mt-0.5 truncate text-[12px] font-semibold text-[#00543B]">{tr('Friends going: {0}', going(ev.id).join(', '))}</p>
+                    )}
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div>
                         <p className="text-[13px] font-semibold text-[#102D24]">

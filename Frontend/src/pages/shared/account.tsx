@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
@@ -6,7 +6,8 @@ import { Toggle } from '../../components/ui/Input';
 import { HOME, type ShiftItem, type UserRole } from '../../data/types';
 import { api } from '../../lib/api';
 import { useApp } from '../../store/AppContext';
-import { dispatchBrowserNotification, downloadJsonFile, isPushSupported, requestPushPermission } from '../../utils/notifications';
+import { disablePush, enablePush, needsHomeScreen, pushIsOn } from '../../lib/push';
+import { downloadJsonFile } from '../../utils/notifications';
 import { tr } from '../../i18n/tr';
 
 const SWITCH: Record<UserRole, string> = {
@@ -47,7 +48,7 @@ export const AccountActions: React.FC = () => {
 
   return (
     <div className="mt-6 flex flex-col gap-2.5">
-      <Button variant="primary" onClick={() => navigate(`/${me.role}/profile/edit`)}>{tr('Edit profile')}</Button>
+      <Button variant="primary" onClick={() => navigate(`/${me.role === 'admin' ? 'organizer' : me.role}/profile/edit`)}>{tr('Edit profile')}</Button>
       <SwitchView />
       <div className="grid grid-cols-2 gap-2.5">
         <Button size="md" variant="outline" onClick={download}>{tr('Download my data')}</Button>
@@ -61,23 +62,34 @@ export const AccountActions: React.FC = () => {
   );
 };
 
-/** Pop-up notifications from the browser, while Relay is open in a tab. */
+/** Notifications on this phone or computer, also with Relay closed. */
 export const PushToggle: React.FC = () => {
-  const { push, setPush, showToast } = useApp();
-  const change = async (on: boolean) => {
-    if (!on) return setPush(false);
-    if (!isPushSupported()) return showToast(tr('This browser has no notifications'));
-    if ((await requestPushPermission()) !== 'granted') return showToast(tr('Allow notifications in your browser first'));
-    setPush(true);
-    dispatchBrowserNotification('Relay', tr('You’ll see new shift updates here.'));
+  const { showToast } = useApp();
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushIsOn().then(setOn).catch(() => {}); }, []);
+
+  const change = async (next: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await (next ? enablePush() : disablePush());
+      if (next) showToast(tr('Notifications are on for this device'));
+    } catch (e) {
+      showToast(tr(e instanceof Error ? e.message : 'Something went wrong'));
+    }
+    setOn(await pushIsOn().catch(() => false));
+    setBusy(false);
   };
   return (
     <div className="flex items-center justify-between gap-4 py-4">
       <div>
-        <p className="text-[15px] font-semibold text-[#102D24]">{tr('Browser notifications')}</p>
-        <p className="text-[12px] font-medium text-[#52665D]">{tr('Work while Relay is open in a tab')}</p>
+        <p className="text-[15px] font-semibold text-[#102D24]">{tr('Notifications on this device')}</p>
+        <p className="text-[12px] font-medium text-[#52665D]">
+          {needsHomeScreen() ? tr('On iPhone: tap Share, Add to Home Screen, then open Relay from there') : tr('They arrive even when Relay is closed')}
+        </p>
       </div>
-      <Toggle checked={push} onChange={change} label={tr('Browser notifications')} />
+      <Toggle checked={on} onChange={change} label={tr('Notifications on this device')} />
     </div>
   );
 };

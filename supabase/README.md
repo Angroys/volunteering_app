@@ -1,8 +1,8 @@
 # supabase
 
-Migrations for the volunteering app. Three tables (`volunteers`, `shifts`,
-`assignments`), column-encrypted PII via `pgcrypto` keyed from Supabase
-Vault, RLS policies for the three roles, GDPR primitives.
+Migrations for the volunteering app. The main tables are `volunteers`, `events`,
+`shifts` and `assignments`. Column-encrypted PII via `pgcrypto` keyed from Supabase
+Vault, RLS policies for the four roles, GDPR primitives.
 
 ## One-time setup
 
@@ -10,11 +10,9 @@ Vault, RLS policies for the three roles, GDPR primitives.
 # 1. Link to the project
 supabase link --project-ref <PROJECT_REF>
 
-# 2. Create the Vault secret that holds the PII master key.
-#    Generate 32 random bytes, base64 them, store in Vault under name 'pii_master'.
-PII_KEY=$(python3 -c "import secrets, base64; print(base64.b64encode(secrets.token_bytes(32)).decode())")
-supabase secrets set --env-file <(printf 'PII_KEY=%s\n' "$PII_KEY")
-# (Or create it from the dashboard: Settings → Vault → New secret, name 'pii_master'.)
+# 2. Create the Vault secrets in the dashboard (Settings → Vault).
+#    The list is in ../README.md. A value for pii_master:
+python3 -c "import secrets, base64; print(base64.b64encode(secrets.token_bytes(32)).decode())"
 
 # 3. Push the migrations
 supabase db push
@@ -29,20 +27,20 @@ Four roles, hierarchy `admin > organizer > coordinator > volunteer`.
   stamps the role on every new user.
 - **coordinator** — requested at sign-up, approved by an organizer; or the CLI.
 - **organizer** — requested at sign-up, approved by an admin; or the CLI.
-- **admin** — only reachable from the CLI; requires email verification
-  and TOTP MFA on sign-in (enforced in `app.auth.jwt_verify`).
+- **admin** — only reachable from the CLI; requires TOTP MFA
+  on sign-in (enforced in `app.auth.jwt_verify`).
 
 Promote and inspect:
 
 ```bash
 # bootstrap: no admin exists yet. Sign up with the dashboard, then from the
 # shell (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in env):
-python -m app.auth.promote_cli grant max@example.com admin
+python -m app.auth.promote_cli grant <email> admin
 
 # later:
-python -m app.auth.promote_cli grant alice@example.com coordinator
+python -m app.auth.promote_cli grant <email> coordinator
 python -m app.auth.promote_cli list
-python -m app.auth.promote_cli revoke alice@example.com
+python -m app.auth.promote_cli revoke <email>
 ```
 
 ## RLS at a glance
@@ -72,7 +70,7 @@ python -m app.auth.promote_cli revoke alice@example.com
 - `export_my_data()` — Art. 15 subject access
 - `erase_my_data()` — Art. 17 soft-erasure (PII blanked, row kept for audit)
 - `erase_volunteer(uuid)` — organizer-only hard delete
-- `gdpr_retention_sweep()` — scheduled daily; blanks PII 30 days after
+- `gdpr_retention_sweep()` — meant to run daily, see below; blanks PII 30 days after
   `retention_until`, deletes row 90 days after
 - `record_consent(dedupe_key, purpose, retention_until)` — writes Art. 7
   consent timestamp
@@ -80,32 +78,37 @@ python -m app.auth.promote_cli revoke alice@example.com
 `audit_log` records every insert/update/delete + `export`/`erase` calls and
 the retention sweep. Organizer-only read access.
 
-## Events + geofence
+## Joining, splits and friends
 
-`events` holds the schedule, timezone, address, location (lat/lng as a
-PostGIS `geography(Point, 4326)`), geofence radius and the presence grace
-window. `shifts.event_id` links the shift to its event.
+- `register_for_shift(shift)` returns `joined` or `requested`. The first
+  sign-up for an event goes to `join_requests` and waits for
+  `review_join(request, approve)`, organizer or admin only. People on the event
+  or invited to the shift skip it.
+- A split is two `assignments` rows on one spot. The second has `split_with`
+  set and takes no extra place.
+- `join_requests`, `shift_splits`, `friendships`, `push_subscriptions` and
+  `account_invites` have RLS on and no policies. They are reached through
+  functions only.
 
-Flow:
+## Linking imported people to accounts
 
-- Admin or organizer creates the event and places its pin.
-- A checked-in volunteer's phone calls `record_my_location(lat, lng, accuracy)`
-  every minute. Each ping writes a row to `volunteer_locations` and either
-  flips the assignment to `may_have_left` (ping outside the fence for longer
-  than `presence_grace_sec`) or back to `present` (ping inside the fence).
-- `refresh_may_have_left()` is scheduled to catch devices that stop sending
-  pings: if the newest ping is older than twice the grace window, the
-  assignment also goes to `may_have_left`.
-- Location pings are deleted 24 h after the event ends by
-  `gdpr_retention_sweep()`.
+"Confirm email" is off, so an address typed at sign-up proves nothing. An
+imported record goes to an account through the emailed link, or when an
+organizer calls `link_import(imported, account)` from the Volunteers page.
 
-## Scheduling (pg_cron, one job per task)
+## Scheduled jobs (pg_cron)
 
-Dashboard → Database → Extensions → pg_cron, then:
+The migrations schedule these:
+
+- `queue_shift_reminders`, hourly
+- `kick_push`, every minute. It calls the API only when a push or a sign-up
+  email is waiting. It needs the Vault secrets `push_url` and `push_secret`,
+  and `email_on` for emails.
+- `clean_up`, hourly. It deletes upload parts older than a day and old job logs.
+
+The retention sweep is not scheduled by the migrations. Add it once:
 
 ```sql
 select cron.schedule('gdpr_retention_sweep', '0 3 * * *',
                      $$select public.gdpr_retention_sweep()$$);
-select cron.schedule('refresh_may_have_left', '* * * * *',
-                     $$select public.refresh_may_have_left()$$);
 ```

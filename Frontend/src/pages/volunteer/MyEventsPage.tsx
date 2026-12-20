@@ -15,7 +15,9 @@ import { tr } from '../../i18n/tr';
 
 export const MyEventsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { events, upcoming, completed, notifications, act } = useApp();
+  const { events, upcoming, completed, notifications, act, shifts, myRequests, splits } = useApp();
+  const waiting = shifts.filter((s) => !s.ended && myRequests.get(s.id) === 'pending');
+  const splitAsks = splits.filter((s) => !s.shared && !s.mine).length;
   const [toolsOpen, setToolsOpen] = useState(false);
   const [leaving, setLeaving] = useState<ShiftItem | null>(null);
 
@@ -41,7 +43,7 @@ export const MyEventsPage: React.FC = () => {
       icon: 'call_split',
       title: tr('Split shift'),
       desc: tr('Share one spot with a partner'),
-      to: '/volunteer/split-shift',
+      to: `/volunteer/split-shift?shift=${primary.shift.id}`,
     },
     {
       icon: 'chat',
@@ -84,6 +86,13 @@ export const MyEventsPage: React.FC = () => {
 
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
           <div className="lg:col-span-7">
+            {splitAsks > 0 && (
+              <button type="button" onClick={() => navigate('/volunteer/split-shift')}
+                className="mb-3 flex w-full items-center justify-between rounded-[20px] bg-[#E3F5CE] p-4 text-left text-[14px] font-bold text-[#102D24] cursor-pointer">
+                {tr('Someone wants to share a shift with you')}
+                <Icon name="chevron_right" size={22} />
+              </button>
+            )}
             {/* Featured Upcoming Shift */}
             {!primary && (
               <Empty title={tr('No upcoming shifts')}>
@@ -100,6 +109,8 @@ export const MyEventsPage: React.FC = () => {
               <p className="mt-0.5 text-[14px] font-medium text-[#52665D]">
                 {primary.shift.date}  ·  {primary.shift.startTime} – {primary.shift.endTime}  ·  {primary.shift.role}
               </p>
+
+              {primary.part && <p className="mt-0.5 text-[14px] font-bold text-[#00543B]">{tr('Your part: {0}', primary.part)}</p>}
 
               <div className="mt-3 border-t border-[#DDE8DF] pt-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-[#52665D]">
@@ -131,7 +142,7 @@ export const MyEventsPage: React.FC = () => {
               )}
             </div>}
 
-            {later.map(({ shift }) => (
+            {later.map(({ shift, part }) => (
               <button
                 key={shift.id}
                 type="button"
@@ -140,7 +151,19 @@ export const MyEventsPage: React.FC = () => {
               >
                 <div>
                   <p className="text-[15px] font-bold text-[#102D24]">{shift.eventTitle}</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">{shift.date}  ·  {shift.startTime} – {shift.endTime}  ·  {shift.role}</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">{shift.date}  ·  {part ?? `${shift.startTime} – ${shift.endTime}`}  ·  {shift.role}</p>
+                </div>
+                <Icon name="chevron_right" size={22} className="text-[#102D24]" />
+              </button>
+            ))}
+
+            {waiting.map((s) => (
+              <button key={s.id} type="button" onClick={() => navigate(`/volunteer/event/${s.eventId}?shift=${s.id}`)}
+                className="mt-3 flex w-full items-center justify-between rounded-[20px] border border-dashed border-[#CDDCCF] bg-[#F3F8F0] p-4 text-left cursor-pointer">
+                <div>
+                  <p className="text-[15px] font-bold text-[#102D24]">{s.eventTitle}</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">{s.date}  ·  {s.startTime} – {s.endTime}  ·  {s.role}</p>
+                  <p className="text-[12px] font-bold text-[#00543B]">{tr('Waiting for approval')}</p>
                 </div>
                 <Icon name="chevron_right" size={22} className="text-[#102D24]" />
               </button>

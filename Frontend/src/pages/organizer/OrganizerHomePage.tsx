@@ -12,7 +12,7 @@ import { tr } from '../../i18n/tr';
 
 export const OrganizerHomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { events } = useApp();
+  const { events, joinRequests, notifications } = useApp();
   const { t } = useI18n();
   const [primary, ...secondary] = events;
 
@@ -20,9 +20,11 @@ export const OrganizerHomePage: React.FC = () => {
     <PageTransition className="pb-32 md:pb-12">
       <BrandHeader
         right={
-          <span className="text-[14px] font-bold tracking-[-0.02em] text-[#102D24]">
-            {tr('Organizer')}
-          </span>
+          <button type="button" aria-label={tr('Inbox')} onClick={() => navigate('/organizer/notifications')}
+            className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer">
+            <Icon name="notifications" size={21} />
+            {notifications.some((n) => n.unread) && <span className="absolute right-[1px] top-0 h-[10px] w-[10px] rounded-full border-[1.5px] border-white bg-[#00543B]" />}
+          </button>
         }
       />
 
@@ -46,6 +48,15 @@ export const OrganizerHomePage: React.FC = () => {
             {tr('+ Create event')}
           </Button>
         </div>
+
+        {joinRequests.length > 0 && (
+          <button type="button" onClick={() => navigate('/organizer/access-requests')}
+            className="mb-5 flex w-full items-center gap-3 rounded-[20px] bg-[#E3F5CE] p-4 text-left cursor-pointer">
+            <Icon name="how_to_reg" size={22} className="shrink-0 text-[#00543B]" />
+            <span className="flex-1 text-[15px] font-bold text-[#102D24]">{tr('Waiting for your approval: {0}', joinRequests.length)}</span>
+            <Icon name="chevron_right" size={21} className="text-[#102D24]" />
+          </button>
+        )}
 
         {!primary && <Empty title={tr('No events yet')}>{tr('Create one, then add shifts or import your sheets.')}</Empty>}
         {primary && <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">

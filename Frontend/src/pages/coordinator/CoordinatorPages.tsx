@@ -8,17 +8,18 @@ import { Input, Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
-import { Empty, NotConnected } from '../../components/ui/Empty';
+import { Empty } from '../../components/ui/Empty';
 import { api } from '../../lib/api';
 import { initials } from '../../lib/format';
 import { MarkButtons, memberTimes, memberTone, ReplacementPage, shiftLine, ShiftPicker, useMyShift } from '../shared/staff';
 import { AccountActions, PushToggle } from '../shared/account';
 import { countOnSite, useApp } from '../../store/AppContext';
+import { useTeamContacts } from './CoordinatorChatPage';
 import { tr } from '../../i18n/tr';
 
 export const CoordinatorHomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { currentShift, nextShift, events, team, notifications, refresh } = useApp();
+  const { me, coordinatorEvent, currentShift, nextShift, events, team, notifications, refresh } = useApp();
   const [inboxOpen, setInboxOpen] = useState(false);
   const unread = notifications.filter((n) => n.unread).length;
 
@@ -29,7 +30,7 @@ export const CoordinatorHomePage: React.FC = () => {
     title: n.title,
     meta: [n.body, n.time].filter(Boolean).join(' · '),
     badge: n.unread ? tr('New') : undefined,
-    to: '/coordinator/team',
+    to: n.kind === 'message' ? '/coordinator/chat' : '/coordinator/team',
   }));
   const openItem = (to: string) => {
     if (unread) void api('/me/notifications/read', { method: 'POST' }).then(refresh).catch(() => {});
@@ -42,7 +43,13 @@ export const CoordinatorHomePage: React.FC = () => {
       <PageTransition className="pb-32 md:pb-12">
         <BrandHeader />
         <main className="px-5 md:mx-auto md:max-w-[680px] md:py-8">
-          <Empty title={tr('No shifts assigned to you yet')}>{tr('An organizer picks the coordinator of each shift.')}</Empty>
+          {coordinatorEvent ? (
+            <Empty title={tr('No shifts yet')}>{tr('This event has no shifts yet.')}</Empty>
+          ) : me.role === 'admin' ? (
+            <Empty title={tr('Choose an event')}>{tr('Pick it next to “Viewing as” to see its shifts as a coordinator.')}</Empty>
+          ) : (
+            <Empty title={tr('No shifts assigned to you yet')}>{tr('An organizer picks the coordinator of each shift.')}</Empty>
+          )}
         </main>
       </PageTransition>
     );
@@ -261,6 +268,7 @@ export const TeamAttendancePage: React.FC = () => {
   const { currentShift, team } = useApp();
   const shift = useMyShift(currentShift)!;
   const [query, setQuery] = useState('');
+  const reachable = new Set(useTeamContacts().map((c) => c.id));
 
   const members = team(shift.id);
   const filtered = members.filter((v) => v.name.toLowerCase().includes(query.toLowerCase()));
@@ -300,15 +308,17 @@ export const TeamAttendancePage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <MarkButtons member={v} />
                   {v.status !== 'Expected' && <StatusBadge tone={memberTone(v)}>{v.status}</StatusBadge>}
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.9 }}
-                    onClick={() => navigate(`/coordinator/chat/${v.id}`)}
-                    aria-label={tr('Message {0}', v.shortName)}
-                    className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F8F0] text-[#00543B] cursor-pointer"
-                  >
-                    <Icon name="chat_bubble_outline" size={17} />
-                  </motion.button>
+                  {reachable.has(v.id) && (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => navigate(`/coordinator/chat/${v.id}`)}
+                      aria-label={tr('Message {0}', v.shortName)}
+                      className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F8F0] text-[#00543B] cursor-pointer"
+                    >
+                      <Icon name="chat_bubble_outline" size={17} />
+                    </motion.button>
+                  )}
                 </div>
               </div>
             );
@@ -354,7 +364,7 @@ export const CoordReplacementPage: React.FC = () => {
 
 export const ShiftHandoverPage: React.FC = () => {
   const navigate = useNavigate();
-  const { currentShift, nextShift, team, act } = useApp();
+  const { me, currentShift, nextShift, team, act } = useApp();
   const [view, setView] = useState<'main' | 'extend' | 'incoming'>('main');
   const [until, setUntil] = useState('');
   const current = currentShift!;
@@ -374,7 +384,9 @@ export const ShiftHandoverPage: React.FC = () => {
           <Input label={tr('Stay until')} type="time" value={until} onChange={(e) => setUntil(e.target.value)} />
           <div className="mt-auto pt-8">
             <p className="mb-3 text-center text-[12px] font-medium text-[#52665D]">
-              {tr('Everyone on this shift gets a notification. They answer you in messages.')}
+              {current.coordinatorId === me.id
+                ? tr('Everyone on this shift gets a notification. They answer you in messages.')
+                : tr('Everyone on this shift gets a notification. They can only answer the shift’s own coordinator.')}
             </p>
             <Button
               variant="primary"
@@ -484,7 +496,7 @@ export const ShiftHandoverPage: React.FC = () => {
             </div>
           ) : (
             <p className="rounded-[20px] border border-[#DDE8DF] p-4 text-[14px] font-medium text-[#52665D]">
-              {tr('You don’t run another shift after this one.')}
+              {current.coordinatorId === me.id ? tr('You don’t run another shift after this one.') : tr('No shift after this one')}
             </p>
           )}
         </div>
@@ -689,19 +701,18 @@ export const CoordinatorSettingsPage: React.FC = () => {
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <PushToggle />
-          {Object.entries(prefs.coordinator).map(([label, enabled]) => (
+          {prefs('coordinator').map(({ topic, label, on }) => (
             <div key={label} className="flex items-center justify-between py-4">
               <span className="text-[15px] font-semibold text-[#102D24]">{tr(label)}</span>
               <Toggle
-                checked={enabled}
-                onChange={(val) => setPref('coordinator', label, val)}
+                checked={on}
+                onChange={(val) => setPref(topic, val)}
                 label={tr(label)}
               />
             </div>
           ))}
         </div>
 
-        <NotConnected>{tr('The choices above, except browser notifications, are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.')}</NotConnected>
 
         <div className="mt-auto pt-8">
           <Button

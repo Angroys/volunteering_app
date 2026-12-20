@@ -30,6 +30,8 @@ import {
 } from './dataLocalization';
 
 const LANG_STORAGE_KEY = 'relay-language-v1';
+/** False on a browser where nobody has picked a language yet. */
+export const hasChosenLanguage = () => !!localStorage.getItem(LANG_STORAGE_KEY);
 
 export interface I18nContextValue {
   lang: Language;

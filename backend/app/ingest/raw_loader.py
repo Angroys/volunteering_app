@@ -6,6 +6,11 @@ from io import BytesIO, StringIO
 from pathlib import Path
 
 
+# Nobody reads a longer cell, and the pattern matching behind the column
+# detection takes quadratic time on one: 90,000 characters cost a minute.
+MAX_CELL = 2000
+
+
 def load_csv_bytes(data: bytes) -> list[list[str]]:
     # Excel saves "Unicode Text" as UTF-16, marked by its first two bytes.
     utf16 = ("utf-16",) if data[:2] in (b"\xff\xfe", b"\xfe\xff") else ()
@@ -24,7 +29,7 @@ def load_csv_bytes(data: bytes) -> list[list[str]]:
     except csv.Error:
         dialect = csv.excel
     reader = csv.reader(StringIO(text), dialect)
-    return [[cell.strip() for cell in row] for row in reader]
+    return [[cell.strip()[:MAX_CELL] for cell in row] for row in reader]
 
 
 def load_xlsx_bytes(data: bytes, sheet_index: int = 0) -> list[list[str]]:
@@ -34,7 +39,7 @@ def load_xlsx_bytes(data: bytes, sheet_index: int = 0) -> list[list[str]]:
         name = wb.sheetnames[sheet_index]
         ws = wb[name]
         rows = [
-            ["" if c is None else str(c) for c in row]
+            ["" if c is None else str(c)[:MAX_CELL] for c in row]
             for row in ws.iter_rows(values_only=True)
         ]
     finally:

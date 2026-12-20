@@ -11,6 +11,7 @@ import { AvailabilityEditor } from '../../components/ui/Availability';
 import { Empty } from '../../components/ui/Empty';
 import type { VolunteerRecord } from '../../data/types';
 import { api } from '../../lib/api';
+import { removeUploads, MAX_FILE, postFiles } from '../../lib/uploads';
 import { DAYS, fmtMinutes, type Slot } from '../../lib/format';
 import { shiftLine } from '../shared/staff';
 import { useApp } from '../../store/AppContext';
@@ -23,17 +24,14 @@ interface ImportSummary {
   to_review: number;
   merge_conflicts: number;
   warnings: string[];
+  /** Sign-up links queued for people with an email and no account. */
+  invited?: number;
+  mail_ready?: boolean;
 }
-
-const filesForm = (files: File[]) => {
-  const form = new FormData();
-  files.forEach((f) => form.append('files', f));
-  return form;
-};
 
 export const VolunteersListPage: React.FC = () => {
   const navigate = useNavigate();
-  const { volunteers } = useApp();
+  const { volunteers, matches, act } = useApp();
   const [filter, setFilter] = useState<'all' | 'available' | 'review'>('all');
   const [query, setQuery] = useState('');
 
@@ -83,6 +81,17 @@ export const VolunteersListPage: React.FC = () => {
             ]}
           />
         </div>
+
+        {matches.map((m) => (
+          <div key={m.imported + m.account} className="mt-4 rounded-[20px] bg-[#E3F5CE] p-4">
+            <p className="text-[14px] font-bold text-[#102D24]">{tr('{0} signed up with the email of {1} from your import', m.account_name, m.imported_name)}</p>
+            <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">{m.email}  ·  {tr('Link them only if you know it’s the same person.')}</p>
+            <Button size="sm" variant="primary" fullWidth={false} className="mt-3"
+              onClick={() => act(() => api('/organizer/matches', { body: { imported: m.imported, account: m.account } }), tr('Linked'))}>
+              {tr('Same person, link')}
+            </Button>
+          </div>
+        ))}
 
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody here.')}</p>}
@@ -180,7 +189,7 @@ const card =
 
 export const ImportCsvPage: React.FC = () => {
   const navigate = useNavigate();
-  const { activeEvent, importFiles, setImportFiles } = useApp();
+  const { activeEvent, importFiles, setImportFiles, showToast } = useApp();
 
   return (
     <PageTransition className="flex flex-col pb-8">
@@ -206,7 +215,7 @@ export const ImportCsvPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setImportFiles(importFiles.filter((x) => x !== f))}
+                onClick={() => { removeUploads([f]); setImportFiles(importFiles.filter((x) => x !== f)); }}
                 className="text-[13px] font-bold text-[#00543B] cursor-pointer"
               >
                 {tr('Remove')}
@@ -222,9 +231,14 @@ export const ImportCsvPage: React.FC = () => {
               accept=".csv,.tsv,.xlsx"
               className="sr-only"
               onChange={(e) => {
-                const picked = [...(e.target.files ?? [])];
+                const all = [...(e.target.files ?? [])];
+                const tooBig = all.find((f) => f.size > MAX_FILE);
+                if (tooBig) showToast(tr('{0} is larger than 20 MB', tooBig.name));
+                const picked = all.filter((f) => f.size <= MAX_FILE);
                 // Picking the same name again replaces the file.
-                setImportFiles([...importFiles.filter((f) => !picked.some((p) => p.name === f.name)), ...picked]);
+                const replaced = importFiles.filter((f) => picked.some((p) => p.name === f.name));
+                removeUploads(replaced);
+                setImportFiles([...importFiles.filter((f) => !replaced.includes(f)), ...picked]);
                 e.target.value = '';
               }}
             />
@@ -250,7 +264,7 @@ export const ImportCsvPage: React.FC = () => {
 
 export const ImportPreviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { activeEvent, importFiles, setImportFiles, act } = useApp();
+  const { activeEvent, importFiles, setImportFiles, act, showToast } = useApp();
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [error, setError] = useState('');
   const [consent, setConsent] = useState(false);
@@ -259,7 +273,7 @@ export const ImportPreviewPage: React.FC = () => {
   useEffect(() => {
     if (!importFiles.length) return;
     let cancelled = false;
-    api<ImportSummary>('/organizer/import/preview', { form: filesForm(importFiles) })
+    postFiles<ImportSummary>('/organizer/import/preview', importFiles)
       .then((r) => { if (!cancelled) setSummary(r); })
       .catch((e: Error) => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
@@ -269,15 +283,15 @@ export const ImportPreviewPage: React.FC = () => {
 
   const handleImport = async () => {
     setBusy(true);
-    const form = filesForm(importFiles);
-    form.append('event_id', activeEvent!.id);
-    form.append('consent', 'true');
-    const ok = await act(
-      () => api('/organizer/import', { form }),
-      tr('{0} volunteers and {1} shifts imported', summary!.volunteers, summary!.shifts)
-    );
+    let invited = 0;
+    const ok = await act(async () => {
+      const fields = { event_id: activeEvent!.id, consent: 'true' };
+      invited = (await postFiles<ImportSummary>('/organizer/import', importFiles, fields)).invited ?? 0;
+    });
     setBusy(false);
     if (!ok) return;
+    const done = tr('{0} volunteers and {1} shifts imported', summary!.volunteers, summary!.shifts);
+    showToast(invited && summary!.mail_ready ? `${done}. ${tr('Sign-up links on their way: {0}', invited)}` : done);
     navigate(summary!.to_review ? '/organizer/import/review' : '/organizer/shifts');
     setImportFiles([]);
   };
@@ -325,6 +339,14 @@ export const ImportPreviewPage: React.FC = () => {
                 <StatusBadge tone="pending">{tr('{0} with differences', summary.merge_conflicts)}</StatusBadge>
               </div>
             </div>
+
+            {summary.volunteers > 0 && (
+              <p className="mt-5 rounded-[18px] bg-[#E3F5CE] p-4 text-[13px] font-semibold text-[#102D24]">
+                {summary.mail_ready
+                  ? tr('People with an email and no account get a link to create one.')
+                  : tr('Email isn’t set up on the server yet, so sign-up links wait until it is. Links older than 7 days are not sent.')}
+              </p>
+            )}
 
             {summary.warnings.length > 0 && (
               <details className="mt-5 rounded-[18px] bg-[#F3F8F0] p-4">

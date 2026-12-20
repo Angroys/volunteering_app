@@ -32,7 +32,8 @@ export const memberTimes = (m: TeamMember) => {
   if (m.checkOut) return `${fmtTime(m.checkIn)} – ${fmtTime(m.checkOut)}  ·  ${fmtMinutes(m.minutes)}`;
   if (m.checkIn) return tr('Arrived {0}', fmtTime(m.checkIn));
   if (m.status !== 'Expected') return tr('Marked by hand');
-  return m.confirmed ? tr('Said they’re coming') : tr('Not confirmed yet');
+  const said = m.confirmed ? tr('Said they’re coming') : tr('Not confirmed yet');
+  return m.part ? `${m.part}  ·  ${said}` : said;
 };
 
 /**
@@ -59,23 +60,30 @@ export const ShiftPicker: React.FC<{ value: string }> = ({ value }) => {
   );
 };
 
-/** For when a pass can't be scanned. Hours still need the two scans. */
+type Mark = 'in' | 'out' | 'absent' | 'undo';
+
+/** For when a pass can't be scanned. Hours count from these times too. */
 export const MarkButtons: React.FC<{ member: TeamMember }> = ({ member }) => {
   const { act } = useApp();
-  if (member.status !== 'Expected') return null;
-  const mark = (status: 'present' | 'absent') =>
-    act(
-      () => api('/coordinator/mark_attendance', { body: { volunteer_id: member.id, shift_id: member.shiftId, status } }),
-      tr('{0} marked {1}', member.shortName, tr(status))
-    );
+  const [busy, setBusy] = useState(false);
+  const button = (mark: Mark, text: string, label: string, done: string, variant: 'lime' | 'outline' = 'outline') => (
+    <Button key={mark} size="sm" variant={variant} fullWidth={false} disabled={busy} aria-label={label}
+      onClick={async () => {
+        setBusy(true);
+        await act(() => api('/coordinator/mark', { body: { volunteer_id: member.id, shift_id: member.shiftId, mark } }), done);
+        setBusy(false);
+      }}>
+      {text}
+    </Button>
+  );
+  const name = member.shortName;
+  const here = member.status === 'Present' || member.status === 'Late';
   return (
     <>
-      <Button size="sm" variant="lime" fullWidth={false} aria-label={tr('Mark {0} present', member.shortName)} onClick={() => mark('present')}>
-        {tr('Here')}
-      </Button>
-      <Button size="sm" variant="outline" fullWidth={false} aria-label={tr('Mark {0} absent', member.shortName)} onClick={() => mark('absent')}>
-        {tr('Absent')}
-      </Button>
+      {member.status === 'Expected' && button('in', tr('Here'), tr('Mark {0} present', name), tr('{0} checked in', name), 'lime')}
+      {member.status === 'Expected' && button('absent', tr('Absent'), tr('Mark {0} absent', name), tr('{0} marked {1}', name, tr('absent')))}
+      {here && button('out', tr('Check out'), tr('Check out {0}', name), tr('{0} checked out', name), 'lime')}
+      {member.status !== 'Expected' && button('undo', tr('Undo'), tr('Undo for {0}', name), tr('Undone'))}
     </>
   );
 };

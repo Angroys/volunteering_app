@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { HOME } from '../../data/types';
+import { HOME, type UserRole } from '../../data/types';
 import { api } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
-import { useApp } from '../../store/AppContext';
+import { RANK, useApp } from '../../store/AppContext';
 import { AuthLayout } from './AuthLayout';
 import { tr } from '../../i18n/tr';
 
@@ -72,8 +72,17 @@ const MfaStep: React.FC = () => {
   );
 };
 
+/** The page somebody asked for before signing in, if it is one of ours and their role opens it. */
+const asked = (state: unknown, role: UserRole) => {
+  const from = (state as { from?: unknown } | null)?.from;
+  if (typeof from !== 'string') return null;
+  const area = from.match(/^\/(volunteer|coordinator|organizer|admin)(?=[/?#]|$)/)?.[1] as UserRole | undefined;
+  return area && RANK[role] >= RANK[area] ? from : null;
+};
+
 export const SignInPage: React.FC = () => {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [params] = useSearchParams();
   const confirmEmail = params.get('confirm');
   const { status, me } = useApp();
@@ -94,7 +103,7 @@ export const SignInPage: React.FC = () => {
 
   if (status === 'ready') {
     const waiting = me.role === 'volunteer' && me.accessRequest?.status === 'pending';
-    return <Navigate to={waiting ? '/pending-approval' : HOME[me.role]} replace />;
+    return <Navigate to={asked(state, me.role) ?? (waiting ? '/pending-approval' : HOME[me.role])} replace />;
   }
   if (status === 'mfa') return <AuthLayout><MfaStep /></AuthLayout>;
 

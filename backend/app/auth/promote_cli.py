@@ -64,11 +64,17 @@ def _api(path: str, *, method: str = "GET", body: dict | None = None) -> dict:
 
 
 def _find_user(email: str) -> dict:
-    page = _api(f"/admin/users?email={urllib.request.quote(email)}")
-    users = page.get("users") or []
-    if not users:
-        raise SystemExit(f"no user with email {email!r}")
-    return users[0]
+    # The API ignores unknown parameters and returns everyone, so match here.
+    # Taking the first result would hand the role to the wrong person.
+    wanted, page = email.strip().lower(), 1
+    while True:
+        users = _api(f"/admin/users?per_page=200&page={page}").get("users") or []
+        for u in users:
+            if (u.get("email") or "").lower() == wanted:
+                return u
+        if len(users) < 200:
+            raise SystemExit(f"no user with email {email!r}")
+        page += 1
 
 
 def cmd_list(_: list[str]) -> int:

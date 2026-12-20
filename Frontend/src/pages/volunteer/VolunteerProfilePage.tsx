@@ -14,8 +14,8 @@ import { tr } from '../../i18n/tr';
 
 export const VolunteerProfilePage: React.FC = () => {
   const navigate = useNavigate();
-  const { me, events, completed, myShifts, signOut } = useApp();
-  const { minutes, eventCount, items } = certificates(myShifts);
+  const { me, events, completed, myShifts, friends, friendRequests, eventsTogether, signOut } = useApp();
+  const { minutes, eventCount, items } = certificates(myShifts, eventsTogether);
   const earned = items.filter((c) => c.earned).length;
 
   return (
@@ -69,7 +69,7 @@ export const VolunteerProfilePage: React.FC = () => {
           </div>
           <div>
             <p className="font-display text-[26px] leading-none text-[#102D24]">
-              0
+              {friends.length}
             </p>
             <p className="mt-1 text-[12px] font-semibold text-[#52665D]">{tr('Friends')}</p>
           </div>
@@ -88,8 +88,8 @@ export const VolunteerProfilePage: React.FC = () => {
             {
               icon: 'group',
               title: tr('Friends'),
-              desc: tr('Invites and recommendations'),
-              badge: tr('Soon'),
+              desc: tr('Requests and events together'),
+              badge: friendRequests.length ? tr('{0} waiting', friendRequests.length) : '',
               to: '/volunteer/friends',
             },
           ].map((item) => (

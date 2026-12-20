@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { AdminViewBar } from './AdminViewBar';
 import { useApp } from '../../store/AppContext';
 import { initials } from '../../lib/format';
 import { tr, trLanguage } from '../../i18n/tr';
@@ -17,12 +18,14 @@ interface SidebarItem {
   exact?: boolean;
   dot?: boolean;
   mobileOnly?: boolean;
+  adminOnly?: boolean;
   /** When tr(label) means something else for this role. */
   local?: { en?: string; ru: string; ro: string };
 }
 
 const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
   volunteer: [
+    { label: 'Organizer Requests', icon: 'verified_user', to: '/admin', adminOnly: true },
     { label: 'Home', icon: 'home', to: '/volunteer', exact: true, match: ['/volunteer/event'] },
     { label: 'My Events', icon: 'event_available', to: '/volunteer/my-events', match: ['/volunteer/qr', '/volunteer/split-shift', '/volunteer/help'] },
     { label: 'Swap Shift', icon: 'swap_horiz', to: '/volunteer/swap-shift' },
@@ -31,6 +34,7 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
     { label: 'Certificates', icon: 'workspace_premium', to: '/volunteer/certificates' },
   ],
   organizer: [
+    { label: 'Organizer Requests', icon: 'verified_user', to: '/admin', adminOnly: true },
     { label: 'My Events', local: { ru: 'Мои события', ro: 'Evenimentele mele' }, icon: 'home', to: '/organizer', exact: true, match: ['/organizer/create-event', '/organizer/meeting-point'] },
     { label: 'Event Dashboard', icon: 'dashboard', to: '/organizer/event', match: ['/organizer/event'] },
     { label: 'Shifts', icon: 'schedule', to: '/organizer/shifts', match: ['/organizer/shift'] },
@@ -41,8 +45,10 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
     { label: 'Import CSV', icon: 'upload_file', to: '/organizer/import' },
     { label: 'Auto-assign', icon: 'auto_awesome', to: '/organizer/auto-assign' },
     { label: 'Access Requests', icon: 'how_to_reg', to: '/organizer/access-requests' },
+    { label: 'Inbox', icon: 'notifications', to: '/organizer/notifications', dot: true },
   ],
   coordinator: [
+    { label: 'Organizer Requests', icon: 'verified_user', to: '/admin', adminOnly: true },
     { label: 'Current Shift', icon: 'home', to: '/coordinator', exact: true, match: ['/coordinator/assigned-shift'] },
     { label: 'Team Attendance', icon: 'groups', to: '/coordinator/team' },
     { label: 'Shift Handover', icon: 'swap_horiz', to: '/coordinator/handover' },
@@ -52,6 +58,9 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
   ],
   admin: [
     { label: 'Organizer Requests', icon: 'verified_user', to: '/admin', match: ['/admin/request'] },
+    { label: 'Switch to volunteer', icon: 'person', to: '/volunteer' },
+    { label: 'Switch to organizer', icon: 'event', to: '/organizer' },
+    { label: 'Switch to coordinator', icon: 'badge', to: '/coordinator' },
   ],
 };
 
@@ -85,12 +94,12 @@ interface DesktopSidebarProps {
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const items = SIDEBAR_ITEMS[role];
   const profile = ROLE_PROFILE[role];
-  const { me, notifications, eventHome, signOut } = useApp();
-  const unread = notifications.some((n) => n.unread);
+  const { me, notifications, joinRequests, eventHome, signOut } = useApp();
+  const items = SIDEBAR_ITEMS[role].filter((i) => !i.adminOnly || me.role === 'admin');
   const profileHome = `/${role === 'admin' ? 'organizer' : role}`;
   const onProfile = [`${profileHome}/profile`, `${profileHome}/settings`].some((p) => pathname.startsWith(p));
+  const unread = notifications.some((n) => n.unread);
 
   const isItemActive = (item: SidebarItem) => {
     if (item.exact) {
@@ -107,7 +116,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
       <div className="mb-6 flex items-center justify-between px-2">
         <button
           type="button"
-          onClick={() => navigate(items[0].to)}
+          onClick={() => navigate(`/${role}`)}
           className="inline-flex items-baseline gap-1 cursor-pointer"
         >
           <span className="font-display font-logo text-[30px] leading-none text-[#102D24]">
@@ -119,6 +128,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
           {tr(profile.label)}
         </span>
       </div>
+
+      {me.role === 'admin' && role !== 'admin' && <AdminViewBar role={role} sidebar />}
 
       {/* Navigation Links */}
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto no-scrollbar pr-0.5">
@@ -142,7 +153,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
               )}
               <Icon name={item.icon} size={20} filled={active} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">{item.local?.[trLanguage()] ?? tr(item.label)}</span>
-              {item.dot && unread && !active && (
+              {(item.dot ? unread : item.to === '/organizer/access-requests' && joinRequests.length > 0) && !active && (
                 <span className="h-2 w-2 shrink-0 rounded-full bg-[#00543B]" />
               )}
               {item.mobileOnly && (

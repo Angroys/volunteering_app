@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { BottomNav } from './components/ui/BottomNav';
 import { AppShell } from './components/ui/AppShell';
@@ -105,7 +105,7 @@ const useRedirect = (pathname: string): string | null => {
   const id = pathname.split('/')[3];
   if (/^\/volunteer\/event\//.test(pathname) && !app.events.some((e) => e.id === id)) return '/volunteer';
   if (/^\/volunteer\/qr\//.test(pathname) && !app.myShifts.some((m) => m.shift.id === id)) return '/volunteer/my-events';
-  if (/^\/volunteer\/(split-shift|help)$/.test(pathname) && !app.upcoming.length) return '/volunteer/my-events';
+  if (/^\/volunteer\/help$/.test(pathname) && !app.upcoming.length) return '/volunteer/my-events';
   if (/^\/organizer\/event\//.test(pathname) && !app.events.some((e) => e.id === id)) return '/organizer';
   if (/^\/organizer\/(shifts?|import|auto-assign|attendance|schedule|coordinators|scan|event)(\/|$)/.test(pathname) && !app.activeEvent) return '/organizer';
   if (/^\/organizer\/shift\//.test(pathname) && id !== 'new' && !app.shifts.some((s) => s.id === id)) return '/organizer/shifts';
@@ -147,9 +147,16 @@ const getBottomNavRole = (
 
 const AnimatedRoutes: React.FC = () => {
   const location = useLocation();
-  const { toastMessage, status, errorMessage, refresh, signOut } = useApp();
+  const navigate = useNavigate();
+  const { toastMessage, status, errorMessage, refresh, signOut, leftOnPurpose } = useApp();
   const redirect = useRedirect(location.pathname);
   const bottomNavRole = getBottomNavRole(location.pathname);
+
+  // Signing out, also from the admin code step, forgets the page that was asked for.
+  const forget = leftOnPurpose && location.pathname === '/login' && !!location.state?.from;
+  useEffect(() => {
+    if (forget) navigate('/login', { replace: true, state: null });
+  }, [forget, navigate]);
 
   if (!PUBLIC.test(location.pathname) || location.pathname === '/login') {
     if (status === 'loading') {
@@ -166,7 +173,11 @@ const AnimatedRoutes: React.FC = () => {
       );
     }
   }
-  if (redirect) return <Navigate to={redirect} replace />;
+  if (redirect) {
+    // Opened from a notification or a link while signed out: SignInPage goes back there.
+    const from = redirect === '/login' && !leftOnPurpose ? location.pathname + location.search + location.hash : undefined;
+    return <Navigate to={redirect} replace state={from && { from }} />;
+  }
 
   return (
     <>
@@ -226,6 +237,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/organizer/access-requests" element={<AccessRequestsPage />} />
           <Route path="/organizer/confirm/:type" element={<OrgConfirmationPage />} />
           <Route path="/organizer/scan" element={<ScanQrFlowPage role="organizer" />} />
+          <Route path="/organizer/notifications" element={<NotificationsPage />} />
           <Route path="/organizer/settings" element={<OrgSettingsPage />} />
 
           {/* Public Guest Schedule */}

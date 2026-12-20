@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { DesktopSidebar, type ShellRole } from './DesktopSidebar';
+import { AdminViewBar } from './AdminViewBar';
 import { useApp } from '../../store/AppContext';
 
 interface AppShellProps {
@@ -17,7 +18,7 @@ const getShellRole = (pathname: string): ShellRole | null => {
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const { pathname } = useLocation();
-  const { status } = useApp();
+  const { status, me } = useApp();
   const shellRole = status === 'ready' ? getShellRole(pathname) : null;
 
   if (!shellRole) {
@@ -35,6 +36,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     <div className="min-h-[100dvh] w-full bg-white md:flex md:bg-[#F3F8F0]/60">
       <DesktopSidebar role={shellRole} />
       <div className="relative mx-auto min-h-[100dvh] w-full max-w-[430px] bg-white overflow-x-clip md:mx-0 md:max-w-none md:flex-1 md:min-w-0 md:bg-transparent">
+        {me.role === 'admin' && shellRole !== 'admin' && <AdminViewBar role={shellRole} />}
         {children}
       </div>
     </div>

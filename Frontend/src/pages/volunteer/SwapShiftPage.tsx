@@ -19,9 +19,11 @@ const label = (s: ShiftItem) => `${s.role}, ${s.eventTitle} · ${s.date} ${s.sta
 export const SwapShiftPage: React.FC = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { shifts, upcoming, swaps, act } = useApp();
-  const mine = upcoming.filter((m) => !m.checkIn && !started(m.shift)).map((m) => m.shift);
-  const targets = shifts.filter((s) => !started(s) && s.registered > 0 && !upcoming.some((m) => m.shift.id === s.id));
+  const { shifts, myShifts, upcoming, swaps, act } = useApp();
+  // A shared spot can't be traded, the server refuses it.
+  const mine = upcoming.filter((m) => !m.checkIn && !m.part && !started(m.shift)).map((m) => m.shift);
+  // Only events an organizer already let me onto.
+  const targets = shifts.filter((s) => myShifts.some((m) => m.shift.eventId === s.eventId) && !started(s) && s.registered > 0 && !upcoming.some((m) => m.shift.id === s.id));
 
   const [mode, setMode] = useState<'direct' | 'open'>('direct');
   const [fromId, setFromId] = useState(params.get('shift') ?? '');
@@ -104,7 +106,7 @@ export const SwapShiftPage: React.FC = () => {
             {!from ? (
               <Empty title={tr('No shift to swap')}>{tr('You can swap a shift until it starts.')}</Empty>
             ) : !to ? (
-              <Empty title={tr('Nobody to swap with yet')}>{tr('No other upcoming shift has people on it.')}</Empty>
+              <Empty title={tr('Nobody to swap with yet')}>{tr('No other upcoming shift on your events has people on it.')}</Empty>
             ) : (
               <>
                 <SegmentedControl layoutId="swap-mode-switch" value={mode} onChange={setMode} activeColor="ink"

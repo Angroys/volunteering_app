@@ -1,31 +1,3 @@
-export function isPushSupported(): boolean {
-  return typeof window !== 'undefined' && 'Notification' in window;
-}
-
-export function getPushPermission(): NotificationPermission | 'unsupported' {
-  if (!isPushSupported()) return 'unsupported';
-  return Notification.permission;
-}
-
-export async function requestPushPermission(): Promise<NotificationPermission | 'unsupported'> {
-  if (!isPushSupported()) return 'unsupported';
-  try {
-    return await Notification.requestPermission();
-  } catch {
-    return 'denied';
-  }
-}
-
-export function dispatchBrowserNotification(title: string, body: string): boolean {
-  if (!isPushSupported() || Notification.permission !== 'granted') return false;
-  try {
-    new Notification(title, { body, icon: '/images/valea-morilor.png' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function downloadJsonFile(filename: string, data: unknown): void {
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });

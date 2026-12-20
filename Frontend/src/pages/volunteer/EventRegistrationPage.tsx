@@ -12,7 +12,7 @@ export const EventRegistrationPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { events, me, act } = useApp();
+  const { events, me, act, myShifts, showToast } = useApp();
   const [busy, setBusy] = useState(false);
   const ev = events.find((e) => e.id === id)!;
   const shift = ev.shifts.find((s) => s.id === params.get('shift'));
@@ -20,13 +20,18 @@ export const EventRegistrationPage: React.FC = () => {
 
   const handleConfirm = async () => {
     setBusy(true);
-    const ok = await act(
-      () => api(`/me/shifts/${shift.id}`, { method: 'POST' }),
-      tr('Shift registered! Your QR pass is ready.')
-    );
+    let status = '';
+    const ok = await act(async () => {
+      status = (await api<{ status: string }>(`/me/shifts/${shift.id}`, { method: 'POST' })).status;
+    });
     setBusy(false);
-    if (ok) navigate('/volunteer/my-events');
+    if (!ok) return;
+    showToast(status === 'joined' ? tr('Shift registered! Your QR pass is ready.') : tr('Request sent. The organizer will answer soon.'));
+    navigate('/volunteer/my-events');
   };
+
+  // The organizer approves a person once per event.
+  const approved = myShifts.some((m) => m.shift.eventId === ev.id);
 
   const rows = [
     { label: tr('Date and time'), value: `${shift.date}   ·   ${shift.startTime} – ${shift.endTime}` },
@@ -60,15 +65,15 @@ export const EventRegistrationPage: React.FC = () => {
         </div>
 
         <div className="mt-5 flex items-center gap-3 rounded-[18px] bg-[#E3F5CE] px-4 py-3.5 text-[#102D24]">
-          <Icon name="qr_code_2" size={24} className="shrink-0 text-[#00543B]" />
+          <Icon name={approved ? 'qr_code_2' : 'how_to_reg'} size={24} className="shrink-0 text-[#00543B]" />
           <p className="text-[13px] font-semibold leading-snug">
-            {tr('Your QR pass will appear in My Events.')}
+            {approved ? tr('Your QR pass will appear in My Events.') : tr('The organizer approves who joins this event. You’ll get a notification when they answer.')}
           </p>
         </div>
 
         <div className="mt-auto pt-8">
           <Button variant="primary" disabled={busy} onClick={handleConfirm}>
-            {tr('Confirm registration')}
+            {approved ? tr('Confirm registration') : tr('Ask to join')}
           </Button>
         </div>
       </main>

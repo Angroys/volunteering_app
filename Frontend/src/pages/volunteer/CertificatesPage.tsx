@@ -11,7 +11,7 @@ import type { MyAssignment } from '../../data/types';
 import { useApp } from '../../store/AppContext';
 import { tr, trLanguage } from '../../i18n/tr';
 
-export const certificates = (myShifts: MyAssignment[]) => {
+export const certificates = (myShifts: MyAssignment[], together: number) => {
   const done = myShifts.filter((m) => m.checkOut);
   const minutes = done.reduce((n, m) => n + m.minutes, 0);
   const eventCount = new Set(done.map((m) => m.shift.eventId)).size;
@@ -26,13 +26,20 @@ export const certificates = (myShifts: MyAssignment[]) => {
     id: 'e3', title: tr('3 completed events'), subtitle: tr('{0} attended', eventCount),
     earned: eventCount >= 3, progressPct: Math.min(100, (eventCount / 3) * 100),
   };
-  return { minutes, eventCount, items: [hours(10), events, hours(25)] };
+  const friends = (goal: number) => ({
+    id: `f${goal}`,
+    title: goal === 1 ? tr('1 event with a friend') : tr('{0} events with friends', goal),
+    subtitle: together >= goal ? tr('You went together') : tr('{0} of {1} so far', together, goal),
+    earned: together >= goal,
+    progressPct: Math.min(100, (together / goal) * 100),
+  });
+  return { minutes, eventCount, items: [hours(10), events, hours(25), ...[1, 5, 10, 25].map(friends)] };
 };
 
 export const CertificatesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { me, myShifts } = useApp();
-  const { minutes, eventCount, items } = certificates(myShifts);
+  const { me, myShifts, eventsTogether } = useApp();
+  const { minutes, eventCount, items } = certificates(myShifts, eventsTogether);
   const [certModal, setCertModal] = useState(false);
 
   return (
@@ -45,7 +52,7 @@ export const CertificatesPage: React.FC = () => {
           {tr('ACHIEVEMENTS')}
         </h1>
         <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-          {tr('Based on completed events and QR scans.')}
+          {tr('Based on completed events and QR scans. An event with friends counts when you both checked in.')}
         </p>
 
         <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">

@@ -176,7 +176,7 @@ def _upsert_assignments(cur, result: AdapterResult) -> int:
       join public.volunteers v on v.dedupe_key = %(volunteer_key)s
      where s.dedupe_key = %(shift_key)s
        and (s.max_headcount is null or s.max_headcount >
-            (select count(*) from public.assignments a where a.shift_id = s.id))
+            (select count(*) from public.assignments a where a.shift_id = s.id and a.split_with is null))
     on conflict do nothing
     """
     n = 0

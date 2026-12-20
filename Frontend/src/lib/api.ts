@@ -12,20 +12,23 @@ interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   form?: FormData;
+  /** Bytes, sent as they are. */
+  raw?: Blob;
 }
 
-async function request(path: string, { method, body, form }: Options = {}): Promise<Response> {
+async function request(path: string, { method, body, form, raw }: Options = {}): Promise<Response> {
   const { data } = await supabase.auth.getSession();
   const headers: Record<string, string> = {};
   if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (raw) headers['Content-Type'] = 'application/octet-stream';
 
   let res: Response;
   try {
     res = await fetch(BASE + path, {
       method: method ?? (body !== undefined || form ? 'POST' : 'GET'),
       headers,
-      body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
+      body: raw ?? form ?? (body !== undefined ? JSON.stringify(body) : undefined),
     });
   } catch {
     throw new ApiError(0, 'Can’t reach the server');

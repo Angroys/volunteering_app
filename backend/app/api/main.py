@@ -13,12 +13,12 @@ from typing import Annotated, Any, Iterator, Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from app.auth.jwt_verify import Caller, verify_jwt
 from app.db.writer import write_adapter_result
@@ -26,9 +26,12 @@ from app.ingest._text import fold
 from app.ingest.models import AdapterResult
 from app.ingest.parsers.phone import parse_phone
 from app.ingest.pipeline import ingest_many
+from app.notify import mail, push
+from app.notify.text import translate
 
 TZ = "Europe/Chisinau"
-MAX_UPLOAD = 5 * 1024 * 1024
+MAX_UPLOAD = 20 * 1024 * 1024
+MAX_PART = 4 * 1024 * 1024  # Vercel refuses bodies over 4.5 MB
 MAX_IMAGE = 2 * 1024 * 1024
 
 
@@ -139,6 +142,30 @@ def public_event(slug: str) -> dict[str, Any]:
     return ev
 
 
+@app.get("/public/push_key")
+def push_key() -> dict[str, str]:
+    if not push.configured():
+        raise HTTPException(404, "push notifications are not set up on this server")
+    return {"key": os.environ["VAPID_PUBLIC_KEY"]}
+
+
+@app.post("/internal/push", include_in_schema=False)
+def deliver(x_push_secret: Annotated[str, Header()] = "") -> dict[str, Any]:
+    """Called by the database (kick_push) when someone has something waiting."""
+    expected = os.environ.get("PUSH_SECRET", "")
+    if not expected or not secrets.compare_digest(x_push_secret.encode(), expected.encode()):
+        raise HTTPException(404, "Not Found")
+    return {"push": push.send_waiting(_db_url()), "mail": mail.send_waiting(_db_url())}
+
+
+@app.get("/public/invites/{token}")
+def read_invite(token: str) -> dict[str, str]:
+    rows = _all(None, "select * from public.read_invite(%s)", (token,))
+    if not rows:
+        raise HTTPException(404, "this invite link is no longer valid")
+    return rows[0]
+
+
 @app.get("/public/images/{image_id}")
 def event_image(image_id: UUID) -> Response:
     rows = _all(None, "select * from public.event_image(%s)", (image_id,))
@@ -196,6 +223,35 @@ class SwapAnswerIn(BaseModel):
     accept: bool
 
 
+Lang = Literal["en", "ru", "ro"]
+
+
+class SettingsIn(BaseModel):
+    lang: Lang | None = None
+    notify_off: list[Annotated[str, Field(max_length=30)]] | None = Field(None, max_length=20)
+    share_events: bool | None = None
+
+
+class PushIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushOffIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+class FriendIn(BaseModel):
+    who: str = Field(min_length=1, max_length=200)
+
+
+class SplitIn(BaseModel):
+    shift_id: UUID
+    partner: UUID
+    handover_at: datetime
+
+
 @app.get("/me")
 def me(c: Signed) -> dict[str, Any]:
     with connect(c) as conn:
@@ -204,9 +260,11 @@ def me(c: Signed) -> dict[str, Any]:
         request = conn.execute(
             "select role, status, organization from public.access_requests where user_id = auth.uid()"
         ).fetchone()
+        settings = conn.execute("select public.my_settings() as s").fetchone()["s"]
     if profile is None:
         raise HTTPException(410, "this account was deleted")
-    return {"self": profile, "role": c.role, "email": c.email, "access_request": request}
+    return {"self": profile, "role": c.role, "email": c.email, "access_request": request,
+            "settings": settings}
 
 
 @app.get("/schedule")
@@ -217,13 +275,23 @@ def schedule(c: Signed) -> dict[str, Any]:
 @app.get("/me/assignments")
 def my_assignments(c: Signed) -> dict[str, Any]:
     return {"assignments": _all(c, """
-        select shift_id, status, confirmed_at, checked_in_at, checked_out_at, minutes_worked
+        select shift_id, status, confirmed_at, checked_in_at, checked_out_at, minutes_worked, covers_from, covers_to
           from public.assignments where volunteer_id = public.my_volunteer_id()""")}
 
 
 @app.post("/me/shifts/{shift_id}")
 def register(shift_id: UUID, c: Signed) -> dict[str, str]:
-    _all(c, "select public.register_for_shift(%s)", (shift_id,))
+    return {"status": _scalar(c, "select public.register_for_shift(%s)", (shift_id,))}  # joined | requested
+
+
+@app.get("/me/requests")
+def my_join_requests(c: Signed) -> dict[str, Any]:
+    return {"joins": _all(c, "select * from public.my_join_requests()")}
+
+
+@app.delete("/me/requests/{shift_id}")
+def cancel_join(shift_id: UUID, c: Signed) -> dict[str, str]:
+    _all(c, "select public.cancel_join(%s)", (shift_id,))
     return {"status": "ok"}
 
 
@@ -239,12 +307,15 @@ def me_qr(c: Signed, ttl: int = 120) -> dict[str, str]:
 
 
 @app.get("/me/notifications")
-def my_notifications(c: Signed) -> dict[str, Any]:
-    return {"notifications": _all(c, """
+def my_notifications(c: Signed, lang: Lang = "en") -> dict[str, Any]:
+    rows = _all(c, """
         select id, kind, title, body, shift_id, send_at, read_at
           from public.notifications
-         where volunteer_id = public.my_volunteer_id() and send_at <= now()
-         order by send_at desc limit 50""")}
+         where volunteer_id = public.my_volunteer_id() and send_at <= now() and not muted
+         order by send_at desc limit 50""")
+    for row in rows:
+        row["title"], row["body"] = translate(row["kind"], row["title"], row["body"], lang)
+    return {"notifications": rows}
 
 
 @app.post("/me/notifications/read")
@@ -253,6 +324,77 @@ def read_notifications(c: Signed) -> dict[str, str]:
         conn.execute("""update public.notifications set read_at = now()
                          where volunteer_id = public.my_volunteer_id()
                            and read_at is null and send_at <= now()""")
+    return {"status": "ok"}
+
+
+@app.put("/me/settings")
+def update_settings(body: SettingsIn, c: Signed) -> dict[str, str]:
+    _all(c, "select public.update_my_settings(%s, %s, %s)", (body.lang, body.notify_off, body.share_events))
+    return {"status": "ok"}
+
+
+@app.post("/me/push")
+def push_on(body: PushIn, c: Signed) -> dict[str, str]:
+    _all(c, "select public.save_push(%s, %s, %s)", (body.endpoint, body.p256dh, body.auth))
+    return {"status": "ok"}
+
+
+@app.post("/me/push/off")
+def push_off(body: PushOffIn, c: Signed) -> dict[str, str]:
+    _all(c, "select public.remove_push(%s)", (body.endpoint,))
+    return {"status": "ok"}
+
+
+@app.get("/me/friends")
+def my_friends(c: Signed) -> dict[str, Any]:
+    with connect(c) as conn:
+        return {"friends": conn.execute("select * from public.my_friends()").fetchall(),
+                "events_together": conn.execute("select public.events_with_friends() as n").fetchone()["n"]}
+
+
+@app.post("/me/friends")
+def add_friend(body: FriendIn, c: Signed) -> dict[str, str]:
+    _all(c, "select public.request_friend(%s)", (body.who,))
+    return {"status": "ok"}
+
+
+@app.post("/me/friends/{friend_id}")
+def answer_friend(friend_id: UUID, body: SwapAnswerIn, c: Signed) -> dict[str, str]:
+    _all(c, "select public.answer_friend(%s, %s)", (friend_id, body.accept))
+    return {"status": "ok"}
+
+
+@app.delete("/me/friends/{friend_id}")
+def remove_friend(friend_id: UUID, c: Signed) -> dict[str, str]:
+    _all(c, "select public.remove_friend(%s)", (friend_id,))
+    return {"status": "ok"}
+
+
+@app.get("/me/splits")
+def my_splits(c: Signed) -> dict[str, Any]:
+    return {"splits": _all(c, "select * from public.my_splits()")}
+
+
+@app.get("/shifts/{shift_id}/split_partners")
+def split_partners(shift_id: UUID, c: Signed) -> dict[str, Any]:
+    return {"partners": _all(c, "select * from public.split_partners(%s)", (shift_id,))}
+
+
+@app.post("/me/splits")
+def request_split(body: SplitIn, c: Signed) -> dict[str, Any]:
+    return {"id": _scalar(c, "select public.request_split(%s, %s, %s)",
+                          (body.shift_id, body.partner, body.handover_at))}
+
+
+@app.post("/me/splits/{split_id}")
+def answer_split(split_id: UUID, body: SwapAnswerIn, c: Signed) -> dict[str, str]:
+    _all(c, "select public.answer_split(%s, %s)", (split_id, body.accept))
+    return {"status": "ok"}
+
+
+@app.delete("/me/splits/{split_id}")
+def cancel_split(split_id: UUID, c: Signed) -> dict[str, str]:
+    _all(c, "select public.cancel_split(%s)", (split_id,))
     return {"status": "ok"}
 
 
@@ -349,6 +491,12 @@ class MarkIn(BaseModel):
     status: Literal["planned", "present", "late", "absent"]
 
 
+class HandIn(BaseModel):
+    volunteer_id: UUID
+    shift_id: UUID
+    mark: Literal["in", "out", "absent", "undo"]
+
+
 class AnnounceIn(BaseModel):
     title: str
     body: str | None = None
@@ -377,7 +525,7 @@ def roster(c: Coordinator) -> dict[str, Any]:
     """Everyone on the caller's shifts. RLS narrows it to own shifts for coordinators."""
     return {"roster": _all(c, """
         select a.shift_id, a.volunteer_id, v.first_name, v.last_name, a.status,
-               a.confirmed_at, a.checked_in_at, a.checked_out_at, a.minutes_worked
+               a.confirmed_at, a.checked_in_at, a.checked_out_at, a.minutes_worked, a.covers_from, a.covers_to
           from public.assignments a
           join public.volunteers_coordinator v on v.id = a.volunteer_id
          where public.can_manage_shift(a.shift_id)
@@ -435,6 +583,12 @@ def coord_mark(body: MarkIn, c: Coordinator) -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.post("/coordinator/mark")
+def coord_mark_by_hand(body: HandIn, c: Coordinator) -> dict[str, str]:
+    _all(c, "select public.mark_by_hand(%s, %s, %s)", (body.volunteer_id, body.shift_id, body.mark))
+    return {"status": "ok"}
+
+
 @app.post("/coordinator/announce")
 def coord_announce(body: AnnounceIn, c: Coordinator) -> dict[str, int]:
     return {"notified": _scalar(c, "select public.announce(%s, %s, %s, %s)",
@@ -470,6 +624,8 @@ class EventIn(BaseModel):
     min_age: int | None = None
     map_x: float = Field(46, ge=0, le=100)
     map_y: float = Field(52, ge=0, le=100)
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
 
 
 class ShiftIn(BaseModel):
@@ -518,10 +674,10 @@ def create_event(body: EventIn, c: Organizer) -> dict[str, Any]:
         _name_is_free(conn, args["name"])
         return conn.execute(f"""
             insert into public.events(slug, name, description, starts_at, ends_at, street, landmark,
-                                      address, image, min_age, map_x, map_y, owner_user_id)
+                                      address, image, min_age, map_x, map_y, lat, lng, owner_user_id)
             values (%(slug)s, %(name)s, %(description)s, %(starts_at)s::timestamp at time zone '{TZ}',
                     %(ends_at)s::timestamp at time zone '{TZ}', %(street)s, %(landmark)s,
-                    %(address)s, %(image)s, %(min_age)s, %(map_x)s, %(map_y)s, auth.uid())
+                    %(address)s, %(image)s, %(min_age)s, %(map_x)s, %(map_y)s, %(lat)s, %(lng)s, auth.uid())
             returning id, slug""", args).fetchone()
 
 
@@ -535,7 +691,8 @@ def update_event(event_id: UUID, body: EventIn, c: Organizer) -> dict[str, Any]:
                    starts_at = %(starts_at)s::timestamp at time zone '{TZ}',
                    ends_at = %(ends_at)s::timestamp at time zone '{TZ}',
                    street = %(street)s, landmark = %(landmark)s, address = %(address)s, image = %(image)s,
-                   min_age = %(min_age)s, map_x = %(map_x)s, map_y = %(map_y)s
+                   min_age = %(min_age)s, map_x = %(map_x)s, map_y = %(map_y)s,
+                   lat = %(lat)s, lng = %(lng)s
              where id = %(id)s returning id, slug""", args).fetchone()
         if row is None:
             raise HTTPException(404, "event not found")
@@ -640,6 +797,33 @@ def set_availability(volunteer_id: UUID, body: list[SlotIn], c: Organizer) -> di
     return {"status": "ok"}
 
 
+@app.get("/organizer/joins")
+def waiting_joins(c: Organizer) -> dict[str, Any]:
+    return {"waiting": _all(c, "select * from public.waiting_joins()")}
+
+
+@app.post("/organizer/joins/{request_id}")
+def review_join(request_id: UUID, body: ReviewIn, c: Organizer) -> dict[str, str]:
+    _all(c, "select public.review_join(%s, %s)", (request_id, body.approve))
+    return {"status": "ok"}
+
+
+class LinkIn(BaseModel):
+    imported: UUID
+    account: UUID
+
+
+@app.get("/organizer/matches")
+def import_matches(c: Organizer) -> dict[str, Any]:
+    return {"matches": _all(c, "select * from public.import_matches()")}
+
+
+@app.post("/organizer/matches")
+def link_import(body: LinkIn, c: Organizer) -> dict[str, str]:
+    _all(c, "select public.link_import(%s, %s)", (body.imported, body.account))
+    return {"status": "ok"}
+
+
 @app.get("/organizer/coordinators")
 def coordinators(c: Organizer) -> dict[str, Any]:
     return {"coordinators": _all(c, """
@@ -658,13 +842,52 @@ def org_assign(body: AssignIn, c: Organizer) -> dict[str, Any]:
     return {"assigned": rows, "count": len(rows)}
 
 
-def _parse_uploads(files: list[UploadFile]) -> tuple[AdapterResult, dict[str, Any]]:
-    uploads = []
-    for f in files:
-        data = f.file.read(MAX_UPLOAD + 1)
-        if len(data) > MAX_UPLOAD:
-            raise HTTPException(413, f"{f.filename} is larger than 5 MB")
-        uploads.append((f.filename or "upload.csv", data))
+class UploadRef(BaseModel):
+    """A file sent in parts beforehand, see put_part."""
+    id: UUID
+    name: str = Field(max_length=200)
+
+
+@app.put("/organizer/uploads/{upload_id}/{part}")
+def put_part(upload_id: UUID, part: int, c: Organizer,
+             data: Annotated[bytes, Body(media_type="application/octet-stream")]) -> dict[str, str]:
+    if not 0 < len(data) <= MAX_PART:
+        raise HTTPException(413, "each part must be 4 MB or less")
+    with connect(c) as conn:
+        # Sent again after a dropped connection: the new bytes replace the old.
+        # Row security refuses a part that belongs to someone else.
+        conn.execute("""insert into public.upload_parts(upload, part, owner, data) values (%s, %s, auth.uid(), %s)
+                        on conflict (upload, part) do update set data = excluded.data, created_at = now()""",
+                     (upload_id, part, data))
+    return {"status": "ok"}
+
+
+@app.delete("/organizer/uploads/{upload_id}")
+def drop_upload(upload_id: UUID, c: Organizer) -> dict[str, str]:
+    """A file that was removed or cancelled. Its parts hold personal data."""
+    with connect(c) as conn:
+        conn.execute("delete from public.upload_parts where upload = %s and owner = auth.uid()", (upload_id,))
+    return {"status": "ok"}
+
+
+def _parse_refs(uploads: str) -> list[UploadRef]:
+    try:
+        return TypeAdapter(list[UploadRef]).validate_json(uploads)
+    except ValidationError:
+        raise HTTPException(422, "check the uploaded files")
+
+
+def _parse_uploads(c: Caller, files: list[UploadFile], refs: list[UploadRef]) -> tuple[AdapterResult, dict[str, Any]]:
+    uploads = [(f.filename or "upload.csv", f.file.read(MAX_UPLOAD + 1)) for f in files]
+    for ref in refs:
+        data = _scalar(c, "select string_agg(data, ''::bytea order by part) from public.upload_parts where upload = %s", (ref.id,))
+        if not data:
+            raise HTTPException(410, "the uploaded file expired, choose it again")
+        uploads.append((ref.name, bytes(data)))
+    if not uploads:
+        raise HTTPException(422, "choose a file first")
+    if any(len(data) > MAX_UPLOAD for _, data in uploads):
+        raise HTTPException(413, "each file must be 20 MB or smaller")
     r = ingest_many(uploads)
     merges = [w for w in r.warnings if w.kind.startswith("merge")]
     people = Counter(a.shift_key for a in r.assignments)
@@ -681,20 +904,26 @@ def _parse_uploads(files: list[UploadFile]) -> tuple[AdapterResult, dict[str, An
 
 
 @app.post("/organizer/import/preview")
-def import_preview(c: Organizer, files: Annotated[list[UploadFile], File()]) -> dict[str, Any]:
-    return _parse_uploads(files)[1]
+def import_preview(
+    c: Organizer,
+    files: Annotated[list[UploadFile], File()] = [],
+    uploads: Annotated[str, Form()] = "[]",
+) -> dict[str, Any]:
+    return _parse_uploads(c, files, _parse_refs(uploads))[1] | {"mail_ready": mail.configured()}
 
 
 @app.post("/organizer/import")
 def import_commit(
     c: Organizer,
-    files: Annotated[list[UploadFile], File()],
     event_id: Annotated[UUID, Form()],
+    files: Annotated[list[UploadFile], File()] = [],
+    uploads: Annotated[str, Form()] = "[]",
     consent: Annotated[bool, Form()] = False,
 ) -> dict[str, Any]:
     if not consent:
         raise HTTPException(422, "confirm that these people agreed to share their data")
-    r, summary = _parse_uploads(files)
+    refs = _parse_refs(uploads)
+    r, summary = _parse_uploads(c, files, refs)
     if not r.volunteers and not r.shifts:
         raise HTTPException(422, "no volunteers or shifts found in these files")
 
@@ -705,7 +934,7 @@ def import_commit(
         # People who already have a record under another key (signed up in the
         # app, for example) keep it instead of getting a second one.
         known = {row["email"]: row["dedupe_key"] for row in conn.execute(
-            "select lower(email) as email, dedupe_key from public.volunteers_organizer where email is not null")}
+            "select email, dedupe_key from public.known_emails()")}
     if ev is None:
         raise HTTPException(404, "event not found")
 
@@ -728,6 +957,11 @@ def import_commit(
         a.volunteer_key = rekey.get(a.volunteer_key, a.volunteer_key)
 
     write_adapter_result(r, consent_given=True, actor_claims=c.raw_claims, event_id=str(ev["id"]))
+    with connect(c) as conn:
+        conn.execute("delete from public.upload_parts where upload = any(%s)", ([ref.id for ref in refs],))
+        summary["invited"] = conn.execute("select public.queue_account_invites(%s) as n",
+                                          ([v.key for v in r.volunteers],)).fetchone()["n"]
+    summary["mail_ready"] = mail.configured()
     return summary
 
 

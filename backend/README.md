@@ -156,7 +156,7 @@ backend/
 
 ```
 TGV_INGEST_LLM=1                           # turn on the LLM fallback
-TGV_INGEST_LLM_URL=http://localhost:8800/v1
+TGV_INGEST_LLM_URL=https://<llm-host>/v1
 TGV_INGEST_LLM_MODEL=MiniCPM5-15B-A2.5B
 TGV_INGEST_LLM_API_KEY=sk-local
 ```

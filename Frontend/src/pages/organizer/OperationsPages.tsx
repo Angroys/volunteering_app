@@ -7,11 +7,11 @@ import { Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
-import { Empty, NotConnected } from '../../components/ui/Empty';
-import type { EventItem, ShiftItem } from '../../data/types';
+import { Empty } from '../../components/ui/Empty';
+import type { EventItem, JoinRequest, ShiftItem } from '../../data/types';
 import { api, apiText } from '../../lib/api';
 import { fmtDate, fmtMinutes, initials } from '../../lib/format';
-import { coverage, MarkButtons, memberTimes, memberTone, ReplacementPage } from '../shared/staff';
+import { coverage, MarkButtons, memberTimes, memberTone, ReplacementPage, shiftLine } from '../shared/staff';
 import { AccountActions, PushToggle } from '../shared/account';
 import { toShift, useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
@@ -307,8 +307,8 @@ export const PublicGuestSchedulePage: React.FC = () => {
 
 export const OrganizerProfilePage: React.FC = () => {
   const navigate = useNavigate();
-  const { me, accessRequests, signOut } = useApp();
-  const pendingCount = accessRequests.filter((r) => r.status === 'Pending' && (r.role === 'coordinator' || me.role === 'admin')).length;
+  const { me, accessRequests, joinRequests, signOut } = useApp();
+  const pendingCount = joinRequests.length + accessRequests.filter((r) => r.status === 'Pending' && (r.role === 'coordinator' || me.role === 'admin')).length;
 
   return (
     <PageTransition className="pb-28 md:pb-12">
@@ -344,7 +344,7 @@ export const OrganizerProfilePage: React.FC = () => {
             {
               icon: 'how_to_reg',
               title: tr('Access requests'),
-              desc: tr('Coordinators waiting for approval'),
+              desc: tr('People waiting for approval'),
               badge: pendingCount > 0 ? String(pendingCount) : undefined,
               to: '/organizer/access-requests',
             },
@@ -412,9 +412,11 @@ export const OrganizerProfilePage: React.FC = () => {
 
 export const AccessRequestsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { me, accessRequests, act } = useApp();
+  const { me, accessRequests, joinRequests, act } = useApp();
   // Organizer requests are for a platform admin to decide.
   const requests = accessRequests.filter((r) => r.role === 'coordinator' || me.role === 'admin');
+  const letIn = (j: JoinRequest, approve: boolean) =>
+    act(() => api(`/organizer/joins/${j.id}`, { body: { approve } }), approve ? tr('{0} is on the shift', j.name) : tr('Request declined'));
   const decide = async (id: string, approve: boolean) => {
     const ok = await act(() => api(`/staff/access_requests/${id}`, { body: { approve } }));
     if (ok) navigate(`/organizer/confirm/${approve ? 'approved' : 'declined'}`);
@@ -431,7 +433,27 @@ export const AccessRequestsPage: React.FC = () => {
           {tr('Check who they are before you approve')}
         </p>
 
-        <div className="mt-6 flex flex-col gap-3">
+        <h2 className="font-display mt-6 text-[18px] leading-none text-[#52665D]">{tr('TO JOIN AN EVENT')}</h2>
+        <p className="mt-1 text-[12px] font-medium text-[#52665D]">
+          {tr('You approve someone once per event. Emails are as typed at sign-up, nobody checked them.')}
+        </p>
+        <div className="mt-3 flex flex-col gap-3">
+          {joinRequests.length === 0 && <p className="text-[13px] font-medium text-[#52665D]">{tr('Nobody is waiting.')}</p>}
+          {joinRequests.map((j) => (
+            <div key={j.id} data-testid="join-request" className="rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
+              <p className="text-[16px] font-bold text-[#102D24]">{j.name}{j.age ? `, ${j.age}` : ''}</p>
+              <p className="text-[13px] font-semibold text-[#00543B]">{j.shift.eventTitle}  ·  {shiftLine(j.shift)}</p>
+              <p className="text-[13px] font-medium text-[#52665D]">{j.email}  ·  {j.asked}</p>
+              <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+                <Button size="sm" variant="primary" onClick={() => letIn(j, true)}>{tr('Approve')}</Button>
+                <Button size="sm" variant="outline" onClick={() => letIn(j, false)}>{tr('Decline')}</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <h2 className="font-display mt-8 text-[18px] leading-none text-[#52665D]">{tr('TO WORK AS STAFF')}</h2>
+        <div className="mt-3 flex flex-col gap-3">
           {requests.length === 0 && <Empty icon="inbox" title={tr('No requests yet')} />}
           {requests.map((req) => (
             <div
@@ -670,19 +692,18 @@ export const OrgSettingsPage: React.FC = () => {
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <PushToggle />
-          {Object.entries(prefs.organizer).map(([label, enabled]) => (
+          {prefs('organizer').map(({ topic, label, on }) => (
             <div key={label} className="flex items-center justify-between py-4">
               <span className="text-[15px] font-semibold text-[#102D24]">{tr(label)}</span>
               <Toggle
-                checked={enabled}
-                onChange={(val) => setPref('organizer', label, val)}
+                checked={on}
+                onChange={(val) => setPref(topic, val)}
                 label={tr(label)}
               />
             </div>
           ))}
         </div>
 
-        <NotConnected>{tr('The choices above, except browser notifications, are saved on this device only. The server doesn’t use these settings yet, so you still get every notification.')}</NotConnected>
 
         <div className="mt-auto pt-8">
           <Button

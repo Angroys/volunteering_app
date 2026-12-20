@@ -15,7 +15,7 @@ import { tr } from '../../i18n/tr';
 export const EventDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { events, roster, setActiveEvent, act } = useApp();
+  const { me, events, roster, setActiveEvent, setCoordinatorEvent, act, joinRequests } = useApp();
   const ev = events.find((e) => e.id === id)!;
 
   // The pages linked from here work on this event.
@@ -37,6 +37,10 @@ export const EventDashboardPage: React.FC = () => {
 
   const rows = [
     { icon: 'schedule', label: tr('Shifts'), meta: short ? tr('{0} short', short) : `${ev.totalShifts}`, to: '/organizer/shifts' },
+    {
+      icon: 'how_to_reg', label: tr('Requests to join'),
+      meta: `${joinRequests.filter((j) => j.shift.eventId === id).length}`, to: '/organizer/access-requests',
+    },
     { icon: 'groups', label: tr('Volunteers'), meta: `${ev.registered}`, to: '/organizer/volunteers' },
     {
       icon: 'badge',
@@ -130,6 +134,12 @@ export const EventDashboardPage: React.FC = () => {
             {ev.published && <Button size="sm" variant="outline" onClick={unpublish}>{tr('Unpublish')}</Button>}
             <Button size="sm" variant="danger" className="leading-tight" onClick={() => setDeleting(true)}>{tr('Delete event')}</Button>
           </div>
+
+          {me.role === 'admin' && (
+            <Button size="sm" variant="outline" className="mt-2.5" onClick={() => { setCoordinatorEvent(ev.id); navigate('/coordinator'); }}>
+              {tr('Switch to coordinator')}
+            </Button>
+          )}
 
           <div className="mt-4 pb-2 md:hidden">
             <Button

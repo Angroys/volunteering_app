@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
@@ -8,6 +8,7 @@ import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { api, imageUrl } from '../../lib/api';
 import { readAndCompressImage } from '../../utils/notifications';
+import { findAddress, hasGoogleMaps, streetAt, type LatLng } from '../../lib/maps';
 import { useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
 
@@ -27,7 +28,7 @@ export const EventFormPage: React.FC = () => {
     if (ev) {
       setDraft({
         id: ev.id, title: ev.title, desc: ev.description, starts: ev.startDate, ends: ev.endDate, photo: ev.photo,
-        adultsOnly: ev.minAge !== null, street: ev.street, landmark: ev.landmark, x: ev.mapPin.x, y: ev.mapPin.y,
+        adultsOnly: ev.minAge !== null, street: ev.street, landmark: ev.landmark, x: ev.mapPin.x, y: ev.mapPin.y, lat: ev.lat, lng: ev.lng,
       });
     }
   }, [draft.id, editId, events, setDraft]);
@@ -56,7 +57,7 @@ export const EventFormPage: React.FC = () => {
         body: {
           name: draft.title, description: draft.desc, starts_on: draft.starts, ends_on: draft.ends,
           street: draft.street || null, landmark: draft.landmark || null, image: draft.photo,
-          min_age: draft.adultsOnly ? 18 : null, map_x: draft.x, map_y: draft.y,
+          min_age: draft.adultsOnly ? 18 : null, map_x: draft.x, map_y: draft.y, lat: draft.lat, lng: draft.lng,
         },
       });
       id = created.id;
@@ -142,17 +143,46 @@ export const EventFormPage: React.FC = () => {
   );
 };
 
+// The last street filled in from the map. Kept here so it outlives the page.
+let autoStreet = '';
+
 export const MeetingPointPage: React.FC = () => {
   const navigate = useNavigate();
-  const { draft, setDraft } = useApp();
+  const { draft, setDraft, showToast } = useApp();
   const [street, setStreet] = useState(draft.street);
   const [landmark, setLandmark] = useState(draft.landmark);
   const [pin, setPin] = useState({ x: draft.x, y: draft.y });
+  const [point, setPoint] = useState<LatLng | null>(draft.lat !== null && draft.lng !== null ? { lat: draft.lat, lng: draft.lng } : null);
+
+  // Each change of place gets a number; a late answer to an older one is dropped.
+  const change = useRef(0);
+
+  const find = async () => {
+    const n = ++change.current;
+    const at = await findAddress(street);
+    if (n !== change.current) return;
+    if (at) setPoint(at);
+    else showToast(tr('Google Maps doesn’t know that address. Tap the map instead.'));
+  };
+  const move = async (at: LatLng) => {
+    const n = ++change.current;
+    setPoint(at);
+    setStreet((s) => (s === autoStreet ? '' : s)); // the old pin's street, never what they typed
+    const name = await streetAt(at);
+    if (!name || n !== change.current) return;
+    autoStreet = name;
+    setStreet((s) => s || name);
+  };
+  const typeStreet = (text: string) => {
+    change.current++;
+    setStreet(text);
+    setPoint(null); // the pin belongs to the old street
+  };
 
   const back = draft.id ? `/organizer/event/${draft.id}/edit` : '/organizer/create-event';
 
   const handleSave = () => {
-    setDraft({ street: street.trim(), landmark: landmark.trim(), x: pin.x, y: pin.y });
+    setDraft({ street: street.trim(), landmark: landmark.trim(), x: pin.x, y: pin.y, lat: point?.lat ?? null, lng: point?.lng ?? null });
     navigate(back);
   };
 
@@ -170,11 +200,13 @@ export const MeetingPointPage: React.FC = () => {
 
         <div className="mt-4">
           <ChisinauMap
-            height={190}
+            height={hasGoogleMaps ? 300 : 190}
             showCityPill={false}
             showUserLocation={false}
             editablePin={pin}
             onMovePin={setPin}
+            point={point}
+            onMovePoint={move}
           />
           <p className="mt-2 text-center text-[12px] font-semibold text-[#00543B]">
             {tr('Tap the map to move the pin to the meeting point.')}
@@ -182,7 +214,8 @@ export const MeetingPointPage: React.FC = () => {
         </div>
 
         <div className="mt-5 flex flex-col gap-3.5">
-          <Input label={tr('Street')} value={street} onChange={(e) => setStreet(e.target.value)} />
+          <Input label={tr('Street')} value={street} onChange={(e) => typeStreet(e.target.value)} />
+          {hasGoogleMaps && <Button type="button" size="sm" variant="outline" disabled={!street.trim()} onClick={find}>{tr('Find the street on the map')}</Button>}
           <Input label={tr('Landmark')} value={landmark} onChange={(e) => setLandmark(e.target.value)} />
         </div>
 

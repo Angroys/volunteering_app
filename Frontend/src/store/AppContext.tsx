@@ -1,19 +1,21 @@
-import { useI18n } from '../i18n/I18nContext';
-import { tr } from '../i18n/tr';
+import { hasChosenLanguage, useI18n } from '../i18n/I18nContext';
+import { tr, trLanguage } from '../i18n/tr';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { api, ApiError, imageUrl } from '../lib/api';
-import { dispatchBrowserNotification } from '../utils/notifications';
+import { disablePush, syncPush } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import {
   fmtAvailability, fmtDate, fmtRange, fmtTime, fullName, isoDay, shortName, type Slot,
 } from '../lib/format';
 import type {
-  AccessRequest, ChatMessage, CoordinatorRecord, EventItem, Me, MyAssignment, NotificationItem,
-  ShiftItem, SwapRecord, TeamMember, TeamStatus, UserRole, VolunteerRecord,
+  AccessRequest, ChatMessage, CoordinatorRecord, EventItem, Friend, ImportMatch, JoinRequest, Me, MyAssignment,
+  NotificationItem, ShiftItem, SplitRecord, SwapRecord, TeamMember, TeamStatus, UserRole, VolunteerRecord,
 } from '../data/types';
 
 const POLL_MS = 30_000;
+const LANG_SENT = 'relay-language-sent';
+const COORDINATOR_EVENT = 'relay-coordinator-event';
 const DEFAULT_PHOTO = '/images/valea-morilor.png';
 export const RANK: Record<UserRole, number> = { volunteer: 0, coordinator: 1, organizer: 2, admin: 3 };
 
@@ -23,15 +25,18 @@ interface ApiShift {
   id: string; room: string | null; task: string | null; description: string | null;
   starts_at: string | null; ends_at: string | null; min: number; max: number | null;
   allow_split: boolean; coordinator_id: string | null; coordinator: string | null; volunteers: string[];
+  /** Places used; two people sharing one count once. */
+  taken?: number;
 }
 interface ApiEvent {
   id: string; slug: string; name: string; description: string | null; starts_at: string; ends_at: string;
   city: string; street: string | null; landmark: string | null; address: string | null; image: string | null;
-  min_age: number | null; map_x: number; map_y: number; published_at: string | null; shifts: ApiShift[];
+  min_age: number | null; map_x: number; map_y: number; lat: number | null; lng: number | null; published_at: string | null; shifts: ApiShift[];
 }
 interface ApiAssignment {
   shift_id: string; status: 'planned' | 'present' | 'late' | 'absent' | 'may_have_left';
   confirmed_at: string | null; checked_in_at: string | null; checked_out_at: string | null; minutes_worked: number;
+  covers_from: string | null; covers_to: string | null;
 }
 type ApiRoster = ApiAssignment & { volunteer_id: string; first_name: string | null; last_name: string | null };
 interface ApiVolunteer {
@@ -44,6 +49,7 @@ interface ApiMe {
     phone_e164: string | null; age: number | null; availability: Slot[];
   };
   role: UserRole; email: string; access_request: { role: string; status: string } | null;
+  settings: { lang: 'en' | 'ru' | 'ro'; notify_off: string[]; share_events: boolean };
 }
 interface ApiMessage { id: string; mine: boolean; other_id: string; body: string; created_at: string }
 interface ApiNotification {
@@ -59,6 +65,12 @@ interface ApiRequest {
   status: 'pending' | 'approved' | 'declined'; created_at: string;
 }
 
+interface ApiSplit {
+  id: string | null; mine: boolean; shared: boolean; other: string; handover_at: string;
+  shift_id: string; event: string; task: string | null; starts_at: string; ends_at: string;
+}
+interface ApiJoin { id: string; shift_id: string; name: string; email: string | null; age: number | null; created_at: string }
+
 interface Data {
   me: ApiMe;
   events: ApiEvent[];
@@ -70,6 +82,12 @@ interface Data {
   volunteers: ApiVolunteer[];
   coordinators: { id: string; first_name: string | null; last_name: string | null }[];
   requests: ApiRequest[];
+  friends: Friend[];
+  events_together: number;
+  splits: ApiSplit[];
+  joins: { shift_id: string; status: 'pending' | 'declined' }[];
+  waiting: ApiJoin[];
+  matches: ImportMatch[];
 }
 
 async function fetchAll(): Promise<Data> {
@@ -77,24 +95,29 @@ async function fetchAll(): Promise<Data> {
   const me = await api<ApiMe>('/me');
   const staff = RANK[me.role] >= RANK.coordinator;
   const organizer = RANK[me.role] >= RANK.organizer;
-  const [s, a, n, m, w, r, v, c, q] = await Promise.all([
+  const [s, a, n, m, w, f, p, j, r, v, c, q, o, i] = await Promise.all([
     api<Pick<Data, 'events'>>('/schedule'),
     api<Pick<Data, 'assignments'>>('/me/assignments'),
-    api<Pick<Data, 'notifications'>>('/me/notifications'),
+    api<Pick<Data, 'notifications'>>(`/me/notifications?lang=${trLanguage()}`),
     api<Pick<Data, 'messages'>>('/me/messages'),
     api<Pick<Data, 'swaps'>>('/me/swaps'),
+    api<Pick<Data, 'friends' | 'events_together'>>('/me/friends'),
+    api<Pick<Data, 'splits'>>('/me/splits'),
+    api<Pick<Data, 'joins'>>('/me/requests'),
     staff ? api<Pick<Data, 'roster'>>('/staff/roster') : { roster: [] },
     organizer ? api<Pick<Data, 'volunteers'>>('/organizer/volunteers') : { volunteers: [] },
     organizer ? api<Pick<Data, 'coordinators'>>('/organizer/coordinators') : { coordinators: [] },
     organizer ? api<Pick<Data, 'requests'>>('/staff/access_requests') : { requests: [] },
+    organizer ? api<Pick<Data, 'waiting'>>('/organizer/joins') : { waiting: [] },
+    organizer ? api<Pick<Data, 'matches'>>('/organizer/matches') : { matches: [] },
   ]);
-  return { me, ...s, ...a, ...n, ...m, ...w, ...r, ...v, ...c, ...q };
+  return { me, ...s, ...a, ...n, ...m, ...w, ...f, ...p, ...j, ...r, ...v, ...c, ...q, ...o, ...i };
 }
 
 /* ---- API rows → what the screens show -------------------------------- */
 
 export function toShift(s: ApiShift, ev: { id: string; name: string }): ShiftItem {
-  const registered = s.volunteers.length;
+  const registered = s.taken ?? s.volunteers.length;
   return {
     id: s.id,
     eventId: ev.id,
@@ -153,6 +176,8 @@ function toEvent(e: ApiEvent): EventItem {
     totalShifts: shifts.length,
     shifts,
     mapPin: { x: e.map_x, y: e.map_y, icon: 'volunteer_activism', color: '#00543B' },
+    lat: e.lat,
+    lng: e.lng,
   };
 }
 
@@ -164,10 +189,16 @@ function toStatus(a: ApiAssignment): TeamStatus {
   return 'Expected';
 }
 
+/** "14:00 – 16:00" when the spot is shared, else null. */
+const partOf = (a: ApiAssignment, s?: ShiftItem) =>
+  a.covers_from || a.covers_to
+    ? `${a.covers_from ? fmtTime(a.covers_from) : s?.startTime ?? ''} – ${a.covers_to ? fmtTime(a.covers_to) : s?.endTime ?? ''}`
+    : null;
+
 const onSite = (m: TeamMember) => m.status === 'Present' || m.status === 'Late';
 export const countOnSite = (team: TeamMember[]) => team.filter(onSite).length;
 
-function buildView(d: Data, activeEventId: string | null) {
+function buildView(d: Data, activeEventId: string | null, coordinatorEventId: string | null) {
   const events = d.events.map(toEvent).sort((a, b) => Number(a.ended) - Number(b.ended));
   const shifts = events.flatMap((e) => e.shifts);
   const shiftById = new Map(shifts.map((s) => [s.id, s]));
@@ -191,7 +222,7 @@ function buildView(d: Data, activeEventId: string | null) {
     .flatMap((a) => {
       const shift = shiftById.get(a.shift_id);
       return shift
-        ? [{ shift, confirmed: !!a.confirmed_at, checkIn: a.checked_in_at, checkOut: a.checked_out_at, minutes: a.minutes_worked }]
+        ? [{ shift, confirmed: !!a.confirmed_at, checkIn: a.checked_in_at, checkOut: a.checked_out_at, minutes: a.minutes_worked, part: partOf(a, shift) }]
         : [];
     })
     .sort((a, b) => byStart(a.shift, b.shift));
@@ -206,6 +237,7 @@ function buildView(d: Data, activeEventId: string | null) {
     checkIn: r.checked_in_at,
     checkOut: r.checked_out_at,
     minutes: r.minutes_worked,
+    part: partOf(r, shiftById.get(r.shift_id)),
   }));
 
   const volunteers: VolunteerRecord[] = d.volunteers.map((v) => {
@@ -233,9 +265,14 @@ function buildView(d: Data, activeEventId: string | null) {
   }));
 
   // Coordinator: the shift running now, else the next one, else the last one.
-  const myLed = shifts.filter((s) => s.coordinatorId === me.id).sort(byStart);
+  // An admin can look at a whole event this way. The server still decides what they may do.
+  const coordinatorEvent = me.role === 'admin' ? events.find((e) => e.id === coordinatorEventId) ?? null : null;
+  const ownLed = shifts.filter((s) => s.coordinatorId === me.id).sort(byStart);
+  const myLed = coordinatorEvent ? [...coordinatorEvent.shifts].sort(byStart) : ownLed;
   const currentShift = myLed.find((s) => !s.ended) ?? myLed[myLed.length - 1] ?? null;
-  const nextShift = currentShift ? myLed[myLed.indexOf(currentShift) + 1] ?? null : null;
+  // A whole event has shifts side by side; the next team is the first one that starts later.
+  const later = currentShift ? myLed.slice(myLed.indexOf(currentShift) + 1) : [];
+  const nextShift = (coordinatorEvent ? later.find((s) => (s.startsAt ?? '9') > (currentShift?.startsAt ?? '9')) : later[0]) ?? null;
 
   const messages: Record<string, ChatMessage[]> = {};
   for (const m of d.messages) {
@@ -262,9 +299,32 @@ function buildView(d: Data, activeEventId: string | null) {
     status: r.status === 'pending' ? 'Pending' : r.status === 'approved' ? 'Approved' : 'Declined',
   }));
 
+  const splits: SplitRecord[] = d.splits.map((p) => ({
+    id: p.id, mine: p.mine, shared: p.shared, other: p.other, handover: fmtTime(p.handover_at), shiftId: p.shift_id,
+    title: [p.task, p.event].filter(Boolean).join(', '), when: `${fmtDate(p.starts_at)} ${fmtRange(p.starts_at, p.ends_at)}`,
+  }));
+
+  const joinRequests: JoinRequest[] = d.waiting.flatMap((w) => {
+    const shift = shiftById.get(w.shift_id);
+    return shift
+      ? [{ id: w.id, shift, name: w.name, email: w.email || tr('Not given'), age: w.age, asked: `${fmtDate(w.created_at)}, ${fmtTime(w.created_at)}` }]
+      : [];
+  });
+
   return {
+    splits, joinRequests, matches: d.matches,
+    friends: d.friends.filter((f) => f.status === 'accepted'),
+    friendRequests: d.friends.filter((f) => f.status === 'pending'),
+    eventsTogether: d.events_together,
+    sharesEvents: d.me.settings.share_events,
+    /** What became of my requests to join, by shift. */
+    myRequests: new Map(d.joins.map((j) => [j.shift_id, j.status])),
     me, events, shifts, myShifts, roster, volunteers, coordinators, myLed, currentShift, nextShift,
     messages, notifications, accessRequests, swaps,
+    /** Shifts I am the coordinator of, whatever event an admin is looking at. */
+    ownLed,
+    /** The event an admin chose to see as its coordinator. */
+    coordinatorEvent,
     /** The event the organizer pages work on. */
     activeEvent: events.find((e) => e.id === activeEventId) ?? events[0] ?? null,
     upcoming: myShifts.filter((m) => !m.shift.ended && !m.checkOut),
@@ -282,21 +342,22 @@ export interface EventDraft {
   /** The event being edited; empty for a new one. */
   id: string;
   title: string; desc: string; starts: string; ends: string; adultsOnly: boolean; photo: string;
-  street: string; landmark: string; x: number; y: number;
+  street: string; landmark: string; x: number; y: number; lat: number | null; lng: number | null;
 }
 const newDraft = (): EventDraft => ({
   id: '',
   title: '', desc: '', starts: isoDay(), ends: isoDay(), adultsOnly: false,
-  photo: DEFAULT_PHOTO, street: '', landmark: '', x: 46, y: 52,
+  photo: DEFAULT_PHOTO, street: '', landmark: '', x: 46, y: 52, lat: null, lng: null,
 });
 
-type Prefs = Record<'volunteer' | 'organizer' | 'coordinator', Record<string, boolean>>;
-const PREFS_KEY = 'relay-prefs';
-const DEFAULT_PREFS: Prefs = {
-  volunteer: { 'Shift reminders': true, 'Open spots nearby': true, 'Messages & chat': true, 'Friend invites': false },
-  organizer: { 'Access requests': true, 'Understaffed shifts': true, 'Replacement updates': true, 'Schedule changes': false },
-  coordinator: { 'Shift reminders': true, 'New assignments': true, 'Replacement updates': true, 'Handover reminders': true },
-};
+/** The switches on each role's settings page, and the topic the server knows them by. */
+const TOPICS = {
+  volunteer: { 'Shift reminders': 'reminders', 'Open spots nearby': 'spots', 'Messages & chat': 'messages', 'Friend invites': 'friends' },
+  organizer: { 'Requests to join': 'joins', 'Access requests': 'access', 'Understaffed shifts': 'understaffed' },
+  coordinator: { 'Shift reminders': 'reminders', 'New assignments': 'assignments', 'Replacement updates': 'replacement', 'Handover reminders': 'handover' },
+} as const;
+export type PrefRole = keyof typeof TOPICS;
+export interface Pref { topic: string; label: string; on: boolean }
 
 interface AppContextValue extends View {
   status: Status;
@@ -305,24 +366,27 @@ interface AppContextValue extends View {
   eventHome: string;
   team: (shiftId: string) => TeamMember[];
   setActiveEvent: (id: string) => void;
+  /** Admins only: whose coordinator pages to show. */
+  setCoordinatorEvent: (id: string | null) => void;
   refresh: () => Promise<void>;
   /** Runs a change, reloads, and shows the outcome. False means it failed. */
   act: (change: () => Promise<unknown>, done?: string) => Promise<boolean>;
   signOut: () => Promise<void>;
+  /** True after pressing Sign out, so the next person doesn't land on the last page. */
+  leftOnPurpose: boolean;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   draft: EventDraft;
   setDraft: (patch: Partial<EventDraft> | null) => void;
   importFiles: File[];
   setImportFiles: (files: File[]) => void;
-  prefs: Prefs;
-  setPref: (role: keyof Prefs, key: string, val: boolean) => void;
-  push: boolean;
-  setPush: (on: boolean) => void;
+  prefs: (role: PrefRole) => Pref[];
+  setPref: (topic: string, on: boolean) => void;
 }
 
 const EMPTY = { me: null, events: [], shifts: [], myShifts: [], roster: [], volunteers: [], coordinators: [],
-  myLed: [], currentShift: null, nextShift: null, messages: {}, notifications: [], accessRequests: [], swaps: [],
+  myLed: [], ownLed: [], coordinatorEvent: null, currentShift: null, nextShift: null, messages: {}, notifications: [], accessRequests: [], swaps: [],
+  splits: [], joinRequests: [], matches: [], friends: [], friendRequests: [], myRequests: new Map(),
   activeEvent: null, upcoming: [], completed: [] } as unknown as View; // pages render only once status is "ready"
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -339,28 +403,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [data, setData] = useState<Data | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [activeEventId, setActiveEventId] = useState(() => localStorage.getItem('relay-event'));
+  const [coordinatorEventId, setCoordinatorEventId] = useState(() => sessionStorage.getItem(COORDINATOR_EVENT));
+  const [leftOnPurpose, setLeftOnPurpose] = useState(false);
+  /** Switched-off topics on screen while they are being saved. */
+  const [pendingOff, setPendingOff] = useState<string[] | null>(null);
+  const latestOff = useRef<string[] | null>(null);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [draft, setDraftState] = useState(newDraft);
   const [importFiles, setImportFiles] = useState<File[]>([]);
-  const [prefs, setPrefs] = useState<Prefs>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
-      return {
-        volunteer: { ...DEFAULT_PREFS.volunteer, ...saved.volunteer },
-        organizer: { ...DEFAULT_PREFS.organizer, ...saved.organizer },
-        coordinator: { ...DEFAULT_PREFS.coordinator, ...saved.coordinator },
-      };
-    } catch {
-      return DEFAULT_PREFS;
-    }
-  });
-  const [push, setPushState] = useState(() => localStorage.getItem('relay-push') === '1');
-  const seen = useRef<Set<string> | null>(null);
   const loadId = useRef(0);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage((prev) => (prev === msg ? null : prev)), 2800);
+  }, []);
+
+  const setCoordinatorEvent = useCallback((id: string | null) => {
+    if (id) sessionStorage.setItem(COORDINATOR_EVENT, id);
+    else sessionStorage.removeItem(COORDINATOR_EVENT);
+    setCoordinatorEventId(id);
   }, []);
 
   const load = useCallback(async (background = false) => {
@@ -396,8 +458,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (userId === null) return;
     setStatus('loading');
     setData(null);
+    latestOff.current = null;
+    setPendingOff(null);
+    if (userId) setLeftOnPurpose(false);
+    else setCoordinatorEvent(null);
     void load();
-  }, [userId, load]);
+  }, [userId, load, setCoordinatorEvent]);
 
   useEffect(() => {
     if (status !== 'ready') return;
@@ -406,24 +472,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
   }, [status, load]);
-
-  useEffect(() => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)), [prefs]);
-
-  const setPush = useCallback((on: boolean) => {
-    localStorage.setItem('relay-push', on ? '1' : '0');
-    setPushState(on);
-  }, []);
-
-  // Pop up what arrived since the last load; the first load only sets the baseline.
-  useEffect(() => {
-    if (!data) { seen.current = null; return; }
-    const before = seen.current;
-    seen.current = new Set(data.notifications.map((n) => n.id));
-    if (before && push) {
-      data.notifications.filter((n) => !n.read_at && !before.has(n.id)).slice(0, 3)
-        .forEach((n) => dispatchBrowserNotification(n.title, n.body ?? ''));
-    }
-  }, [data, push]);
 
   // Once data is on screen, a failed reload must not replace it with an error page.
   const refresh = useCallback(() => load(status === 'ready'), [load, status]);
@@ -442,6 +490,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [load, showToast]);
 
   const signOut = useCallback(async () => {
+    setLeftOnPurpose(true);
+    await disablePush().catch(() => {}); // the next person on this device must not get my notifications
     await supabase.auth.signOut({ scope: 'local' });
   }, []);
 
@@ -454,21 +504,82 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDraftState((d) => (patch ? { ...d, ...patch } : newDraft()));
   }, []);
 
-  const setPref = useCallback((role: keyof Prefs, key: string, val: boolean) => {
-    setPrefs((p) => ({ ...p, [role]: { ...p[role], [key]: val } }));
+  // Settings are saved one after another, so the last choice is the one that stays.
+  const saveSettings = useCallback((body: { notify_off?: string[]; lang?: string }) => {
+    const save = saving.current.catch(() => {}).then(() => api('/me/settings', { method: 'PUT', body }));
+    saving.current = save;
+    return save;
   }, []);
 
-  const { lang } = useI18n();
+  const savedOff = data?.me.settings.notify_off;
+  const notifyOff = pendingOff ?? savedOff;
+  const prefs = useCallback((role: PrefRole) =>
+    Object.entries(TOPICS[role]).map(([label, topic]) => ({ label, topic, on: !notifyOff?.includes(topic) })), [notifyOff]);
+
+  const setPref = useCallback((topic: string, on: boolean) => {
+    const off = (latestOff.current ?? savedOff ?? []).filter((x) => x !== topic).concat(on ? [] : [topic]);
+    latestOff.current = off;
+    setPendingOff(off);
+    const settle = () => {
+      if (latestOff.current !== off) return false; // a later choice is on its way, with this one in it
+      latestOff.current = null;
+      setPendingOff(null);
+      void load(true);
+      return true;
+    };
+    saveSettings({ notify_off: off }).then(
+      () => {
+        setData((d) => d && { ...d, me: { ...d.me, settings: { ...d.me.settings, notify_off: off } } });
+        settle();
+      },
+      () => { if (settle()) showToast('Couldn’t save that setting. Try again.'); }
+    );
+  }, [savedOff, load, saveSettings, showToast]);
+
+  const { lang, setLang } = useI18n();
+  const myId = data?.me.self.id;
+
+  // The server writes notifications in this language, also the ones pushed to a phone.
+  // A choice is sent once. Sending it on every poll would undo a choice made on another device.
+  const sendingLang = useRef('');
+  useEffect(() => {
+    if (status !== 'ready' || !data) return;
+    if (!hasChosenLanguage()) {
+      if (data.me.settings.lang !== lang) setLang(data.me.settings.lang);
+      return;
+    }
+    const choice = `${data.me.self.id}:${lang}`;
+    if (sendingLang.current === choice || localStorage.getItem(LANG_SENT) === choice) return;
+    sendingLang.current = choice;
+    saveSettings({ lang })
+      .then(() => localStorage.setItem(LANG_SENT, choice))
+      .catch(() => {}) // the next poll tries again
+      .finally(() => { if (sendingLang.current === choice) sendingLang.current = ''; });
+  }, [status, data, lang, setLang, saveSettings]);
+
+  // Notifications come from the server already translated.
+  const loadedLang = useRef(lang);
+  useEffect(() => {
+    if (loadedLang.current === lang) return;
+    loadedLang.current = lang;
+    if (status === 'ready') void load(true);
+  }, [status, lang, load]);
+
+  useEffect(() => { if (myId) syncPush().catch(() => {}); }, [myId]);
+
   // lang: dates and placeholders in the view are translated text
-  const view = useMemo(() => (data ? buildView(data, activeEventId) : EMPTY), [data, activeEventId, lang]);
+  const view = useMemo(() => (data ? buildView(data, activeEventId, coordinatorEventId) : EMPTY), [data, activeEventId, coordinatorEventId, lang]);
+  useEffect(() => {
+    if (data && coordinatorEventId && !view.coordinatorEvent) setCoordinatorEvent(null); // deleted, or not an admin
+  }, [data, view, coordinatorEventId, setCoordinatorEvent]);
   const team = useCallback((shiftId: string) => view.roster.filter((r) => r.shiftId === shiftId), [view]);
 
   return (
     <AppContext.Provider
       value={{
-        ...view, status, errorMessage, team, setActiveEvent, refresh, act, signOut, toastMessage, showToast,
+        ...view, status, errorMessage, team, setActiveEvent, setCoordinatorEvent, refresh, act, signOut, leftOnPurpose, toastMessage, showToast,
         eventHome: view.activeEvent ? `/organizer/event/${view.activeEvent.id}` : '/organizer',
-        draft, setDraft, importFiles, setImportFiles, prefs, setPref, push, setPush,
+        draft, setDraft, importFiles, setImportFiles, prefs, setPref,
       }}
     >
       {children}

@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { AuthLayout } from './AuthLayout';
-import { DAYS } from '../../lib/format';
+import { api, ApiError } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { tr } from '../../i18n/tr';
 
@@ -29,18 +29,26 @@ export const SignUpPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [organization, setOrganization] = useState('');
   const [age, setAge] = useState('');
-  const [days, setDays] = useState<number[]>([]);
-  const [from, setFrom] = useState('08:00');
-  const [until, setUntil] = useState('16:00');
+  // From the letter to imported people. The token proves the address is theirs.
+  const invite = params.get('invite');
+  const [invited, setInvited] = useState<'checking' | 'yes' | 'no' | 'failed'>(invite ? 'checking' : 'no');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const checkInvite = useCallback(() => {
+    if (!invite) return;
+    setInvited('checking');
+    api<{ email: string; name: string }>(`/public/invites/${encodeURIComponent(invite)}`)
+      .then((r) => { setEmail(r.email); setFullName(r.name); setRole('volunteer'); setInvited('yes'); })
+      .catch((e) => setInvited(e instanceof ApiError && e.status === 404 ? 'no' : 'failed'));
+  }, [invite]);
+  useEffect(checkInvite, [checkInvite]);
 
   const needsApproval = role !== 'volunteer';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!needsApproval && days.length && until <= from) return setError(tr('“Free until” must be after “Free from”.'));
     setBusy(true);
     setError('');
     const { data, error } = await supabase.auth.signUp({
@@ -53,10 +61,7 @@ export const SignUpPage: React.FC = () => {
         data: {
           full_name: fullName.trim(),
           consent: String(consent),
-          ...(needsApproval ? { requested_role: role, organization: organization.trim() } : {
-            age,
-            availability: days.map((weekday) => ({ weekday, start: from, end: until })),
-          }),
+          ...(needsApproval ? { requested_role: role, organization: organization.trim() } : { age, ...(invited === 'yes' ? { invite } : {}) }),
         },
       },
     });
@@ -72,6 +77,21 @@ export const SignUpPage: React.FC = () => {
           {tr('CREATE ACCOUNT')}
         </h1>
 
+        {invited === 'failed' && (
+          <div role="alert" className="mb-5 rounded-[18px] bg-[#E3F5CE] p-4 text-[13px] font-semibold leading-snug text-[#102D24]">
+            <p>{tr('We couldn’t check your invite link. Try again so your shifts are added to your account.')}</p>
+            <Button type="button" size="sm" variant="outline" fullWidth={false} className="mt-3" onClick={checkInvite}>{tr('Try again')}</Button>
+          </div>
+        )}
+        {invite && (invited === 'yes' || invited === 'no') && (
+          <p className="mb-5 rounded-[18px] bg-[#E3F5CE] p-4 text-[13px] font-semibold leading-snug text-[#102D24]">
+            {invited === 'yes'
+              ? tr('You’re on the volunteer list already. Pick a password and your shifts will be here.')
+              : tr('This invite link is no longer valid. You can still create an account.')}
+          </p>
+        )}
+
+        {invited !== 'yes' && <>
         <p className="mb-2.5 text-[14px] font-semibold text-[#102D24]">
           {tr('Choose your role')}
         </p>
@@ -89,6 +109,7 @@ export const SignUpPage: React.FC = () => {
         <p className="mt-3 mb-5 text-[13px] leading-snug font-medium text-[#52665D]">
           {tr(ROLE_DESC[role])}
         </p>
+        </>}
 
         <div className="flex flex-col gap-3.5">
           <Input
@@ -106,6 +127,7 @@ export const SignUpPage: React.FC = () => {
             authBorder
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            readOnly={invited === 'yes'}
             required
           />
           <Input
@@ -138,31 +160,8 @@ export const SignUpPage: React.FC = () => {
             )}
           </AnimatePresence>
           {!needsApproval && (
-            <>
-              <Input label={tr('Age')} type="number" min={10} max={99} placeholder={tr('Some events have an age limit')} authBorder
-                value={age} onChange={(e) => setAge(e.target.value)} />
-              <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-3.5">
-                <p className="text-[13px] font-semibold text-[#102D24]">{tr('When are you free? (optional)')}</p>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {DAYS.map((d, i) => {
-                    const on = days.includes(i);
-                    return (
-                      <button key={d} type="button" aria-pressed={on} aria-label={tr(d)}
-                        onClick={() => setDays(on ? days.filter((x) => x !== i) : [...days, i])}
-                        className={`h-[32px] rounded-full px-3 text-[12px] font-bold cursor-pointer ${on ? 'bg-[#00543B] text-white' : 'bg-white text-[#52665D] border border-[#DDE8DF]'}`}>
-                        {tr(d.slice(0, 3))}
-                      </button>
-                    );
-                  })}
-                </div>
-                {days.length > 0 && (
-                  <div className="mt-3 grid grid-cols-2 gap-2.5">
-                    <Input label={tr('Free from')} type="time" required value={from} onChange={(e) => setFrom(e.target.value)} />
-                    <Input label={tr('Free until')} type="time" required value={until} onChange={(e) => setUntil(e.target.value)} />
-                  </div>
-                )}
-              </div>
-            </>
+            <Input label={tr('Age')} type="number" min={10} max={99} placeholder={tr('Some events have an age limit')} authBorder
+              value={age} onChange={(e) => setAge(e.target.value)} />
           )}
         </div>
 
@@ -179,7 +178,7 @@ export const SignUpPage: React.FC = () => {
         {error && <p role="alert" className="mt-3 text-[13px] font-semibold text-[#B91C1C]">{tr(error)}</p>}
 
         <div className="mt-auto flex flex-col gap-2 pt-8">
-          <Button type="submit" variant="primary" size="lg" disabled={busy}>
+          <Button type="submit" variant="primary" size="lg" disabled={busy || invited === 'checking' || invited === 'failed'}>
             {needsApproval ? tr('Request access') : tr('Create account')}
           </Button>
           <button

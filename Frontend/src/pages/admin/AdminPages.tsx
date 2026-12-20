@@ -1,15 +1,52 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader, TopBar } from '../../components/ui/TopBar';
 import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Button } from '../../components/ui/Button';
+import { Select } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { PageTransition } from '../../components/ui/Overlays';
 import { api } from '../../lib/api';
 import { Empty } from '../../components/ui/Empty';
 import { useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
+
+/** The same app the way each role sees it. */
+const SwitchCard: React.FC = () => {
+  const navigate = useNavigate();
+  const { events, activeEvent, setActiveEvent, setCoordinatorEvent } = useApp();
+  const [picked, setPicked] = useState('');
+  const event = events.find((e) => e.id === picked) ?? activeEvent;
+  return (
+    <section className="mt-5 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-5 md:mt-7">
+      <h2 className="font-display text-[22px] leading-none text-[#102D24]">{tr('SEE RELAY AS')}</h2>
+      <div className="mt-4 flex flex-col gap-2.5 lg:flex-row lg:items-end lg:gap-3">
+        {event && (
+          <>
+            <div className="min-w-0 lg:flex-1">
+              <Select label={tr('Event')} value={event.id} onChange={(e) => setPicked(e.target.value)}>
+                {events.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 lg:flex-1">
+              <Button size="md" variant="secondary" className="!px-2" onClick={() => { setActiveEvent(event.id); navigate(`/organizer/event/${event.id}`); }}>
+                {tr('Organizer')}
+              </Button>
+              <Button size="md" variant="secondary" className="!px-2" onClick={() => { setCoordinatorEvent(event.id); navigate('/coordinator'); }}>
+                {tr('Coordinator')}
+              </Button>
+            </div>
+          </>
+        )}
+        {!event && <Button size="md" variant="secondary" onClick={() => navigate('/organizer')}>{tr('Organizer')}</Button>}
+        <div className="lg:w-[180px]">
+          <Button size="md" variant="secondary" onClick={() => navigate('/volunteer')}>{tr('Volunteer')}</Button>
+        </div>
+      </div>
+    </section>
+  );
+};
 
 export const AdminRequestsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -51,6 +88,8 @@ export const AdminRequestsPage: React.FC = () => {
             {tr('Review next pending request')}
           </Button>
         </div>
+
+        <SwitchCard />
 
         <div className="mt-5 grid grid-cols-1 gap-3 md:mt-7 md:grid-cols-2 lg:grid-cols-3 md:gap-4">
           {requests.length === 0 && <Empty icon="inbox" title={tr('No requests yet')} />}

@@ -9,12 +9,14 @@ import { Empty } from '../../components/ui/Empty';
 import type { ShiftItem } from '../../data/types';
 import { LeaveSheet } from '../shared/account';
 import { useApp } from '../../store/AppContext';
+import { api } from '../../lib/api';
+import { hasGoogleMaps, mapsLink } from '../../lib/maps';
 import { tr } from '../../i18n/tr';
 
 export const EventDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { events, myShifts, me } = useApp();
+  const { events, myShifts, me, myRequests, friends, act } = useApp();
   const [leaving, setLeaving] = useState<ShiftItem | null>(null);
 
   const [params, setParams] = useSearchParams();
@@ -29,6 +31,9 @@ export const EventDetailsPage: React.FC = () => {
   const upcoming = !!shift?.startsAt && new Date(shift.startsAt) > new Date();
   const tooYoung = ev.minAge !== null && me.age !== null && me.age < ev.minAge;
   const noAge = ev.minAge !== null && me.age === null;
+  const request = shift && myRequests.get(shift.id);
+  const going = friends.filter((f) => f.shifts.some((s) => s.event_id === ev.id)).map((f) => f.name);
+  const placed = ev.lat !== null && ev.lng !== null;
   const moreNeeded = shift ? Math.max(0, shift.min - shift.registered) : 0;
 
   return (
@@ -99,7 +104,12 @@ export const EventDetailsPage: React.FC = () => {
               {ev.meetingPoint}
             </p>
 
-            <div className="mt-3">
+            <a href={mapsLink(placed ? `${ev.lat},${ev.lng}` : `${ev.street || ev.meetingPoint}, ${ev.city}`)} target="_blank" rel="noreferrer"
+              className="mt-1 inline-block text-[13px] font-bold text-[#00543B] underline underline-offset-4">
+              {tr('Open in Google Maps')}
+            </a>
+
+            {(placed || !hasGoogleMaps) && <div className="mt-3">
               <ChisinauMap
                 height={180}
                 compact
@@ -113,10 +123,12 @@ export const EventDetailsPage: React.FC = () => {
                     color: ev.mapPin.color,
                     x: ev.mapPin.x,
                     y: ev.mapPin.y,
+                    lat: ev.lat,
+                    lng: ev.lng,
                   },
                 ]}
               />
-            </div>
+            </div>}
           </div>
 
           {/* Right sticky registration card */}
@@ -146,6 +158,10 @@ export const EventDetailsPage: React.FC = () => {
               </span>
             </div>
 
+            {going.length > 0 && (
+              <p className="mt-1 text-[13px] font-semibold text-[#00543B]">{tr('Friends going: {0}', going.join(', '))}</p>
+            )}
+
             <CapacityBar
               current={shift.registered}
               min={shift.min}
@@ -172,6 +188,13 @@ export const EventDetailsPage: React.FC = () => {
                     </div>
                   )}
                 </div>
+              ) : request === 'pending' && !shift.ended ? (
+                <div className="flex flex-col gap-2.5">
+                  <p className="rounded-[18px] bg-[#E3F5CE] p-4 text-[13px] font-semibold text-[#102D24]">{tr('Waiting for the organizer to approve you.')}</p>
+                  <Button variant="outline" onClick={() => act(() => api(`/me/requests/${shift.id}`, { method: 'DELETE' }), tr('Request cancelled'))}>{tr('Cancel request')}</Button>
+                </div>
+              ) : request === 'declined' && !shift.ended ? (
+                <Button variant="primary" disabled>{tr('The organizer declined your request')}</Button>
               ) : noAge ? (
                 <Button variant="primary" onClick={() => navigate('/volunteer/profile/edit')}>{tr('Add your age to register')}</Button>
               ) : (

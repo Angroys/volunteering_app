@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { CHISINAU, hasGoogleMaps, loadMaps, mapsRefused, refuseMaps, type GMap, type GMarker, type GoogleMaps, type LatLng } from '../../lib/maps';
 import { useI18n } from '../../i18n/I18nContext';
 
 export interface MapPinData {
@@ -10,6 +11,8 @@ export interface MapPinData {
   color: string;
   x: number; // percent
   y: number; // percent
+  lat?: number | null;
+  lng?: number | null;
 }
 
 interface ChisinauMapProps {
@@ -21,10 +24,105 @@ interface ChisinauMapProps {
   showUserLocation?: boolean;
   editablePin?: { x: number; y: number };
   onMovePin?: (pos: { x: number; y: number }) => void;
+  /** The same pin on the real map. */
+  point?: LatLng | null;
+  onMovePoint?: (pos: LatLng) => void;
   compact?: boolean;
 }
 
-export const ChisinauMap: React.FC<ChisinauMapProps> = ({
+const STYLES = [
+  { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+];
+
+// Where the person left each map, so opening an event and coming back keeps it.
+const views = new Map<string, { center: LatLng; zoom: number }>();
+
+const RealMap: React.FC<ChisinauMapProps & { onFail: () => void }> = ({
+  height = 231, pins = [], onSelectPin, point, onMovePoint, onFail,
+}) => {
+  const box = useRef<HTMLDivElement>(null);
+  const [gm, setGm] = useState<{ maps: GoogleMaps; map: GMap } | null>(null);
+  const zoomed = useRef(false);
+  const viewKey = useRef('');
+  const calls = useRef({ onSelectPin, onMovePoint, onFail });
+  calls.current = { onSelectPin, onMovePoint, onFail };
+
+  useEffect(() => {
+    let cancelled = false;
+    const w = window as unknown as Record<string, unknown>;
+    w.gm_authFailure = () => { refuseMaps(); calls.current.onFail(); }; // Google calls this when it refuses the key
+    loadMaps().then((maps) => {
+      if (cancelled || !box.current) return;
+      const map = new maps.Map(box.current, {
+        center: CHISINAU, zoom: 13, styles: STYLES, disableDefaultUI: true, zoomControl: true,
+        gestureHandling: 'cooperative', clickableIcons: false,
+      });
+      map.addListener('click', (e) => calls.current.onMovePoint?.({ lat: e.latLng.lat(), lng: e.latLng.lng() }));
+      map.addListener('idle', () => {
+        map.setOptions({ maxZoom: null }); // the limit is for the first view only
+        const at = map.getCenter();
+        const zoom = map.getZoom();
+        if (viewKey.current && at && zoom) views.set(viewKey.current, { center: { lat: at.lat(), lng: at.lng() }, zoom });
+      });
+      setGm({ maps, map });
+    }).catch(() => { if (!cancelled) calls.current.onFail(); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const places = point !== undefined
+    ? (point ? [{ id: '', label: '', color: '#00543B', ...point }] : [])
+    : pins.flatMap((p) => (p.lat != null && p.lng != null ? [{ id: p.id, label: p.label, color: p.color, lat: p.lat, lng: p.lng }] : []));
+  const key = JSON.stringify(places);
+
+  useEffect(() => {
+    if (!gm) return;
+    const { maps, map } = gm;
+    const markers: GMarker[] = places.map((p) => {
+      const marker = new maps.Marker({
+        map, position: { lat: p.lat, lng: p.lng }, title: p.label, draggable: !!calls.current.onMovePoint,
+        icon: {
+          path: 'M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z',
+          fillColor: p.color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 1.5, scale: 1.7, anchor: { x: 12, y: 22 },
+        },
+      });
+      marker.addListener('click', () => calls.current.onSelectPin?.(p.id));
+      marker.addListener('dragend', (e) => calls.current.onMovePoint?.({ lat: e.latLng.lat(), lng: e.latLng.lng() }));
+      return marker;
+    });
+    if (point && places.length) {
+      map.panTo(places[0]);
+      if (!zoomed.current) map.setZoom(Math.max(15, map.getZoom() ?? 0)); // later moves keep their zoom
+      zoomed.current = true;
+    }
+    if (point === undefined && places.length) {
+      // Only the first view fits the pins; after that the map stays where the person moved it.
+      viewKey.current = places.map((p) => `${p.id}:${p.lat},${p.lng}`).sort().join();
+      const left = views.get(viewKey.current);
+      if (!zoomed.current && left) {
+        map.setCenter(left.center);
+        map.setZoom(left.zoom);
+      } else if (!zoomed.current) {
+        const bounds = new maps.LatLngBounds();
+        places.forEach((p) => bounds.extend(p));
+        map.setOptions({ maxZoom: 15 });
+        map.fitBounds(bounds, 48);
+      }
+      zoomed.current = true;
+    }
+    return () => markers.forEach((m) => m.setMap(null));
+  }, [gm, key]);
+
+  return <div ref={box} data-testid="google-map" className="w-full overflow-hidden rounded-[24px] bg-[#F3F8F0]" style={{ height }} />;
+};
+
+/** Google Maps, or the drawn map when there is no key or Google doesn't answer. */
+export const ChisinauMap: React.FC<ChisinauMapProps> = (props) => {
+  const [failed, setFailed] = useState(mapsRefused);
+  return hasGoogleMaps && !failed ? <RealMap {...props} onFail={() => setFailed(true)} /> : <DrawnMap {...props} />;
+};
+
+const DrawnMap: React.FC<ChisinauMapProps> = ({
   height = 231,
   pins = [],
   selectedPinId,

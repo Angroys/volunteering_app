@@ -63,6 +63,8 @@ export interface EventItem {
   totalShifts: number;
   shifts: ShiftItem[];
   mapPin: { x: number; y: number; icon: string; color: string };
+  lat: number | null;
+  lng: number | null;
 }
 
 export type TeamStatus = 'Expected' | 'Present' | 'Late' | 'Absent' | 'Checked out';
@@ -77,6 +79,8 @@ export interface TeamMember {
   checkIn: string | null;
   checkOut: string | null;
   minutes: number;
+  /** Set when two people share the spot: the part this one does. */
+  part: string | null;
 }
 
 export interface VolunteerRecord {
@@ -133,6 +137,8 @@ export interface MyAssignment {
   checkIn: string | null;
   checkOut: string | null;
   minutes: number;
+  /** Set when two people share the spot: the part this one does. */
+  part: string | null;
 }
 
 export interface SwapRecord {
@@ -157,4 +163,42 @@ export interface Me {
   role: UserRole;
   email: string;
   accessRequest: { role: string; status: string } | null;
+}
+
+export interface Friend {
+  id: string;
+  name: string;
+  status: 'accepted' | 'pending';
+  shares: boolean;
+  shifts: { event_id: string; shift_id: string; event: string; task: string | null; starts_at: string }[];
+}
+
+export interface SplitRecord {
+  /** Null once both agreed. */
+  id: string | null;
+  mine: boolean;
+  shared: boolean;
+  other: string;
+  handover: string;
+  shiftId: string;
+  title: string;
+  when: string;
+}
+
+/** A volunteer asking to be let onto an event. */
+export interface JoinRequest {
+  id: string;
+  shift: ShiftItem;
+  name: string;
+  email: string;
+  age: number | null;
+  asked: string;
+}
+
+export interface ImportMatch {
+  imported: string;
+  imported_name: string;
+  account: string;
+  account_name: string;
+  email: string;
 }

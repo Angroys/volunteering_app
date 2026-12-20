@@ -20,7 +20,12 @@ const lookup = (text: string) => {
   if (key) return TRANSLATIONS[current][key];
   // Server messages are keyed in lower case, but toasts capitalize them first.
   const lower = PHRASES[text.charAt(0).toLowerCase() + text.slice(1)];
-  return lower ? lower[current === 'ru' ? 0 : 1] : text;
+  if (lower) return lower[current === 'ru' ? 0 : 1];
+  // "this shift is full (3/3)" is kept as "this shift is full ({0}/{1})".
+  const numbers: string[] = [];
+  const pattern = text.replace(/\d+/g, (n) => `{${numbers.push(n) - 1}}`);
+  const counted = numbers.length ? PHRASES[pattern] ?? PHRASES[pattern.charAt(0).toLowerCase() + pattern.slice(1)] : undefined;
+  return counted ? counted[current === 'ru' ? 0 : 1].replace(/\{(\d)\}/g, (_, i) => numbers[Number(i)]) : text;
 };
 
 /** tr('{0} of {1} here', 3, 8). Text without a translation comes back as it is. */
