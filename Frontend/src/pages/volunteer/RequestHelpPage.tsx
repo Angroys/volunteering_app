@@ -15,7 +15,7 @@ const HELP_OPTIONS = [
 
 export const RequestHelpPage: React.FC = () => {
   const navigate = useNavigate();
-  const { showToast } = useApp();
+  const { showToast, pushNotification, profiles } = useApp();
   const [selected, setSelected] = useState<string | null>(null);
 
   return (
@@ -40,7 +40,14 @@ export const RequestHelpPage: React.FC = () => {
                 whileTap={{ scale: 0.985 }}
                 onClick={() => {
                   setSelected(opt.id);
-                  showToast(`Request sent: ${opt.title}`);
+                  pushNotification(
+                    'coordinator',
+                    `${opt.title} · ${profiles.volunteer.name}`,
+                    `${opt.desc} at Valea Morilor cleanup.`,
+                    '/coordinator/chat/artiom',
+                    opt.icon
+                  );
+                  showToast(`Request sent to coordinator: ${opt.title}`);
                 }}
                 className={`flex items-center gap-3.5 py-5 text-left transition-colors cursor-pointer ${
                   active ? 'bg-[#E3F5CE]/40 -mx-5 px-5' : ''
@@ -74,8 +81,8 @@ export const RequestHelpPage: React.FC = () => {
         </div>
 
         <div className="mt-auto pt-8">
-          <Button variant="primary" onClick={() => navigate('/volunteer/chat/irina')}>
-            Message Irina
+          <Button variant="primary" onClick={() => navigate('/volunteer/chat/coordinator')}>
+            Message {profiles.coordinator.name.split(' ')[0]}
           </Button>
         </div>
       </main>

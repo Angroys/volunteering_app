@@ -9,7 +9,9 @@ import { AppProvider, useApp } from './store/AppContext';
 // Auth
 import { SignInPage } from './pages/auth/SignInPage';
 import { SignUpPage } from './pages/auth/SignUpPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { PendingApprovalPage } from './pages/auth/PendingApprovalPage';
+import { EditProfilePage } from './pages/shared/EditProfilePage';
 
 // Volunteer
 import { VolunteerHomePage } from './pages/volunteer/VolunteerHomePage';
@@ -24,10 +26,11 @@ import { NotificationsPage } from './pages/volunteer/NotificationsPage';
 import { ChatPage } from './pages/volunteer/ChatPage';
 import { SplitShiftPage } from './pages/volunteer/SplitShiftPage';
 import { RequestHelpPage } from './pages/volunteer/RequestHelpPage';
+import { SwapShiftPage } from './pages/volunteer/SwapShiftPage';
 
 // Organizer
 import { OrganizerHomePage } from './pages/organizer/OrganizerHomePage';
-import { CreateEventPage, MeetingPointPage } from './pages/organizer/EventFormPages';
+import { CreateEventPage, EventFormPage, MeetingPointPage } from './pages/organizer/EventFormPages';
 import { CoordinatorsPage, EventDashboardPage } from './pages/organizer/EventDashboardPages';
 import {
   AssignmentReviewPage,
@@ -126,6 +129,7 @@ const AnimatedRoutes: React.FC = () => {
           {/* Auth */}
           <Route path="/login" element={<SignInPage />} />
           <Route path="/signup" element={<SignUpPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/pending-approval" element={<PendingApprovalPage />} />
 
           {/* Volunteer */}
@@ -135,11 +139,13 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/volunteer/my-events" element={<MyEventsPage />} />
           <Route path="/volunteer/qr/:id" element={<QrPassPage />} />
           <Route path="/volunteer/profile" element={<VolunteerProfilePage />} />
+          <Route path="/volunteer/profile/edit" element={<EditProfilePage role="volunteer" />} />
           <Route path="/volunteer/friends" element={<FriendsPage />} />
           <Route path="/volunteer/certificates" element={<CertificatesPage />} />
           <Route path="/volunteer/notifications" element={<NotificationsPage />} />
           <Route path="/volunteer/chat/:thread" element={<ChatPage />} />
           <Route path="/volunteer/split-shift" element={<SplitShiftPage />} />
+          <Route path="/volunteer/swap-shift" element={<SwapShiftPage />} />
           <Route path="/volunteer/help" element={<RequestHelpPage />} />
 
           {/* Organizer */}
@@ -147,6 +153,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/organizer/create-event" element={<CreateEventPage />} />
           <Route path="/organizer/meeting-point" element={<MeetingPointPage />} />
           <Route path="/organizer/event/:id" element={<EventDashboardPage />} />
+          <Route path="/organizer/event/:id/edit" element={<EventFormPage />} />
           <Route path="/organizer/coordinators" element={<CoordinatorsPage />} />
           <Route path="/organizer/shifts" element={<ShiftsPage />} />
           <Route path="/organizer/shift/:id" element={<ShiftOverviewPage />} />
@@ -166,6 +173,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/organizer/schedule" element={<PublicSchedulePage />} />
           <Route path="/organizer/schedule/published" element={<PublishedSchedulePage />} />
           <Route path="/organizer/profile" element={<OrganizerProfilePage />} />
+          <Route path="/organizer/profile/edit" element={<EditProfilePage role="organizer" />} />
           <Route path="/organizer/access-requests" element={<AccessRequestsPage />} />
           <Route path="/organizer/confirm/:type" element={<OrgConfirmationPage />} />
           <Route path="/organizer/scan" element={<ScanQrFlowPage role="organizer" />} />
@@ -184,6 +192,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/coordinator/handover" element={<ShiftHandoverPage />} />
           <Route path="/coordinator/chat/:thread" element={<CoordinatorChatPage />} />
           <Route path="/coordinator/profile" element={<CoordinatorProfilePage />} />
+          <Route path="/coordinator/profile/edit" element={<EditProfilePage role="coordinator" />} />
           <Route path="/coordinator/assigned-shift" element={<AssignedShiftPage />} />
           <Route path="/coordinator/settings" element={<CoordinatorSettingsPage />} />
 

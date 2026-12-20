@@ -3,15 +3,38 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
+import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
 
 export const OrganizerHomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { events } = useApp();
+  const { events, shifts, setActiveEventId, resetDraftEventForm } = useApp();
   const primary = events[0];
-  const secondary = events.slice(1, 3);
+  const secondary = events.slice(1);
+
+  const getEventStats = (eventId: string) => {
+    const evShifts = shifts.filter((s) => s.eventId === eventId);
+    const totalShifts = evShifts.length;
+    const covered = evShifts.filter((s) => s.registered >= s.min).length;
+    const needed = evShifts.reduce((acc, s) => acc + Math.max(0, s.min - s.registered), 0);
+    const registered = evShifts.reduce((acc, s) => acc + s.registered, 0);
+    return { totalShifts, covered, needed, registered };
+  };
+
+  const openEvent = (id: string) => {
+    setActiveEventId(id);
+    navigate(`/organizer/event/${id}`);
+  };
+
+  const startCreate = () => {
+    resetDraftEventForm();
+    navigate('/organizer/create-event');
+  };
+
+  const primaryStats = primary ? getEventStats(primary.id) : null;
+  const draftCount = events.filter((e) => !e.published).length;
 
   return (
     <PageTransition className="pb-32 md:pb-12">
@@ -25,12 +48,12 @@ export const OrganizerHomePage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[1120px] md:px-8 md:py-8">
         <div className="mb-4 flex items-center justify-between gap-4 md:mb-6">
-          <div className="flex items-baseline gap-3">
+          <div className="flex flex-wrap items-baseline gap-3">
             <h1 className="font-display text-[34px] leading-none text-[#102D24] md:text-[40px]">
               MY EVENTS
             </h1>
             <span className="text-[14px] font-bold tracking-[-0.02em] text-[#52665D]">
-              {events.length > 2 ? `${events.length} upcoming` : '2 upcoming'}
+              {events.length} total{draftCount > 0 ? ` · ${draftCount} draft` : ''}
             </span>
           </div>
           <Button
@@ -38,84 +61,138 @@ export const OrganizerHomePage: React.FC = () => {
             size="md"
             fullWidth={false}
             className="hidden md:inline-flex"
-            onClick={() => navigate('/organizer/create-event')}
+            onClick={startCreate}
           >
             +  Create event
           </Button>
         </div>
 
-        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
-          {/* Hero event card */}
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.985 }}
-            onClick={() => navigate(`/organizer/event/${primary.id}`)}
-            className="block w-full text-left cursor-pointer lg:col-span-7 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-5"
-          >
-            <div className="h-[174px] w-full overflow-hidden rounded-[22px] md:h-[260px]">
-              <img
-                src={primary.image}
-                alt={primary.title}
-                className="h-full w-full object-cover object-top"
-              />
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#102D24] md:text-[26px]">
-                {primary.title}
-              </h2>
-              <Icon name="arrow_forward" size={23} className="text-[#102D24]" />
-            </div>
-            <p className="mt-1 text-[15px] font-medium text-[#52665D]">
-              {primary.dateShort}  ·  {primary.city}
+        {!primary ? (
+          <div className="rounded-[28px] border border-[#DDE8DF] bg-[#F3F8F0] p-8 text-center">
+            <p className="font-display text-[26px] text-[#102D24]">NO EVENTS YET</p>
+            <p className="mt-2 text-[14px] font-medium text-[#52665D]">
+              Create your first event to start scheduling shifts and volunteers.
             </p>
-            <div className="mt-3 flex items-center justify-between">
-              <span className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
-                {primary.shiftsCovered ?? 3} of {primary.totalShifts ?? 4} shifts covered
-              </span>
-              <span className="text-[14px] font-bold tracking-[-0.02em] text-[#00543B]">
-                3 more needed
-              </span>
+            <div className="mt-5 inline-block">
+              <Button variant="primary" size="md" fullWidth={false} onClick={startCreate}>
+                +  Create event
+              </Button>
             </div>
-          </motion.button>
-
-          <div className="my-5 h-px w-full bg-[#DDE8DF] lg:hidden" />
-
-          {/* Secondary Events */}
-          <div className="flex flex-col gap-4 lg:col-span-5 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
-            <h3 className="hidden lg:block font-display text-[22px] leading-none text-[#102D24] mb-1">
-              UPCOMING
-            </h3>
-            {secondary.map((ev) => (
-              <motion.button
-                key={ev.id}
-                type="button"
-                whileTap={{ scale: 0.985 }}
-                onClick={() => navigate(`/organizer/event/${ev.id}`)}
-                className="flex w-full items-center gap-4 text-left hover:bg-[#F3F8F0]/70 rounded-[18px] md:p-2 md:-mx-2 transition-colors cursor-pointer"
-              >
-                <img
-                  src={ev.image}
-                  alt={ev.title}
-                  className="h-[84px] w-[84px] shrink-0 rounded-[18px] object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[17px] font-bold tracking-[-0.02em] text-[#102D24]">
-                    {ev.title}
-                  </p>
-                  <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">
-                    {ev.dateShort}  ·  {ev.timeRange}
-                  </p>
-                  <p className="mt-1.5 text-[13px] font-bold tracking-[-0.02em] text-[#00543B]">
-                    {ev.shiftsCovered ?? 2} of {ev.totalShifts ?? 2} shifts covered
-                  </p>
-                </div>
-              </motion.button>
-            ))}
           </div>
-        </div>
+        ) : (
+          <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
+            {/* Hero event card */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.985 }}
+              onClick={() => openEvent(primary.id)}
+              className="block w-full text-left cursor-pointer lg:col-span-7 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-5"
+            >
+              <div className="relative h-[174px] w-full overflow-hidden rounded-[22px] md:h-[260px]">
+                <img
+                  src={primary.image}
+                  alt={primary.title}
+                  className="h-full w-full object-cover object-top"
+                />
+                <div className="absolute left-3 top-3 flex gap-2">
+                  <StatusBadge tone={primary.published ? 'confirmed' : 'pending'}>
+                    {primary.published ? 'Published' : 'Draft'}
+                  </StatusBadge>
+                  {primary.ageRestriction && (
+                    <StatusBadge tone="restricted">{primary.ageRestriction}</StatusBadge>
+                  )}
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#102D24] md:text-[26px]">
+                  {primary.title}
+                </h2>
+                <Icon name="arrow_forward" size={23} className="text-[#102D24]" />
+              </div>
+              <p className="mt-1 text-[15px] font-medium text-[#52665D]">
+                {primary.dateShort}  ·  {primary.timeRange}  ·  {primary.city}
+              </p>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
+                  {primaryStats?.covered ?? 0} of {primaryStats?.totalShifts ?? 0} shifts covered
+                </span>
+                <span
+                  className={`text-[14px] font-bold tracking-[-0.02em] ${
+                    (primaryStats?.needed ?? 0) > 0 ? 'text-[#B42318]' : 'text-[#00543B]'
+                  }`}
+                >
+                  {(primaryStats?.needed ?? 0) > 0
+                    ? `${primaryStats?.needed} more needed`
+                    : 'All minimums met'}
+                </span>
+              </div>
+            </motion.button>
+
+            <div className="my-5 h-px w-full bg-[#DDE8DF] lg:hidden" />
+
+            {/* Secondary Events */}
+            <div className="flex flex-col gap-4 lg:col-span-5 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
+              <h3 className="hidden lg:block font-display text-[22px] leading-none text-[#102D24] mb-1">
+                ALL OTHER EVENTS
+              </h3>
+              {secondary.length === 0 ? (
+                <p className="text-[13px] font-medium text-[#52665D]">
+                  No other events yet.
+                </p>
+              ) : (
+                secondary.map((ev) => {
+                  const st = getEventStats(ev.id);
+                  return (
+                    <motion.button
+                      key={ev.id}
+                      type="button"
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => openEvent(ev.id)}
+                      className="flex w-full items-center gap-4 text-left hover:bg-[#F3F8F0]/70 rounded-[18px] md:p-2 md:-mx-2 transition-colors cursor-pointer"
+                    >
+                      <div className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-[18px]">
+                        <img
+                          src={ev.image}
+                          alt={ev.title}
+                          className="h-full w-full object-cover"
+                        />
+                        {!ev.published && (
+                          <span className="absolute bottom-1 left-1 rounded-full bg-[#102D24]/85 px-2 py-0.5 text-[10px] font-bold text-white">
+                            Draft
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-[17px] font-bold tracking-[-0.02em] text-[#102D24]">
+                            {ev.title}
+                          </p>
+                        </div>
+                        <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">
+                          {ev.dateShort}  ·  {ev.timeRange}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <span className="text-[13px] font-bold tracking-[-0.02em] text-[#00543B]">
+                            {st.covered} of {st.totalShifts} shifts covered
+                          </span>
+                          <StatusBadge tone={ev.published ? 'confirmed' : 'pending'}>
+                            {ev.published ? 'Live' : 'Draft'}
+                          </StatusBadge>
+                          {ev.ageRestriction && (
+                            <StatusBadge tone="restricted">{ev.ageRestriction}</StatusBadge>
+                          )}
+                        </div>
+                      </div>
+                    </motion.button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="mt-10 md:hidden">
-          <Button variant="primary" onClick={() => navigate('/organizer/create-event')}>
+          <Button variant="primary" onClick={startCreate}>
             +  Create event
           </Button>
         </div>

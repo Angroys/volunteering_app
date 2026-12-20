@@ -9,10 +9,14 @@ import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { INITIAL_CERTIFICATES } from '../../data/mockData';
 import { useApp } from '../../store/AppContext';
 
+import { getInitials } from '../../utils/notifications';
+
 export const CertificatesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { showToast } = useApp();
+  const { showToast, profiles } = useApp();
   const [certModal, setCertModal] = useState(false);
+  const volName = profiles.volunteer.name;
+  const volInitials = getInitials(volName);
 
   return (
     <PageTransition className="flex flex-col pb-10">
@@ -101,14 +105,14 @@ export const CertificatesPage: React.FC = () => {
             Certificate of Volunteering
           </p>
           <p className="font-display mt-2 text-[30px] leading-tight text-[#102D24]">
-            ARTIOM CUCIUC
+            {volName.toUpperCase()}
           </p>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
             Completed <strong>3 events</strong> and logged <strong>12 h 30 min</strong> of
-            verified community service in Chișinău.
+            verified community service in {profiles.volunteer.city}.
           </p>
           <p className="mt-4 text-[11px] font-semibold text-[#00543B]">
-            ID: RLY-2026-AC-019 · Dec 2026
+            ID: RLY-2026-{volInitials}-019 · Dec 2026
           </p>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5">

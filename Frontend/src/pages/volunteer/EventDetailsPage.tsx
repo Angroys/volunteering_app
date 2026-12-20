@@ -1,19 +1,50 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TopBar } from '../../components/ui/TopBar';
 import { ChisinauMap } from '../../components/ui/ChisinauMap';
 import { CapacityBar } from '../../components/ui/CapacityBar';
 import { Button } from '../../components/ui/Button';
-import { PageTransition } from '../../components/ui/Overlays';
+import { Icon } from '../../components/ui/Icon';
+import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
 
 export const EventDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { events, registeredEventIds } = useApp();
+  const { events, registeredEventIds, canJoinEvent, leaveEvent, showToast } = useApp();
+  const [leaveOpen, setLeaveOpen] = useState(false);
 
-  const ev = events.find((e) => e.id === id) ?? events[0];
+  const ev = events.find((e) => e.id === id);
+
+  if (!ev || !ev.published) {
+    return (
+      <PageTransition className="pb-28 md:pb-12">
+        <TopBar title="Event details" onBack={() => navigate('/volunteer')} />
+        <main className="mx-auto flex max-w-[540px] flex-col items-center px-5 py-16 text-center">
+          <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#F3F8F0] text-[#52665D]">
+            <Icon name="visibility_off" size={30} />
+          </div>
+          <h1 className="font-display text-[32px] leading-none text-[#102D24]">
+            EVENT UNAVAILABLE
+          </h1>
+          <p className="mt-2.5 text-[14px] font-medium text-[#52665D]">
+            This event is not published yet or has been removed by the organizer.
+          </p>
+          <Button
+            variant="primary"
+            className="mt-6"
+            fullWidth={false}
+            onClick={() => navigate('/volunteer')}
+          >
+            Back to events
+          </Button>
+        </main>
+      </PageTransition>
+    );
+  }
+
   const isRegistered = registeredEventIds.includes(ev.id);
+  const joinCheck = canJoinEvent(ev);
   const moreNeeded = Math.max(0, ev.min - ev.registered);
 
   return (
@@ -32,9 +63,16 @@ export const EventDetailsPage: React.FC = () => {
               />
             </div>
 
-            <h2 className="mt-4 text-[25px] font-bold leading-tight tracking-[-0.02em] text-[#102D24] md:text-[30px]">
-              {ev.title}
-            </h2>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <h2 className="text-[25px] font-bold leading-tight tracking-[-0.02em] text-[#102D24] md:text-[30px]">
+                {ev.title}
+              </h2>
+              {ev.ageRestriction && (
+                <span className="rounded-full bg-[#102D24] px-3 py-1 text-[11px] font-bold text-white">
+                  {ev.ageRestriction} ONLY
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-[14px] font-semibold text-[#102D24] lg:hidden">
               {ev.dateShort}   ·   {ev.timeRange}   ·   {ev.duration}
             </p>
@@ -88,8 +126,15 @@ export const EventDetailsPage: React.FC = () => {
               <p className="text-[15px] font-medium text-[#52665D]">
                 {ev.timeRange}   ·   {ev.duration}
               </p>
-              <div className="mt-3 inline-flex rounded-full bg-[#E3F5CE] px-3 py-1 text-[12px] font-bold text-[#00543B]">
-                {ev.role}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="inline-flex rounded-full bg-[#E3F5CE] px-3 py-1 text-[12px] font-bold text-[#00543B]">
+                  {ev.role}
+                </span>
+                {ev.ageRestriction && (
+                  <span className="inline-flex rounded-full bg-[#102D24] px-3 py-1 text-[12px] font-bold text-white">
+                    {ev.ageRestriction}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -111,26 +156,83 @@ export const EventDetailsPage: React.FC = () => {
               className="mt-2.5"
             />
 
-            <div className="mt-6">
+            {!isRegistered && !joinCheck.ok && (
+              <div className="mt-4 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-[13px] font-medium text-[#B91C1C]">
+                <p className="font-bold">{joinCheck.reason}</p>
+                {ev.ageRestriction === '18+' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/volunteer/profile/edit')}
+                    className="mt-1.5 underline font-bold cursor-pointer"
+                  >
+                    Update age in profile
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-col gap-2.5">
               {isRegistered ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => navigate(`/volunteer/qr/${ev.id}`)}
-                >
-                  View QR pass
-                </Button>
+                <>
+                  <Button
+                    variant="primary"
+                    onClick={() => navigate(`/volunteer/qr/${ev.id}`)}
+                  >
+                    View QR pass
+                  </Button>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Button
+                      size="md"
+                      variant="outline"
+                      onClick={() => navigate('/volunteer/swap-shift')}
+                    >
+                      Swap shift
+                    </Button>
+                    <Button
+                      size="md"
+                      variant="danger"
+                      onClick={() => setLeaveOpen(true)}
+                    >
+                      Leave shift
+                    </Button>
+                  </div>
+                </>
               ) : (
                 <Button
                   variant="primary"
+                  disabled={!joinCheck.ok}
                   onClick={() => navigate(`/volunteer/event/${ev.id}/register`)}
                 >
-                  Register for this shift
+                  {joinCheck.ok ? 'Register for this shift' : ev.ageRestriction === '18+' ? '18+ Age Required' : 'Unavailable'}
                 </Button>
               )}
             </div>
           </div>
         </div>
       </main>
+
+      <BottomSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} title="LEAVE SHIFT?">
+        <p className="text-[14px] font-medium text-[#52665D]">
+          Your spot for <strong className="text-[#102D24]">{ev.title}</strong> will reopen for other volunteers and the coordinator will be notified.
+        </p>
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <Button size="md" variant="outline" onClick={() => setLeaveOpen(false)}>
+            Stay on shift
+          </Button>
+          <Button
+            size="md"
+            variant="danger"
+            onClick={() => {
+              leaveEvent(ev.id);
+              setLeaveOpen(false);
+              showToast('You left the shift');
+              navigate('/volunteer/my-events');
+            }}
+          >
+            Confirm leave
+          </Button>
+        </div>
+      </BottomSheet>
     </PageTransition>
   );
 };

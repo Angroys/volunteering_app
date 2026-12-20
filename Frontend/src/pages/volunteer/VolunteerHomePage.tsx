@@ -12,11 +12,16 @@ import { useApp } from '../../store/AppContext';
 export const VolunteerHomePage: React.FC = () => {
   const navigate = useNavigate();
   const isDesktop = useIsDesktop(1024);
-  const { events } = useApp();
+  const { events, profiles, notifications } = useApp();
   const [onlyWithFriends, setOnlyWithFriends] = useState(false);
   const [selectedPin, setSelectedPin] = useState<string | undefined>();
 
-  const visibleEvents = onlyWithFriends ? events.filter((e) => e.withFriends) : events;
+  const publishedEvents = events.filter((e) => e.published);
+  const visibleEvents = onlyWithFriends
+    ? publishedEvents.filter((e) => e.withFriends)
+    : publishedEvents;
+  const volAge = profiles.volunteer.age;
+  const unreadCount = notifications.filter((n) => n.audience === 'volunteer' && !n.read).length;
 
   return (
     <PageTransition className="pb-28 md:pb-10">
@@ -43,7 +48,9 @@ export const VolunteerHomePage: React.FC = () => {
               className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer"
             >
               <Icon name="notifications" size={21} />
-              <span className="absolute right-[1px] top-0 h-[10px] w-[10px] rounded-full border-[1.5px] border-white bg-[#00543B]" />
+              {unreadCount > 0 && (
+                <span className="absolute right-[1px] top-0 h-[10px] w-[10px] rounded-full border-[1.5px] border-white bg-[#00543B]" />
+              )}
             </motion.button>
           </>
         }
@@ -81,8 +88,8 @@ export const VolunteerHomePage: React.FC = () => {
               className="relative inline-flex h-[42px] items-center gap-2 rounded-full border border-[#102D24] bg-white px-4 text-[13px] font-bold text-[#102D24] hover:bg-[#F3F8F0] transition-colors cursor-pointer"
             >
               <Icon name="notifications" size={19} />
-              <span>Inbox</span>
-              <span className="h-[8px] w-[8px] rounded-full bg-[#00543B]" />
+              <span>Inbox{unreadCount > 0 ? ` · ${unreadCount}` : ''}</span>
+              {unreadCount > 0 && <span className="h-[8px] w-[8px] rounded-full bg-[#00543B]" />}
             </motion.button>
           </div>
         </div>
@@ -163,8 +170,14 @@ export const VolunteerHomePage: React.FC = () => {
                         />
                       </div>
                       {ev.ageRestriction && (
-                        <span className="inline-flex h-[34px] items-center justify-center rounded-full bg-[#E3F5CE] px-3 text-[12px] font-bold text-[#102D24]">
-                          {ev.ageRestriction}
+                        <span
+                          className={`inline-flex h-[32px] items-center justify-center rounded-full px-3 text-[11px] font-bold ${
+                            ev.ageRestriction === '18+' && volAge < 18
+                              ? 'bg-[#FEF2F2] text-[#B91C1C]'
+                              : 'bg-[#E3F5CE] text-[#102D24]'
+                          }`}
+                        >
+                          {ev.ageRestriction === '18+' && volAge < 18 ? '18+ · Restricted' : ev.ageRestriction}
                         </span>
                       )}
                     </div>

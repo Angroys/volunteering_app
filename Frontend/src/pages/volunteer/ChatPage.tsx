@@ -5,36 +5,81 @@ import { TopBar } from '../../components/ui/TopBar';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { getInitials } from '../../utils/notifications';
 
 export const ChatPage: React.FC = () => {
-  const { thread = 'irina' } = useParams();
+  const { thread = 'coordinator' } = useParams();
   const navigate = useNavigate();
-  const { messages, sendMessage } = useApp();
+  const { messages, sendMessage, notifications, markNotificationRead, profiles } = useApp();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
-  const isIrina = thread !== 'lia';
-  const contact = isIrina
-    ? { header: 'Coordinator', initials: 'IP', name: 'Irina P.', sub: 'Coordinator  ·  Logistics' }
-    : { header: 'Shift partner', initials: 'LD', name: 'Lia D.', sub: 'Volunteer  ·  Split shift' };
+  const isLia = thread === 'lia';
+  const canonicalKey = isLia ? 'lia' : 'artiom';
+  const coordName = profiles.coordinator.name;
+  const coordShort = coordName.split(' ')[0] + (coordName.split(' ')[1] ? ` ${coordName.split(' ')[1][0]}.` : '');
 
-  const threadMessages = messages[thread] ?? messages.irina ?? [];
+  const contact = isLia
+    ? {
+        header: 'Shift partner',
+        initials: 'LD',
+        name: 'Lia D.',
+        sub: 'Volunteer  ·  Split shift',
+        meta: 'Sat, 19 Dec  ·  Shared spot',
+      }
+    : {
+        header: 'Coordinator',
+        initials: getInitials(coordName),
+        name: coordShort,
+        sub: 'Coordinator  ·  Logistics (shared 1:1 thread)',
+        meta: 'Sat, 19 Dec  ·  Logistics',
+      };
+
+  const threadMessages = messages[canonicalKey] ?? [];
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [threadMessages.length]);
+  }, [threadMessages.length, canonicalKey]);
+
+  // Mark matching message notifications as read when opening the thread
+  useEffect(() => {
+    const targetPath = isLia ? '/volunteer/chat/lia' : '/volunteer/chat/coordinator';
+    notifications
+      .filter((n) => n.audience === 'volunteer' && !n.read && (n.to === targetPath || (!isLia && n.to === '/volunteer/chat/irina')))
+      .forEach((n) => markNotificationRead(n.id));
+  }, [canonicalKey, isLia, notifications, markNotificationRead]);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
-    sendMessage(thread, text.trim());
+    sendMessage(canonicalKey, text.trim(), 'volunteer');
     setText('');
   };
 
   const threads = [
-    { id: 'irina', initials: 'IP', name: 'Irina P.', sub: 'Coordinator  ·  Logistics' },
-    { id: 'lia', initials: 'LD', name: 'Lia D.', sub: 'Volunteer  ·  Split shift' },
+    {
+      id: 'coordinator',
+      key: 'artiom',
+      initials: getInitials(coordName),
+      name: coordShort,
+      sub: 'Coordinator  ·  Logistics',
+    },
+    {
+      id: 'lia',
+      key: 'lia',
+      initials: 'LD',
+      name: 'Lia D.',
+      sub: 'Volunteer  ·  Split shift',
+    },
   ];
+
+  const hasUnreadFor = (tId: string) =>
+    notifications.some(
+      (n) =>
+        n.audience === 'volunteer' &&
+        !n.read &&
+        (n.to === `/volunteer/chat/${tId}` || (tId === 'coordinator' && n.to === '/volunteer/chat/irina'))
+    );
 
   return (
     <PageTransition className="flex h-[100dvh] flex-col md:p-6 md:h-[100dvh]">
@@ -55,8 +100,9 @@ export const ChatPage: React.FC = () => {
           </div>
           <div className="flex flex-col gap-2">
             {threads.map((t) => {
-              const active = (thread === 'lia' ? 'lia' : 'irina') === t.id;
-              const lastMsg = (messages[t.id] ?? []).slice(-1)[0];
+              const active = (isLia ? 'lia' : 'coordinator') === t.id;
+              const lastMsg = (messages[t.key] ?? []).slice(-1)[0];
+              const unread = hasUnreadFor(t.id);
               return (
                 <button
                   key={t.id}
@@ -66,13 +112,23 @@ export const ChatPage: React.FC = () => {
                     active ? 'bg-white border border-[#DDE8DF] shadow-xs' : 'hover:bg-white/60'
                   }`}
                 >
-                  <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[13px] font-bold text-white">
+                  <div className="relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[13px] font-bold text-white">
                     {t.initials}
+                    {unread && (
+                      <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#B42318]" />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-bold text-[#102D24]">{t.name}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[14px] font-bold text-[#102D24]">{t.name}</p>
+                      {lastMsg && (
+                        <span className="shrink-0 text-[10px] font-semibold text-[#52665D]">
+                          {lastMsg.time}
+                        </span>
+                      )}
+                    </div>
                     <p className="truncate text-[12px] font-medium text-[#52665D]">
-                      {lastMsg?.text ?? t.sub}
+                      {lastMsg ? `${lastMsg.senderRole === 'volunteer' ? 'You: ' : ''}${lastMsg.text}` : t.sub}
                     </p>
                   </div>
                 </button>
@@ -87,26 +143,34 @@ export const ChatPage: React.FC = () => {
             <TopBar title={contact.header} />
           </div>
 
-          <div className="flex items-center gap-3.5 border-b border-[#DDE8DF] px-5 pb-4 pt-1 md:py-4">
-            <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[15px] font-bold text-white">
-              {contact.initials}
+          <div className="flex items-center justify-between gap-3 border-b border-[#DDE8DF] px-5 pb-4 pt-1 md:py-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[15px] font-bold text-white">
+                {contact.initials}
+              </div>
+              <div>
+                <p className="text-[19px] font-bold tracking-[-0.02em] text-[#102D24]">
+                  {contact.name}
+                </p>
+                <p className="text-[13px] font-medium text-[#52665D]">{contact.sub}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-[19px] font-bold tracking-[-0.02em] text-[#102D24]">
-                {contact.name}
-              </p>
-              <p className="text-[13px] font-medium text-[#52665D]">{contact.sub}</p>
-            </div>
+            {!isLia && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#E3F5CE] px-3 py-1 text-[11px] font-bold text-[#00543B]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#00543B]" />
+                Live thread
+              </span>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto px-5 py-4">
             <p className="mb-5 text-center text-[12px] font-semibold text-[#52665D]">
-              Sat, 19 Dec  ·  Logistics
+              {contact.meta}
             </p>
 
             <div className="flex flex-col gap-3">
               {threadMessages.map((msg) => {
-                const isMe = msg.sender === 'me';
+                const isMe = msg.senderRole === 'volunteer';
                 return (
                   <motion.div
                     key={msg.id}
@@ -127,7 +191,7 @@ export const ChatPage: React.FC = () => {
                         isMe ? 'text-[#E3F5CE]' : 'text-[#52665D]'
                       }`}
                     >
-                      {isMe ? `You · ${msg.time}` : `${contact.name} · ${msg.time}`}
+                      {isMe ? `You · ${msg.time}` : `${msg.senderName} · ${msg.time}`}
                     </p>
                   </motion.div>
                 );
@@ -137,19 +201,28 @@ export const ChatPage: React.FC = () => {
           </div>
 
           <div className="border-t border-[#DDE8DF] bg-white px-5 pb-5 pt-3 safe-pb">
-            <button
-              type="button"
-              onClick={() => navigate('/volunteer/split-shift')}
-              className="mb-3 inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
-            >
-              Open shift tools
-            </button>
+            <div className="mb-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => navigate('/volunteer/split-shift')}
+                className="inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
+              >
+                Split shift
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/volunteer/swap-shift')}
+                className="inline-flex h-[36px] items-center rounded-full bg-[#F3F8F0] border border-[#DDE8DF] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
+              >
+                Swap shift
+              </button>
+            </div>
 
             <form onSubmit={handleSend} className="flex items-center gap-2.5">
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Write a message…"
+                placeholder={isLia ? 'Write to Lia…' : `Message ${coordShort}…`}
                 className="h-[50px] flex-1 rounded-full border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
               />
               <motion.button

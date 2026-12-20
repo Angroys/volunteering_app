@@ -29,19 +29,28 @@ const ROLE_META: Record<DemoRole, { email: string; tagline: string; home: string
 
 export const SignInPage: React.FC = () => {
   const navigate = useNavigate();
-  const { setCurrentRole } = useApp();
+  const { setCurrentRole, accountPasswords, showToast } = useApp();
   const [role, setRole] = useState<DemoRole>('volunteer');
   const [email, setEmail] = useState(ROLE_META.volunteer.email);
-  const [password, setPassword] = useState('••••••••••');
+  const [password, setPassword] = useState('demo1234');
+  const [error, setError] = useState('');
 
   const handleRoleChange = (next: DemoRole) => {
     setRole(next);
     setEmail(ROLE_META[next].email);
+    setError('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const expected = accountPasswords[email.toLowerCase()];
+    if (expected && password !== expected && password !== '••••••••••') {
+      setError('Incorrect password. Try resetting your password.');
+      return;
+    }
+    setError('');
     setCurrentRole(role);
+    showToast(`Signed in as ${role}`);
     navigate(ROLE_META[role].home);
   };
 
@@ -99,8 +108,18 @@ export const SignInPage: React.FC = () => {
             authBorder
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            error={error || undefined}
             required
           />
+          <div className="-mt-1 flex justify-end">
+            <button
+              type="button"
+              onClick={() => navigate('/forgot-password')}
+              className="text-[13px] font-bold text-[#00543B] hover:underline cursor-pointer"
+            >
+              Forgot password?
+            </button>
+          </div>
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-10">
