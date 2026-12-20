@@ -5,12 +5,14 @@ import { TopBar } from '../../components/ui/TopBar';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { getInitials } from '../../utils/notifications';
 
 export const ChatPage: React.FC = () => {
   const { thread = 'coordinator' } = useParams();
   const navigate = useNavigate();
   const { messages, sendMessage, notifications, markNotificationRead, profiles } = useApp();
+  const { t, localizeSeedMessage, translateUserRole, translateShiftRole } = useI18n();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -21,18 +23,18 @@ export const ChatPage: React.FC = () => {
 
   const contact = isLia
     ? {
-        header: 'Shift partner',
+        header: t('chat.shiftPartner'),
         initials: 'LD',
         name: 'Lia D.',
-        sub: 'Volunteer  ·  Split shift',
-        meta: 'Sat, 19 Dec  ·  Shared spot',
+        sub: `${translateUserRole('volunteer')}  ·  ${t('chat.splitShift')}`,
+        meta: t('chat.metaSharedSpot'),
       }
     : {
-        header: 'Coordinator',
+        header: translateUserRole('coordinator'),
         initials: getInitials(coordName),
         name: coordShort,
-        sub: 'Coordinator  ·  Logistics (shared 1:1 thread)',
-        meta: 'Sat, 19 Dec  ·  Logistics',
+        sub: `${translateUserRole('coordinator')}  ·  ${translateShiftRole('Logistics')} (${t('chat.sharedThread')})`,
+        meta: t('chat.metaLogistics'),
       };
 
   const threadMessages = messages[canonicalKey] ?? [];
@@ -41,7 +43,6 @@ export const ChatPage: React.FC = () => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [threadMessages.length, canonicalKey]);
 
-  // Mark matching message notifications as read when opening the thread
   useEffect(() => {
     const targetPath = isLia ? '/volunteer/chat/lia' : '/volunteer/chat/coordinator';
     notifications
@@ -62,14 +63,14 @@ export const ChatPage: React.FC = () => {
       key: 'artiom',
       initials: getInitials(coordName),
       name: coordShort,
-      sub: 'Coordinator  ·  Logistics',
+      sub: `${translateUserRole('coordinator')}  ·  ${translateShiftRole('Logistics')}`,
     },
     {
       id: 'lia',
       key: 'lia',
       initials: 'LD',
       name: 'Lia D.',
-      sub: 'Volunteer  ·  Split shift',
+      sub: `${translateUserRole('volunteer')}  ·  ${t('chat.splitShift')}`,
     },
   ];
 
@@ -88,39 +89,39 @@ export const ChatPage: React.FC = () => {
         <aside className="hidden md:flex md:col-span-4 md:flex-col border-r border-[#DDE8DF] bg-[#F3F8F0]/55 p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-display text-[26px] leading-none text-[#102D24]">
-              MESSAGES
+              {t('chat.title')}
             </h2>
             <button
               type="button"
               onClick={() => navigate('/volunteer/notifications')}
               className="text-[12px] font-bold text-[#00543B] cursor-pointer"
             >
-              Inbox
+              {t('nav.inbox')}
             </button>
           </div>
           <div className="flex flex-col gap-2">
-            {threads.map((t) => {
-              const active = (isLia ? 'lia' : 'coordinator') === t.id;
-              const lastMsg = (messages[t.key] ?? []).slice(-1)[0];
-              const unread = hasUnreadFor(t.id);
+            {threads.map((th) => {
+              const active = (isLia ? 'lia' : 'coordinator') === th.id;
+              const lastMsg = (messages[th.key] ?? []).slice(-1)[0];
+              const unread = hasUnreadFor(th.id);
               return (
                 <button
-                  key={t.id}
+                  key={th.id}
                   type="button"
-                  onClick={() => navigate(`/volunteer/chat/${t.id}`)}
+                  onClick={() => navigate(`/volunteer/chat/${th.id}`)}
                   className={`flex items-center gap-3 rounded-[18px] p-3 text-left transition-colors cursor-pointer ${
                     active ? 'bg-white border border-[#DDE8DF] shadow-xs' : 'hover:bg-white/60'
                   }`}
                 >
                   <div className="relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[13px] font-bold text-white">
-                    {t.initials}
+                    {th.initials}
                     {unread && (
                       <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#B42318]" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-[14px] font-bold text-[#102D24]">{t.name}</p>
+                      <p className="truncate text-[14px] font-bold text-[#102D24]">{th.name}</p>
                       {lastMsg && (
                         <span className="shrink-0 text-[10px] font-semibold text-[#52665D]">
                           {lastMsg.time}
@@ -128,7 +129,9 @@ export const ChatPage: React.FC = () => {
                       )}
                     </div>
                     <p className="truncate text-[12px] font-medium text-[#52665D]">
-                      {lastMsg ? `${lastMsg.senderRole === 'volunteer' ? 'You: ' : ''}${lastMsg.text}` : t.sub}
+                      {lastMsg
+                        ? `${lastMsg.senderRole === 'volunteer' ? `${t('common.you')}: ` : ''}${localizeSeedMessage(lastMsg)}`
+                        : th.sub}
                     </p>
                   </div>
                 </button>
@@ -158,7 +161,7 @@ export const ChatPage: React.FC = () => {
             {!isLia && (
               <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#E3F5CE] px-3 py-1 text-[11px] font-bold text-[#00543B]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#00543B]" />
-                Live thread
+                {t('chat.liveThread')}
               </span>
             )}
           </div>
@@ -184,14 +187,14 @@ export const ChatPage: React.FC = () => {
                     }`}
                   >
                     <p className="whitespace-pre-line text-[14px] font-medium leading-snug">
-                      {msg.text}
+                      {localizeSeedMessage(msg)}
                     </p>
                     <p
                       className={`mt-1 text-right text-[11px] ${
                         isMe ? 'text-[#E3F5CE]' : 'text-[#52665D]'
                       }`}
                     >
-                      {isMe ? `You · ${msg.time}` : `${msg.senderName} · ${msg.time}`}
+                      {isMe ? `${t('common.you')} · ${msg.time}` : `${msg.senderName} · ${msg.time}`}
                     </p>
                   </motion.div>
                 );
@@ -207,14 +210,14 @@ export const ChatPage: React.FC = () => {
                 onClick={() => navigate('/volunteer/split-shift')}
                 className="inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
               >
-                Split shift
+                {t('chat.splitShift')}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/volunteer/swap-shift')}
                 className="inline-flex h-[36px] items-center rounded-full bg-[#F3F8F0] border border-[#DDE8DF] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
               >
-                Swap shift
+                {t('chat.swapShift')}
               </button>
             </div>
 
@@ -222,13 +225,13 @@ export const ChatPage: React.FC = () => {
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={isLia ? 'Write to Lia…' : `Message ${coordShort}…`}
+                placeholder={isLia ? t('chat.messageTo', { name: 'Lia' }) : t('chat.messageTo', { name: coordShort })}
                 className="h-[50px] flex-1 rounded-full border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
               />
               <motion.button
                 type="submit"
                 whileTap={{ scale: 0.9 }}
-                aria-label="Send message"
+                aria-label={t('chat.sendAria')}
                 className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#00543B] text-white cursor-pointer"
               >
                 <Icon name="send" size={20} />

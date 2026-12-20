@@ -7,28 +7,30 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const EventDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { events, registeredEventIds, canJoinEvent, leaveEvent, showToast } = useApp();
+  const { t, localizeEvent } = useI18n();
   const [leaveOpen, setLeaveOpen] = useState(false);
 
-  const ev = events.find((e) => e.id === id);
+  const rawEv = events.find((e) => e.id === id);
 
-  if (!ev || !ev.published) {
+  if (!rawEv || !rawEv.published) {
     return (
       <PageTransition className="pb-28 md:pb-12">
-        <TopBar title="Event details" onBack={() => navigate('/volunteer')} />
+        <TopBar title={t('vol.eventDetails')} onBack={() => navigate('/volunteer')} />
         <main className="mx-auto flex max-w-[540px] flex-col items-center px-5 py-16 text-center">
           <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#F3F8F0] text-[#52665D]">
             <Icon name="visibility_off" size={30} />
           </div>
           <h1 className="font-display text-[32px] leading-none text-[#102D24]">
-            EVENT UNAVAILABLE
+            {t('vol.eventUnavailable')}
           </h1>
           <p className="mt-2.5 text-[14px] font-medium text-[#52665D]">
-            This event is not published yet or has been removed by the organizer.
+            {t('vol.eventUnavailableDesc')}
           </p>
           <Button
             variant="primary"
@@ -36,20 +38,21 @@ export const EventDetailsPage: React.FC = () => {
             fullWidth={false}
             onClick={() => navigate('/volunteer')}
           >
-            Back to events
+            {t('vol.backToEvents')}
           </Button>
         </main>
       </PageTransition>
     );
   }
 
-  const isRegistered = registeredEventIds.includes(ev.id);
-  const joinCheck = canJoinEvent(ev);
-  const moreNeeded = Math.max(0, ev.min - ev.registered);
+  const ev = localizeEvent(rawEv);
+  const isRegistered = registeredEventIds.includes(rawEv.id);
+  const joinCheck = canJoinEvent(rawEv);
+  const moreNeeded = Math.max(0, rawEv.min - rawEv.registered);
 
   return (
     <PageTransition className="pb-28 md:pb-12">
-      <TopBar title="Event details" onBack={() => navigate('/volunteer')} />
+      <TopBar title={t('vol.eventDetails')} onBack={() => navigate('/volunteer')} />
 
       <main className="px-5 md:mx-auto md:max-w-[1080px] md:px-8">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
@@ -69,7 +72,7 @@ export const EventDetailsPage: React.FC = () => {
               </h2>
               {ev.ageRestriction && (
                 <span className="rounded-full bg-[#102D24] px-3 py-1 text-[11px] font-bold text-white">
-                  {ev.ageRestriction} ONLY
+                  {t('vol.ageOnly', { age: ev.ageRestriction })}
                 </span>
               )}
             </div>
@@ -79,7 +82,7 @@ export const EventDetailsPage: React.FC = () => {
 
             <div className="mt-5 flex items-baseline justify-between">
               <h3 className="font-display text-[21px] leading-none text-[#102D24]">
-                YOUR TASK
+                {t('vol.yourTask')}
               </h3>
               <span className="text-[14px] font-semibold text-[#52665D]">{ev.role}</span>
             </div>
@@ -88,7 +91,7 @@ export const EventDetailsPage: React.FC = () => {
             </p>
 
             <h3 className="font-display mt-6 text-[21px] leading-none text-[#102D24]">
-              MEETING POINT
+              {t('vol.meetingPoint')}
             </h3>
             <p className="mt-2 text-[14px] font-semibold text-[#102D24]">
               {ev.meetingPoint}
@@ -118,7 +121,7 @@ export const EventDetailsPage: React.FC = () => {
           <div className="mt-5 lg:col-span-5 lg:sticky lg:top-6 lg:mt-0 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
             <div className="hidden lg:block mb-5 border-b border-[#DDE8DF] pb-4">
               <p className="text-[12px] font-bold uppercase tracking-wide text-[#00543B]">
-                Shift summary
+                {t('vol.shiftSummary')}
               </p>
               <p className="mt-1.5 text-[18px] font-bold text-[#102D24]">
                 {ev.dateShort}
@@ -138,12 +141,12 @@ export const EventDetailsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-baseline justify-between gap-2">
               <span className="text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">
-                {ev.registered} registered
+                {t('vol.registeredCount', { n: ev.registered })}
               </span>
               <span className="text-[14px] font-bold tracking-[-0.02em] text-[#00543B]">
-                {moreNeeded > 0 ? `${moreNeeded} more needed` : 'Minimum covered'}
+                {moreNeeded > 0 ? t('common.moreNeeded', { n: moreNeeded }) : t('common.minCovered')}
               </span>
             </div>
 
@@ -165,7 +168,7 @@ export const EventDetailsPage: React.FC = () => {
                     onClick={() => navigate('/volunteer/profile/edit')}
                     className="mt-1.5 underline font-bold cursor-pointer"
                   >
-                    Update age in profile
+                    {t('vol.updateAgeInProfile')}
                   </button>
                 )}
               </div>
@@ -178,7 +181,7 @@ export const EventDetailsPage: React.FC = () => {
                     variant="primary"
                     onClick={() => navigate(`/volunteer/qr/${ev.id}`)}
                   >
-                    View QR pass
+                    {t('vol.viewQrPass')}
                   </Button>
                   <div className="grid grid-cols-2 gap-2.5">
                     <Button
@@ -186,14 +189,14 @@ export const EventDetailsPage: React.FC = () => {
                       variant="outline"
                       onClick={() => navigate('/volunteer/swap-shift')}
                     >
-                      Swap shift
+                      {t('vol.swapShift')}
                     </Button>
                     <Button
                       size="md"
                       variant="danger"
                       onClick={() => setLeaveOpen(true)}
                     >
-                      Leave shift
+                      {t('vol.leaveShift')}
                     </Button>
                   </div>
                 </>
@@ -203,7 +206,11 @@ export const EventDetailsPage: React.FC = () => {
                   disabled={!joinCheck.ok}
                   onClick={() => navigate(`/volunteer/event/${ev.id}/register`)}
                 >
-                  {joinCheck.ok ? 'Register for this shift' : ev.ageRestriction === '18+' ? '18+ Age Required' : 'Unavailable'}
+                  {joinCheck.ok
+                    ? t('vol.registerBtn')
+                    : ev.ageRestriction === '18+'
+                    ? t('vol.ageRequiredBtn')
+                    : t('vol.unavailableBtn')}
                 </Button>
               )}
             </div>
@@ -211,25 +218,25 @@ export const EventDetailsPage: React.FC = () => {
         </div>
       </main>
 
-      <BottomSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} title="LEAVE SHIFT?">
+      <BottomSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} title={t('vol.leaveSheetTitle')}>
         <p className="text-[14px] font-medium text-[#52665D]">
-          Your spot for <strong className="text-[#102D24]">{ev.title}</strong> will reopen for other volunteers and the coordinator will be notified.
+          {t('vol.leaveSheetDesc', { title: ev.title })}
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2.5">
           <Button size="md" variant="outline" onClick={() => setLeaveOpen(false)}>
-            Stay on shift
+            {t('vol.stayOnShift')}
           </Button>
           <Button
             size="md"
             variant="danger"
             onClick={() => {
-              leaveEvent(ev.id);
+              leaveEvent(rawEv.id);
               setLeaveOpen(false);
-              showToast('You left the shift');
+              showToast(t('toast.leftShift'));
               navigate('/volunteer/my-events');
             }}
           >
-            Confirm leave
+            {t('vol.confirmLeave')}
           </Button>
         </div>
       </BottomSheet>

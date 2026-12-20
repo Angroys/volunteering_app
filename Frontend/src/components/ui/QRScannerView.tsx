@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface QRScannerViewProps {
   onScan: () => void;
@@ -9,8 +10,10 @@ interface QRScannerViewProps {
 
 export const QRScannerView: React.FC<QRScannerViewProps> = ({
   onScan,
-  label = 'Tap viewfinder to simulate scan',
+  label,
 }) => {
+  const { t } = useI18n();
+  const displayLabel = label ?? t('scan.defaultLabel');
   const [torch, setTorch] = useState(false);
   const [locking, setLocking] = useState(false);
 
@@ -78,7 +81,7 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({
       {/* Hint badge */}
       <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
         <span className="rounded-full bg-[#102D24]/70 px-3.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-          {locking ? 'Reading QR pass…' : label}
+          {locking ? t('scan.reading') : displayLabel}
         </span>
       </div>
 
@@ -90,7 +93,7 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({
           e.stopPropagation();
           setTorch((prev) => !prev);
         }}
-        aria-label="Toggle flashlight"
+        aria-label={t('scan.torchAria')}
         className={`absolute bottom-4 left-1/2 flex h-[48px] w-[48px] -translate-x-1/2 items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
           torch
             ? 'bg-[#E3F5CE] text-[#00543B] shadow-[0_0_20px_rgba(227,245,206,0.7)]'

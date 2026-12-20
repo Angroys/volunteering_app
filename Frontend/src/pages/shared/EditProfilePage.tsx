@@ -7,6 +7,7 @@ import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { AvailabilitySlot, UserRole } from '../../data/mockData';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Any'];
 const ROLES = ['Logistics', 'Registration', 'Distribution', 'Info point', 'Site support', 'Any role'];
@@ -18,6 +19,7 @@ interface EditProfilePageProps {
 export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
   const navigate = useNavigate();
   const { profiles, updateUserProfile, showToast } = useApp();
+  const { t, translateDay, translateShiftRole } = useI18n();
   const profile = profiles[role];
 
   const [name, setName] = useState(profile.name);
@@ -63,31 +65,31 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
       preferredRole,
       availabilitySlots: role === 'volunteer' ? slots : profile.availabilitySlots,
     });
-    showToast('Profile updated!');
+    showToast(t('toast.profileUpdated'));
     navigate(backRoute);
   };
 
   return (
     <PageTransition className="pb-12">
-      <TopBar title="Edit profile" onBack={() => navigate(backRoute)} />
+      <TopBar title={t('common.editProfile')} onBack={() => navigate(backRoute)} />
 
       <form
         onSubmit={handleSave}
         className="flex flex-col gap-4 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8"
       >
         <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-          {role === 'volunteer' ? 'PROFILE & AVAILABILITY' : 'EDIT PROFILE'}
+          {role === 'volunteer' ? t('profile.editAvailTitle') : t('profile.editTitle')}
         </h1>
 
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          <Input label="Full name" value={name} onChange={(e) => setName(e.target.value)} required />
-          <Input label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <Input label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <Input label="City" value={city} onChange={(e) => setCity(e.target.value)} />
+          <Input label={t('common.fullName')} value={name} onChange={(e) => setName(e.target.value)} required />
+          <Input label={t('common.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <Input label={t('common.phone')} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <Input label={t('common.city')} value={city} onChange={(e) => setCity(e.target.value)} />
           {role === 'volunteer' ? (
             <>
               <Input
-                label="Age"
+                label={t('common.age')}
                 type="number"
                 min={14}
                 max={99}
@@ -97,7 +99,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
               />
               <div className="flex flex-col gap-[6px]">
                 <label className="text-[13px] font-semibold text-[#102D24]">
-                  Preferred role
+                  {t('common.preferredRole')}
                 </label>
                 <select
                   value={preferredRole}
@@ -106,7 +108,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
                 >
                   {ROLES.map((r) => (
                     <option key={r} value={r}>
-                      {r}
+                      {translateShiftRole(r)}
                     </option>
                   ))}
                 </select>
@@ -115,7 +117,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
           ) : (
             <div className="md:col-span-2">
               <Input
-                label="Organization"
+                label={t('common.organization')}
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
               />
@@ -126,15 +128,15 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
         {role === 'volunteer' && (
           <div className="mt-2 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
             <h2 className="font-display text-[20px] leading-none text-[#102D24]">
-              AVAILABILITY
+              {t('import.availHeading')}
             </h2>
             <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-              Auto-assign uses these time slots to match you with shifts.
+              {t('profile.availDescVol')}
             </p>
 
             {slots.length === 0 ? (
               <p className="mt-3 rounded-[14px] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] font-semibold text-[#B91C1C]">
-                No availability added yet — auto-assign will skip your profile until you add a slot.
+                {t('profile.availEmptyWarn')}
               </p>
             ) : (
               <div className="mt-3 flex flex-col gap-2">
@@ -144,12 +146,12 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
                     className="flex items-center justify-between rounded-[14px] border border-[#DDE8DF] bg-white px-3.5 py-2.5"
                   >
                     <span className="text-[14px] font-bold text-[#102D24]">
-                      {slot.day}  ·  {slot.from} – {slot.until}
+                      {translateDay(slot.day)}  ·  {slot.from} – {slot.until}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveSlot(slot.id)}
-                      aria-label="Remove slot"
+                      aria-label={t('profile.removeSlot')}
                       className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#FEF2F2] text-[#B91C1C] cursor-pointer"
                     >
                       <Icon name="delete" size={17} />
@@ -167,7 +169,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
               >
                 {DAYS.map((d) => (
                   <option key={d} value={d}>
-                    {d}
+                    {translateDay(d)}
                   </option>
                 ))}
               </select>
@@ -191,17 +193,17 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ role }) => {
               className="mt-3"
               onClick={handleAddSlot}
             >
-              + Add availability slot
+              {t('profile.addSlot')}
             </Button>
           </div>
         )}
 
         <div className="mt-2 grid grid-cols-2 gap-2.5">
           <Button type="button" variant="outline" onClick={() => navigate(backRoute)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" variant="primary">
-            Save changes
+            {t('common.saveChanges')}
           </Button>
         </div>
       </form>

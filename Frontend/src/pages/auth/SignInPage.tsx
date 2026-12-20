@@ -6,34 +6,30 @@ import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { AuthLayout } from './AuthLayout';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 type DemoRole = 'volunteer' | 'organizer' | 'coordinator';
 
-const ROLE_META: Record<DemoRole, { email: string; tagline: string; home: string }> = {
-  volunteer: {
-    email: 'volunteer@example.com',
-    tagline: 'Find events, join shifts and track your hours.',
-    home: '/volunteer',
-  },
-  organizer: {
-    email: 'organizer@example.com',
-    tagline: 'Create events and assign volunteers.',
-    home: '/organizer',
-  },
-  coordinator: {
-    email: 'coordinator@example.com',
-    tagline: 'Check in volunteers and manage your shifts.',
-    home: '/coordinator',
-  },
+const ROLE_META: Record<DemoRole, { email: string; home: string }> = {
+  volunteer: { email: 'volunteer@example.com', home: '/volunteer' },
+  organizer: { email: 'organizer@example.com', home: '/organizer' },
+  coordinator: { email: 'coordinator@example.com', home: '/coordinator' },
 };
 
 export const SignInPage: React.FC = () => {
   const navigate = useNavigate();
   const { setCurrentRole, accountPasswords, showToast } = useApp();
+  const { t, translateUserRole } = useI18n();
   const [role, setRole] = useState<DemoRole>('volunteer');
   const [email, setEmail] = useState(ROLE_META.volunteer.email);
   const [password, setPassword] = useState('demo1234');
   const [error, setError] = useState('');
+
+  const roleTaglines: Record<DemoRole, string> = {
+    volunteer: t('auth.roleTaglineVol'),
+    organizer: t('auth.roleTaglineOrg'),
+    coordinator: t('auth.roleTaglineCoord'),
+  };
 
   const handleRoleChange = (next: DemoRole) => {
     setRole(next);
@@ -45,12 +41,12 @@ export const SignInPage: React.FC = () => {
     e.preventDefault();
     const expected = accountPasswords[email.toLowerCase()];
     if (expected && password !== expected && password !== '••••••••••') {
-      setError('Incorrect password. Try resetting your password.');
+      setError(t('auth.incorrectPassword'));
       return;
     }
     setError('');
     setCurrentRole(role);
-    showToast(`Signed in as ${role}`);
+    showToast(t('toast.signedInAs', { role: translateUserRole(role) }));
     navigate(ROLE_META[role].home);
   };
 
@@ -61,20 +57,20 @@ export const SignInPage: React.FC = () => {
         className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0"
       >
         <h1 className="font-display mb-7 text-[38px] leading-[1.05] text-[#102D24]">
-          SIGN IN
+          {t('auth.signInTitle')}
         </h1>
 
         <p className="mb-2.5 text-[14px] font-semibold text-[#102D24]">
-          Choose a demo role
+          {t('auth.chooseDemoRole')}
         </p>
         <SegmentedControl
           layoutId="auth-role-switch"
           value={role}
           onChange={handleRoleChange}
           options={[
-            { value: 'volunteer', label: 'Volunteer' },
-            { value: 'organizer', label: 'Organizer' },
-            { value: 'coordinator', label: 'Coordinator' },
+            { value: 'volunteer', label: t('common.volunteer') },
+            { value: 'organizer', label: t('common.organizer') },
+            { value: 'coordinator', label: t('common.coordinator') },
           ]}
         />
 
@@ -87,13 +83,13 @@ export const SignInPage: React.FC = () => {
             transition={{ duration: 0.18 }}
             className="mt-3 mb-7 text-[14px] font-medium text-[#52665D]"
           >
-            {ROLE_META[role].tagline}
+            {roleTaglines[role]}
           </motion.p>
         </AnimatePresence>
 
         <div className="flex flex-col gap-4">
           <Input
-            label="Email address"
+            label={t('common.email')}
             icon="mail"
             type="email"
             authBorder
@@ -102,7 +98,7 @@ export const SignInPage: React.FC = () => {
             required
           />
           <Input
-            label="Password"
+            label={t('auth.password')}
             icon="lock"
             type="password"
             authBorder
@@ -117,24 +113,23 @@ export const SignInPage: React.FC = () => {
               onClick={() => navigate('/forgot-password')}
               className="text-[13px] font-bold text-[#00543B] hover:underline cursor-pointer"
             >
-              Forgot password?
+              {t('auth.forgotPassword')}
             </button>
           </div>
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-10">
           <Button type="submit" variant="primary" size="lg">
-            Sign in
+            {t('auth.signInBtn')}
           </Button>
           <button
             type="button"
             onClick={() => navigate(`/signup?role=${role}`)}
             className="h-[50px] w-full text-[15px] font-bold tracking-[-0.02em] text-[#102D24] underline underline-offset-4 cursor-pointer"
           >
-            Create an account
+            {t('auth.createAccountLink')}
           </button>
 
-          {/* Clean subtle utility links for the remaining final-page roles/public view */}
           <div className="mt-3 flex items-center justify-center gap-4 border-t border-[#DDE8DF] pt-4 text-[12px] font-semibold text-[#52665D]">
             <button
               type="button"
@@ -144,7 +139,7 @@ export const SignInPage: React.FC = () => {
               }}
               className="hover:text-[#00543B] cursor-pointer"
             >
-              Platform Admin
+              {t('common.admin')}
             </button>
             <span className="h-3 w-px bg-[#DDE8DF]" />
             <button
@@ -152,7 +147,7 @@ export const SignInPage: React.FC = () => {
               onClick={() => navigate('/s/valea-morilor')}
               className="hover:text-[#00543B] cursor-pointer"
             >
-              Public Schedule
+              {t('nav.publicSchedule')}
             </button>
           </div>
         </div>

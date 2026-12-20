@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 const TIME_SLOTS = [
   { time: '09:00', youHours: '1 h', partnerHours: '3 h', pct: 25 },
@@ -28,10 +29,12 @@ export const SplitShiftPage: React.FC = () => {
     pushNotification,
     showToast,
   } = useApp();
+  const { t, translateShiftRole, localizeShift } = useI18n();
   const [partnerSheet, setPartnerSheet] = useState(false);
 
-  const logisticsShift = shifts.find((s) => s.eventId === 'valea-morilor' && s.role === 'Logistics') ?? shifts[0];
-  const allowSplit = logisticsShift ? logisticsShift.allowSplit : true;
+  const rawShift = shifts.find((s) => s.eventId === 'valea-morilor' && s.role === 'Logistics') ?? shifts[0];
+  const logisticsShift = rawShift ? localizeShift(rawShift) : undefined;
+  const allowSplit = rawShift ? rawShift.allowSplit : true;
   const slot = TIME_SLOTS.find((s) => s.time === splitHandoverTime) ?? TIME_SLOTS[2];
   const partnerCandidates = volunteers
     .filter((v) => v.name !== profiles.volunteer.name && v.shortName !== 'Artiom C.')
@@ -39,22 +42,21 @@ export const SplitShiftPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Split shift" />
+      <TopBar title={t('chat.splitShift')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[680px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          SHARE ONE SPOT
+          {t('split.title')}
         </h1>
         <p className="mt-2 text-[19px] font-bold tracking-[-0.02em] text-[#102D24]">
-          Valea Morilor cleanup
+          {t('auth.heroEventTitle')}
         </p>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Sat, 19 Dec  ·  08:00 – 12:00
+          {logisticsShift?.date ?? 'Sat, 19 Dec'}  ·  08:00 – 12:00
         </p>
 
-        {/* Handover time selector */}
         <p className="mt-7 text-[13px] font-semibold text-[#102D24]">
-          Handover time
+          {t('split.handoverTime')}
         </p>
         <div className="mt-2 flex gap-2 overflow-x-auto no-scrollbar pb-1">
           {TIME_SLOTS.map((opt) => {
@@ -77,7 +79,6 @@ export const SplitShiftPage: React.FC = () => {
           })}
         </div>
 
-        {/* Visual split bar */}
         <div className="relative mt-7 h-[19px] flex items-center">
           <div className="h-[10px] w-full overflow-hidden rounded-full bg-[#E3F5CE]">
             <motion.div
@@ -95,14 +96,14 @@ export const SplitShiftPage: React.FC = () => {
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">You</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('common.you')}</p>
             <p className="mt-0.5 text-[16px] font-bold text-[#102D24]">
               08:00 – {slot.time}   ·   {slot.youHours}
             </p>
           </div>
           <div className="py-3.5">
             <p className="text-[12px] font-semibold text-[#52665D]">
-              Partner ({splitPartner})
+              {t('split.partnerLabel', { name: splitPartner })}
             </p>
             <p className="mt-0.5 text-[16px] font-bold text-[#102D24]">
               {slot.time} – 12:00   ·   {slot.partnerHours}
@@ -113,9 +114,9 @@ export const SplitShiftPage: React.FC = () => {
         <div className="mt-5 flex items-center gap-3 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
           <Icon name="qr_code_scanner" size={22} className="shrink-0 text-[#00543B]" />
           <div>
-            <p className="text-[14px] font-bold text-[#102D24]">One spot, two passes</p>
+            <p className="text-[14px] font-bold text-[#102D24]">{t('split.oneSpotTitle')}</p>
             <p className="text-[12px] font-medium text-[#52665D]">
-              The coordinator scans each pass twice.
+              {t('split.oneSpotDesc')}
             </p>
           </div>
         </div>
@@ -124,9 +125,9 @@ export const SplitShiftPage: React.FC = () => {
           <div className="mt-5 flex items-start gap-2.5 rounded-[18px] border border-[#FECACA] bg-[#FEF2F2] p-4">
             <Icon name="block" size={20} className="shrink-0 text-[#B42318]" />
             <div>
-              <p className="text-[14px] font-bold text-[#B42318]">Split shift disabled</p>
+              <p className="text-[14px] font-bold text-[#B42318]">{t('split.disabledTitle')}</p>
               <p className="text-[12px] font-medium text-[#7F1D1D]">
-                The organizer turned off split shifts for {logisticsShift?.role ?? 'this shift'}. You can still request a swap.
+                {t('split.disabledDesc', { role: logisticsShift?.role ?? translateShiftRole('Logistics') })}
               </p>
             </div>
           </div>
@@ -134,11 +135,11 @@ export const SplitShiftPage: React.FC = () => {
 
         <div className="mt-auto pt-8 flex flex-col gap-2.5">
           <Button variant="primary" disabled={!allowSplit} onClick={() => setPartnerSheet(true)}>
-            Choose partner
+            {t('split.choosePartner')}
           </Button>
           {!allowSplit && (
             <Button variant="outline" onClick={() => navigate('/volunteer/swap-shift')}>
-              Open shift swap
+              {t('split.openSwap')}
             </Button>
           )}
         </div>
@@ -147,7 +148,7 @@ export const SplitShiftPage: React.FC = () => {
       <BottomSheet
         open={partnerSheet}
         onClose={() => setPartnerSheet(false)}
-        title="CHOOSE PARTNER"
+        title={t('split.sheetTitle')}
       >
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
           {partnerCandidates.map((v) => (
@@ -159,23 +160,30 @@ export const SplitShiftPage: React.FC = () => {
                 setPartnerSheet(false);
                 pushNotification(
                   'coordinator',
-                  `Split shift requested · ${profiles.volunteer.name}`,
-                  `Proposed handover at ${slot.time} with ${v.shortName} on ${logisticsShift?.role ?? 'Logistics'}.`,
+                  t('toast.notifSplitTitle', { name: profiles.volunteer.name }),
+                  t('toast.notifSplitBody', {
+                    time: slot.time,
+                    partner: v.shortName,
+                    role: logisticsShift?.role ?? translateShiftRole('Logistics'),
+                  }),
                   '/coordinator/chat/artiom',
                   'call_split'
                 );
-                showToast(`Split invite sent to ${v.shortName}!`);
+                showToast(t('toast.splitInviteSent', { name: v.shortName }));
               }}
               className="flex items-center justify-between py-4 text-left cursor-pointer"
             >
               <div>
                 <p className="text-[15px] font-bold text-[#102D24]">{v.shortName}</p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  {v.preferredRole} · Available {slot.time} – 12:00
+                  {t('split.availableWindow', {
+                    role: translateShiftRole(v.preferredRole),
+                    time: slot.time,
+                  })}
                 </p>
               </div>
               <span className="rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[12px] font-bold text-[#00543B]">
-                Invite
+                {t('common.invite')}
               </span>
             </button>
           ))}

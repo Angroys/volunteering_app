@@ -7,6 +7,7 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const SwapShiftPage: React.FC = () => {
   const navigate = useNavigate();
@@ -21,8 +22,9 @@ export const SwapShiftPage: React.FC = () => {
     cancelShiftSwap,
     showToast,
   } = useApp();
+  const { t, localizeEvent, translateStatus } = useI18n();
 
-  const publishedEvents = events.filter((e) => e.published);
+  const publishedEvents = events.filter((e) => e.published).map(localizeEvent);
   const myEvents = publishedEvents.filter((e) => registeredEventIds.includes(e.id));
   const otherEvents = publishedEvents.filter((e) => !registeredEventIds.includes(e.id));
   const friendNames = friends.filter((f) => f.status === 'friend').map((f) => f.name);
@@ -32,8 +34,10 @@ export const SwapShiftPage: React.FC = () => {
   const [targetEventId, setTargetEventId] = useState(otherEvents[0]?.id ?? publishedEvents[0]?.id ?? '');
   const [targetVolunteer, setTargetVolunteer] = useState(friendNames[0] ?? 'Lia D.');
 
-  const targetEvent = events.find((e) => e.id === targetEventId);
-  const targetCheck = targetEvent ? canJoinEvent(targetEvent) : { ok: false, reason: 'Select a target shift' };
+  const rawTargetEvent = events.find((e) => e.id === targetEventId);
+  const targetCheck = rawTargetEvent
+    ? canJoinEvent(rawTargetEvent)
+    : { ok: false, reason: t('swap.selectTarget') };
 
   const incoming = swapRequests.filter((sw) => sw.incoming);
   const outgoing = swapRequests.filter((sw) => !sw.incoming);
@@ -42,7 +46,7 @@ export const SwapShiftPage: React.FC = () => {
     e.preventDefault();
     if (!fromEventId || !targetEventId) return;
     if (!targetCheck.ok) {
-      showToast(targetCheck.reason ?? 'Cannot swap into that shift.');
+      showToast(targetCheck.reason ?? t('toast.cannotSwap'));
       return;
     }
     createShiftSwap({
@@ -51,31 +55,30 @@ export const SwapShiftPage: React.FC = () => {
       targetVolunteerName: targetVolunteer,
       mode,
     });
-    showToast(mode === 'open' ? 'Posted to swap board!' : `Swap request sent to ${targetVolunteer}!`);
+    showToast(mode === 'open' ? t('toast.swapPosted') : t('toast.swapSent', { name: targetVolunteer }));
   };
 
   return (
     <PageTransition className="pb-12">
-      <TopBar title="Swap shift" onBack={() => navigate('/volunteer/my-events')} />
+      <TopBar title={t('vol.swapShift')} onBack={() => navigate('/volunteer/my-events')} />
 
       <main className="px-5 md:mx-auto md:max-w-[920px] md:px-8">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
-          {/* Request Form */}
           <form
             onSubmit={handleSubmit}
             className="flex flex-col gap-4 lg:col-span-7 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6"
           >
             <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-              SWAP A SHIFT
+              {t('swap.title')}
             </h1>
             <p className="text-[14px] font-medium text-[#52665D]">
-              Trade one of your registered shifts directly with a teammate or post it to the open swap board.
+              {t('swap.desc')}
             </p>
 
             {myEvents.length === 0 ? (
               <div className="rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
                 <p className="text-[14px] font-bold text-[#102D24]">
-                  You have no registered shifts to swap yet.
+                  {t('swap.noShifts')}
                 </p>
                 <Button
                   type="button"
@@ -85,7 +88,7 @@ export const SwapShiftPage: React.FC = () => {
                   className="mt-3"
                   onClick={() => navigate('/volunteer')}
                 >
-                  Browse events
+                  {t('myEvents.browseEvents')}
                 </Button>
               </div>
             ) : (
@@ -96,14 +99,14 @@ export const SwapShiftPage: React.FC = () => {
                   onChange={setMode}
                   activeColor="ink"
                   options={[
-                    { value: 'direct', label: 'Direct swap' },
-                    { value: 'open', label: 'Open board' },
+                    { value: 'direct', label: t('swap.direct') },
+                    { value: 'open', label: t('swap.openBoard') },
                   ]}
                 />
 
                 <div className="flex flex-col gap-[6px]">
                   <label className="text-[13px] font-semibold text-[#102D24]">
-                    Shift you want to give up
+                    {t('swap.giveUpLabel')}
                   </label>
                   <select
                     value={fromEventId}
@@ -120,7 +123,7 @@ export const SwapShiftPage: React.FC = () => {
 
                 <div className="flex flex-col gap-[6px]">
                   <label className="text-[13px] font-semibold text-[#102D24]">
-                    Shift you want to take
+                    {t('swap.takeLabel')}
                   </label>
                   <select
                     value={targetEventId}
@@ -133,7 +136,7 @@ export const SwapShiftPage: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  {!targetCheck.ok && targetEvent && (
+                  {!targetCheck.ok && rawTargetEvent && (
                     <span className="text-[12px] font-semibold text-[#B91C1C]">
                       {targetCheck.reason}
                     </span>
@@ -143,7 +146,7 @@ export const SwapShiftPage: React.FC = () => {
                 {mode === 'direct' && (
                   <div className="flex flex-col gap-[6px]">
                     <label className="text-[13px] font-semibold text-[#102D24]">
-                      Volunteer to swap with
+                      {t('swap.partnerLabel')}
                     </label>
                     <select
                       value={targetVolunteer}
@@ -160,7 +163,7 @@ export const SwapShiftPage: React.FC = () => {
                 )}
 
                 <Button type="submit" variant="primary" disabled={!targetCheck.ok}>
-                  {mode === 'open' ? 'Post swap offer' : 'Send swap request'}
+                  {mode === 'open' ? t('swap.postOffer') : t('swap.sendRequest')}
                 </Button>
               </>
             )}
@@ -170,15 +173,17 @@ export const SwapShiftPage: React.FC = () => {
           <div className="mt-6 flex flex-col gap-5 lg:col-span-5 lg:mt-0 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
             <section>
               <h2 className="font-display text-[20px] leading-none text-[#102D24]">
-                INCOMING REQUESTS
+                {t('swap.incomingTitle')}
               </h2>
               <div className="mt-3 flex flex-col gap-2.5">
                 {incoming.length === 0 ? (
-                  <p className="text-[13px] font-medium text-[#52665D]">No incoming swaps.</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">{t('swap.noIncoming')}</p>
                 ) : (
                   incoming.map((sw) => {
-                    const fromEv = events.find((e) => e.id === sw.fromEventId);
-                    const targetEv = events.find((e) => e.id === sw.targetEventId);
+                    const rawFrom = events.find((e) => e.id === sw.fromEventId);
+                    const rawTarget = events.find((e) => e.id === sw.targetEventId);
+                    const fromEv = rawFrom ? localizeEvent(rawFrom) : undefined;
+                    const targetEv = rawTarget ? localizeEvent(rawTarget) : undefined;
                     return (
                       <div
                         key={sw.id}
@@ -187,10 +192,16 @@ export const SwapShiftPage: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <p className="text-[14px] font-bold text-[#102D24]">
-                              {sw.fromVolunteerName} offers {fromEv?.title ?? 'shift'}
+                              {t('swap.offersShift', {
+                                name: sw.fromVolunteerName,
+                                shift: fromEv?.title ?? t('common.shift'),
+                              })}
                             </p>
                             <p className="mt-0.5 text-[12px] font-medium text-[#52665D]">
-                              For your {targetEv?.title ?? 'shift'} · {sw.createdAt}
+                              {t('swap.forYourShift', {
+                                shift: targetEv?.title ?? t('common.shift'),
+                                time: sw.createdAt,
+                              })}
                             </p>
                           </div>
                           <StatusBadge
@@ -202,7 +213,7 @@ export const SwapShiftPage: React.FC = () => {
                                 : 'pending'
                             }
                           >
-                            {sw.status}
+                            {translateStatus(sw.status)}
                           </StatusBadge>
                         </div>
                         {sw.status === 'Pending' && (
@@ -212,20 +223,20 @@ export const SwapShiftPage: React.FC = () => {
                               variant="primary"
                               onClick={() => {
                                 respondToShiftSwap(sw.id, 'Accepted');
-                                showToast('Shift swap accepted!');
+                                showToast(t('toast.swapAccepted'));
                               }}
                             >
-                              Accept
+                              {t('common.accept')}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => {
                                 respondToShiftSwap(sw.id, 'Declined');
-                                showToast('Swap request declined');
+                                showToast(t('toast.swapDeclined'));
                               }}
                             >
-                              Decline
+                              {t('common.decline')}
                             </Button>
                           </div>
                         )}
@@ -238,17 +249,19 @@ export const SwapShiftPage: React.FC = () => {
 
             <section>
               <h2 className="font-display text-[20px] leading-none text-[#102D24]">
-                YOUR REQUESTS
+                {t('swap.outgoingTitle')}
               </h2>
               <div className="mt-3 flex flex-col gap-2.5">
                 {outgoing.length === 0 ? (
                   <p className="text-[13px] font-medium text-[#52665D]">
-                    No sent swap requests yet.
+                    {t('swap.noOutgoing')}
                   </p>
                 ) : (
                   outgoing.map((sw) => {
-                    const fromEv = events.find((e) => e.id === sw.fromEventId);
-                    const targetEv = events.find((e) => e.id === sw.targetEventId);
+                    const rawFrom = events.find((e) => e.id === sw.fromEventId);
+                    const rawTarget = events.find((e) => e.id === sw.targetEventId);
+                    const fromEv = rawFrom ? localizeEvent(rawFrom) : undefined;
+                    const targetEv = rawTarget ? localizeEvent(rawTarget) : undefined;
                     return (
                       <div
                         key={sw.id}
@@ -259,17 +272,20 @@ export const SwapShiftPage: React.FC = () => {
                             <Icon name="swap_horiz" size={20} className="mt-0.5 text-[#00543B]" />
                             <div>
                               <p className="text-[14px] font-bold text-[#102D24]">
-                                {fromEv?.title ?? 'Shift'} → {targetEv?.title ?? 'Shift'}
+                                {fromEv?.title ?? t('common.shift')} → {targetEv?.title ?? t('common.shift')}
                               </p>
                               <p className="text-[12px] font-medium text-[#52665D]">
-                                To {sw.targetVolunteerName} · {sw.createdAt}
+                                {t('swap.toPartner', {
+                                  name: sw.targetVolunteerName,
+                                  time: sw.createdAt,
+                                })}
                               </p>
                             </div>
                           </div>
                           <StatusBadge
                             tone={sw.status === 'Cancelled' ? 'checked-out' : 'pending'}
                           >
-                            {sw.status}
+                            {translateStatus(sw.status)}
                           </StatusBadge>
                         </div>
                         {sw.status === 'Pending' && (
@@ -279,10 +295,10 @@ export const SwapShiftPage: React.FC = () => {
                             className="mt-3"
                             onClick={() => {
                               cancelShiftSwap(sw.id);
-                              showToast('Swap request cancelled');
+                              showToast(t('toast.swapCancelled'));
                             }}
                           >
-                            Cancel request
+                            {t('swap.cancelRequest')}
                           </Button>
                         )}
                       </div>

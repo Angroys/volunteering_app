@@ -2,7 +2,9 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { getInitials } from '../../utils/notifications';
 
 export type ShellRole = 'volunteer' | 'organizer' | 'coordinator' | 'admin';
@@ -25,68 +27,74 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { profiles, notifications, activeEventId, swapRequests } = useApp();
+  const { t, translateUserRole } = useI18n();
 
   const volUnread = notifications.filter((n) => n.audience === 'volunteer' && !n.read).length;
   const coordUnread = notifications.filter((n) => n.audience === 'coordinator' && !n.read).length;
-  const incomingSwaps = swapRequests.filter((s) => s.status === 'Pending' && s.fromVolunteerName !== profiles.volunteer.name).length;
+  const incomingSwaps = swapRequests.filter(
+    (s) => s.status === 'Pending' && s.fromVolunteerName !== profiles.volunteer.name
+  ).length;
 
   const sidebarItems: Record<ShellRole, SidebarItem[]> = {
     volunteer: [
-      { label: 'Home', icon: 'home', to: '/volunteer', exact: true, match: ['/volunteer/event'] },
-      { label: 'My Events', icon: 'event_available', to: '/volunteer/my-events', match: ['/volunteer/qr', '/volunteer/split-shift', '/volunteer/help'] },
-      { label: 'Swap Shift', icon: 'swap_horiz', to: '/volunteer/swap-shift', badgeCount: incomingSwaps || undefined },
-      { label: 'Inbox', icon: 'notifications', to: '/volunteer/notifications', match: ['/volunteer/chat'], badgeCount: volUnread || undefined },
-      { label: 'Friends', icon: 'group', to: '/volunteer/friends' },
-      { label: 'Certificates', icon: 'workspace_premium', to: '/volunteer/certificates' },
-      { label: 'Profile', icon: 'person', to: '/volunteer/profile', match: ['/volunteer/profile/edit'] },
+      { label: t('nav.home'), icon: 'home', to: '/volunteer', exact: true, match: ['/volunteer/event'] },
+      { label: t('nav.myEvents'), icon: 'event_available', to: '/volunteer/my-events', match: ['/volunteer/qr', '/volunteer/split-shift', '/volunteer/help'] },
+      { label: t('nav.swapShift'), icon: 'swap_horiz', to: '/volunteer/swap-shift', badgeCount: incomingSwaps || undefined },
+      { label: t('nav.inbox'), icon: 'notifications', to: '/volunteer/notifications', match: ['/volunteer/chat'], badgeCount: volUnread || undefined },
+      { label: t('nav.friends'), icon: 'group', to: '/volunteer/friends' },
+      { label: t('nav.certificates'), icon: 'workspace_premium', to: '/volunteer/certificates' },
+      { label: t('nav.profile'), icon: 'person', to: '/volunteer/profile', match: ['/volunteer/profile/edit'] },
     ],
     organizer: [
-      { label: 'My Events', icon: 'home', to: '/organizer', exact: true, match: ['/organizer/create-event', '/organizer/meeting-point'] },
-      { label: 'Event Dashboard', icon: 'dashboard', to: `/organizer/event/${activeEventId}`, match: ['/organizer/event'] },
-      { label: 'Shifts', icon: 'schedule', to: '/organizer/shifts', match: ['/organizer/shift'] },
-      { label: 'Volunteers', icon: 'groups', to: '/organizer/volunteers', match: ['/organizer/volunteer'] },
-      { label: 'Coordinators', icon: 'badge', to: '/organizer/coordinators' },
-      { label: 'Attendance & Hours', icon: 'fact_check', to: '/organizer/attendance' },
-      { label: 'Public Schedule', icon: 'public', to: '/organizer/schedule' },
-      { label: 'Import CSV', icon: 'upload_file', to: '/organizer/import' },
-      { label: 'Auto-assign', icon: 'auto_awesome', to: '/organizer/auto-assign' },
-      { label: 'Access Requests', icon: 'how_to_reg', to: '/organizer/access-requests' },
-      { label: 'Profile', icon: 'person', to: '/organizer/profile', match: ['/organizer/settings', '/organizer/profile/edit'] },
+      { label: t('nav.home'), icon: 'home', to: '/organizer', exact: true, match: ['/organizer/create-event', '/organizer/meeting-point'] },
+      { label: t('nav.eventDashboard'), icon: 'dashboard', to: `/organizer/event/${activeEventId}`, match: ['/organizer/event'] },
+      { label: t('nav.shifts'), icon: 'schedule', to: '/organizer/shifts', match: ['/organizer/shift'] },
+      { label: t('nav.volunteers'), icon: 'groups', to: '/organizer/volunteers', match: ['/organizer/volunteer'] },
+      { label: t('nav.coordinators'), icon: 'badge', to: '/organizer/coordinators' },
+      { label: t('nav.attendanceHours'), icon: 'fact_check', to: '/organizer/attendance' },
+      { label: t('nav.publicSchedule'), icon: 'public', to: '/organizer/schedule' },
+      { label: t('nav.importCsv'), icon: 'upload_file', to: '/organizer/import' },
+      { label: t('nav.autoAssign'), icon: 'auto_awesome', to: '/organizer/auto-assign' },
+      { label: t('nav.accessRequests'), icon: 'how_to_reg', to: '/organizer/access-requests' },
+      { label: t('nav.profile'), icon: 'person', to: '/organizer/profile', match: ['/organizer/settings', '/organizer/profile/edit'] },
     ],
     coordinator: [
-      { label: 'Current Shift', icon: 'home', to: '/coordinator', exact: true, match: ['/coordinator/assigned-shift'] },
-      { label: 'Team Attendance', icon: 'groups', to: '/coordinator/team' },
-      { label: 'Shift Handover', icon: 'swap_horiz', to: '/coordinator/handover' },
-      { label: 'Find Replacement', icon: 'person_search', to: '/coordinator/replacement' },
-      { label: 'Messages', icon: 'chat_bubble', to: '/coordinator/chat/artiom', match: ['/coordinator/chat'], badgeCount: coordUnread || undefined },
-      { label: 'Scan QR', icon: 'qr_code_scanner', to: '/coordinator/scan', match: ['/coordinator/scan'], mobileOnly: true },
-      { label: 'Profile', icon: 'person', to: '/coordinator/profile', match: ['/coordinator/settings', '/coordinator/profile/edit'] },
+      { label: t('nav.currentShift'), icon: 'home', to: '/coordinator', exact: true, match: ['/coordinator/assigned-shift'] },
+      { label: t('nav.teamAttendance'), icon: 'groups', to: '/coordinator/team' },
+      { label: t('nav.shiftHandover'), icon: 'swap_horiz', to: '/coordinator/handover' },
+      { label: t('nav.findReplacement'), icon: 'person_search', to: '/coordinator/replacement' },
+      { label: t('nav.messages'), icon: 'chat_bubble', to: '/coordinator/chat/artiom', match: ['/coordinator/chat'], badgeCount: coordUnread || undefined },
+      { label: t('nav.scanQr'), icon: 'qr_code_scanner', to: '/coordinator/scan', match: ['/coordinator/scan'], mobileOnly: true },
+      { label: t('nav.profile'), icon: 'person', to: '/coordinator/profile', match: ['/coordinator/settings', '/coordinator/profile/edit'] },
     ],
     admin: [
-      { label: 'Organizer Requests', icon: 'verified_user', to: '/admin', match: ['/admin/request'] },
+      { label: t('nav.orgRequests'), icon: 'verified_user', to: '/admin', match: ['/admin/request'] },
     ],
   };
 
   const profileData = profiles[role];
+  const displayCity =
+    profileData.city === 'Chișinău' ? t('common.chisinau') : profileData.city;
+
   const roleMeta: Record<ShellRole, { label: string; sub: string; bg: string }> = {
     volunteer: {
-      label: 'VOLUNTEER',
-      sub: `Volunteer · ${profileData.city}${profileData.age ? ` · ${profileData.age}y` : ''}`,
+      label: t('nav.roleVol'),
+      sub: `${translateUserRole('volunteer')} · ${displayCity}${profileData.age ? ` · ${t('common.ageYears', { age: profileData.age })}` : ''}`,
       bg: 'bg-[#102D24]',
     },
     organizer: {
-      label: 'ORGANIZER',
-      sub: profileData.organization ?? 'Lead organizer',
+      label: t('nav.roleOrg'),
+      sub: profileData.organization || t('nav.leadOrganizer'),
       bg: 'bg-[#00543B]',
     },
     coordinator: {
-      label: 'COORDINATOR',
-      sub: profileData.organization ?? 'Logistics coordinator',
+      label: t('nav.roleCoord'),
+      sub: profileData.organization || t('nav.logisticsCoord'),
       bg: 'bg-[#102D24]',
     },
     admin: {
-      label: 'PLATFORM ADMIN',
-      sub: profileData.organization ?? 'Relay Governance',
+      label: t('nav.roleAdmin'),
+      sub: profileData.organization || t('nav.governance'),
       bg: 'bg-[#00543B]',
     },
   };
@@ -106,7 +114,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
   return (
     <aside className="hidden md:flex md:w-[256px] lg:w-[276px] md:shrink-0 md:flex-col md:sticky md:top-0 md:h-[100dvh] border-r border-[#DDE8DF] bg-[#F3F8F0] px-4 py-6">
       {/* Brand + Role Pill */}
-      <div className="mb-6 flex items-center justify-between px-2">
+      <div className="mb-6 flex items-center justify-between gap-2 px-2">
         <button
           type="button"
           onClick={() => navigate(items[0].to)}
@@ -117,7 +125,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
           </span>
           <span className="h-[7px] w-[7px] rounded-full bg-[#00543B]" />
         </button>
-        <span className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[10px] font-bold tracking-wide text-[#00543B]">
+        <span className="truncate rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[10px] font-bold tracking-wide text-[#00543B]">
           {meta.label}
         </span>
       </div>
@@ -128,7 +136,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
           const active = isItemActive(item);
           return (
             <button
-              key={item.label}
+              key={item.to}
               type="button"
               onClick={() => navigate(item.to)}
               className={`relative z-10 flex h-[44px] w-full items-center gap-3 rounded-full px-3.5 text-left text-[14px] font-semibold transition-colors cursor-pointer select-none ${
@@ -151,7 +159,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
               )}
               {item.mobileOnly && (
                 <span className="shrink-0 rounded-full bg-[#DDE8DF]/80 px-2 py-0.5 text-[10px] font-bold text-[#52665D]">
-                  Mobile
+                  {t('common.mobile')}
                 </span>
               )}
             </button>
@@ -159,8 +167,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
         })}
       </nav>
 
-      {/* Bottom User Card + Sign Out */}
+      {/* Bottom Language Switcher + User Card + Sign Out */}
       <div className="mt-4 border-t border-[#DDE8DF] pt-4">
+        <div className="mb-3">
+          <LanguageSwitcher variant="compact" layoutId="lang-sidebar" className="w-full" />
+        </div>
         <button
           type="button"
           onClick={() => navigate(role === 'admin' ? '/admin' : `/${role}/profile`)}
@@ -186,7 +197,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
           className="mt-2.5 flex h-[40px] w-full items-center justify-center gap-2 rounded-full border border-[#DDE8DF] bg-white/80 text-[13px] font-bold text-[#102D24] hover:bg-white hover:border-[#102D24] transition-colors cursor-pointer"
         >
           <Icon name="logout" size={17} />
-          <span>Sign out</span>
+          <span>{t('common.signOut')}</span>
         </button>
       </div>
     </aside>

@@ -9,22 +9,22 @@ import { CapacityBar } from '../../components/ui/CapacityBar';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
-import { formatAvailabilitySlots } from '../../utils/notifications';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const ShiftsPage: React.FC = () => {
   const navigate = useNavigate();
   const { shifts, events, activeEventId } = useApp();
+  const { t, localizeEvent, localizeShift } = useI18n();
   const [showAll, setShowAll] = useState(false);
 
-  const activeEvent = events.find((e) => e.id === activeEventId) ?? events[0];
-  const visibleShifts = showAll
-    ? shifts
-    : shifts.filter((s) => s.eventId === activeEvent?.id);
+  const rawActiveEvent = events.find((e) => e.id === activeEventId) ?? events[0];
+  const activeEvent = rawActiveEvent ? localizeEvent(rawActiveEvent) : undefined;
+  const visibleShifts = (showAll ? shifts : shifts.filter((s) => s.eventId === activeEvent?.id)).map(localizeShift);
 
   return (
     <PageTransition className="flex flex-col pb-8">
       <TopBar
-        title="Shifts"
+        title={t('nav.shifts')}
         onBack={() => navigate(activeEvent ? `/organizer/event/${activeEvent.id}` : '/organizer')}
       />
 
@@ -32,9 +32,9 @@ export const ShiftsPage: React.FC = () => {
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 className="font-display text-[36px] leading-none text-[#102D24]">SHIFTS</h1>
+              <h1 className="font-display text-[36px] leading-none text-[#102D24]">{t('shifts.title')}</h1>
               <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-                {showAll ? 'All events' : activeEvent?.title ?? 'Event'}
+                {showAll ? t('shifts.allEvents') : activeEvent?.title ?? t('common.event')}
               </p>
             </div>
             <div className="flex gap-1.5">
@@ -47,7 +47,7 @@ export const ShiftsPage: React.FC = () => {
                     : 'bg-[#F3F8F0] text-[#52665D] border border-[#DDE8DF]'
                 }`}
               >
-                This event
+                {t('shifts.thisEvent')}
               </button>
               <button
                 type="button"
@@ -58,16 +58,16 @@ export const ShiftsPage: React.FC = () => {
                     : 'bg-[#F3F8F0] text-[#52665D] border border-[#DDE8DF]'
                 }`}
               >
-                All ({shifts.length})
+                {t('shifts.allCount', { n: shifts.length })}
               </button>
             </div>
           </div>
 
           {visibleShifts.length === 0 ? (
             <div className="mt-6 rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-6 text-center">
-              <p className="text-[15px] font-bold text-[#102D24]">No shifts for this event yet</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{t('shifts.emptyTitle')}</p>
               <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-                Tap "+ Add shift" below to create one.
+                {t('shifts.emptyDesc')}
               </p>
             </div>
           ) : (
@@ -76,11 +76,12 @@ export const ShiftsPage: React.FC = () => {
                 const need = s.min - s.registered;
                 const badge =
                   s.registered >= s.max
-                    ? { text: 'Full', tone: 'restricted' as const }
+                    ? { text: t('common.full'), tone: 'restricted' as const }
                     : need > 0
-                    ? { text: `Need ${need}`, tone: 'error' as const }
-                    : { text: 'Covered', tone: 'confirmed' as const };
-                const ev = events.find((e) => e.id === s.eventId);
+                    ? { text: t('common.needCount', { n: need }), tone: 'error' as const }
+                    : { text: t('common.covered'), tone: 'confirmed' as const };
+                const rawEv = events.find((e) => e.id === s.eventId);
+                const ev = rawEv ? localizeEvent(rawEv) : undefined;
                 return (
                   <motion.button
                     key={s.id}
@@ -100,10 +101,10 @@ export const ShiftsPage: React.FC = () => {
                         {ev.title}
                       </p>
                     )}
-                    <div className="flex items-center justify-between text-[13px] font-medium text-[#52665D]">
+                    <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-[#52665D]">
                       <span>{s.date} · {s.startTime} – {s.endTime}</span>
                       <span className="font-semibold text-[#102D24]">
-                        {s.registered} / {s.max}  ·  Min {s.min}
+                        {s.registered} / {s.max}  ·  {t('common.min', { n: s.min })}
                       </span>
                     </div>
                   </motion.button>
@@ -119,14 +120,14 @@ export const ShiftsPage: React.FC = () => {
                 variant="primary"
                 onClick={() => navigate('/organizer/shift/new/settings')}
               >
-                + Add shift
+                {t('shifts.addShift')}
               </Button>
               <Button
                 size="md"
                 variant="outline"
                 onClick={() => navigate('/organizer/import')}
               >
-                Import CSV
+                {t('nav.importCsv')}
               </Button>
             </div>
             <Button
@@ -134,7 +135,7 @@ export const ShiftsPage: React.FC = () => {
               variant="secondary"
               onClick={() => navigate('/organizer/auto-assign')}
             >
-              Auto-assign volunteers
+              {t('shifts.autoAssignVols')}
             </Button>
           </div>
         </div>
@@ -156,6 +157,7 @@ export const ShiftSettingsPage: React.FC = () => {
     deleteShift,
     showToast,
   } = useApp();
+  const { t, localizeCoordinatorAssignment } = useI18n();
 
   const isNew = id === 'new';
   const existing = shifts.find((s) => s.id === id) ?? shifts[0];
@@ -192,7 +194,7 @@ export const ShiftSettingsPage: React.FC = () => {
         allowSplit,
         volunteersList: [],
       });
-      showToast('New shift added');
+      showToast(t('toast.newShiftAdded'));
       navigate('/organizer/shifts');
     } else if (existing) {
       updateShift({
@@ -208,7 +210,7 @@ export const ShiftSettingsPage: React.FC = () => {
         coordinator,
         allowSplit,
       });
-      showToast('Shift settings saved');
+      showToast(t('toast.shiftSettingsSaved'));
       navigate(`/organizer/shift/${existing.id}`);
     }
   };
@@ -216,38 +218,39 @@ export const ShiftSettingsPage: React.FC = () => {
   const handleDelete = () => {
     if (!existing) return;
     deleteShift(existing.id);
+    showToast(t('toast.shiftDeleted'));
     setDeleteSheet(false);
     navigate('/organizer/shifts');
   };
 
   return (
     <PageTransition className="pb-10">
-      <TopBar title={isNew ? 'New shift' : 'Shift settings'} />
+      <TopBar title={isNew ? t('shifts.newShiftTitle') : t('shifts.settingsTitle')} />
 
       <form
         onSubmit={handleSave}
         className="flex flex-col gap-3.5 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8"
       >
         <h1 className="font-display text-[32px] leading-none text-[#102D24]">
-          {isNew ? 'ADD SHIFT' : 'SHIFT DETAILS'}
+          {isNew ? t('shifts.addShiftHeading') : t('shifts.shiftDetailsHeading')}
         </h1>
-        <Input label="Role" value={role} onChange={(e) => setRole(e.target.value)} required />
+        <Input label={t('common.role')} value={role} onChange={(e) => setRole(e.target.value)} required />
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Start date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          <Input label="End date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <Input label={t('shifts.startDate')} value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <Input label={t('shifts.endDate')} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Start time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-          <Input label="End time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          <Input label={t('org.startTime')} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          <Input label={t('org.endTime')} type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Minimum" type="number" min={1} value={min} onChange={(e) => setMin(e.target.value)} />
-          <Input label="Maximum" type="number" min={1} value={max} onChange={(e) => setMax(e.target.value)} />
+          <Input label={t('shifts.minimum')} type="number" min={1} value={min} onChange={(e) => setMin(e.target.value)} />
+          <Input label={t('shifts.maximum')} type="number" min={1} value={max} onChange={(e) => setMax(e.target.value)} />
         </div>
-        <Input label="Your team’s task" value={task} onChange={(e) => setTask(e.target.value)} />
+        <Input label={t('shifts.teamTask')} value={task} onChange={(e) => setTask(e.target.value)} />
 
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold text-[#102D24]">Coordinator</span>
+          <span className="text-[13px] font-semibold text-[#102D24]">{t('common.coordinator')}</span>
           <select
             value={coordinator}
             onChange={(e) => setCoordinator(e.target.value)}
@@ -255,19 +258,19 @@ export const ShiftSettingsPage: React.FC = () => {
           >
             {coordinators.map((c) => (
               <option key={c.id} value={c.name}>
-                {c.name} ({c.assignment})
+                {c.name} ({localizeCoordinatorAssignment(c.assignment)})
               </option>
             ))}
           </select>
         </label>
 
         <div className="flex items-center justify-between rounded-[18px] bg-[#F3F8F0] px-4 py-3.5">
-          <span className="text-[14px] font-bold text-[#102D24]">Allow split shifts</span>
-          <Toggle checked={allowSplit} onChange={setAllowSplit} label="Allow split shifts" />
+          <span className="text-[14px] font-bold text-[#102D24]">{t('shifts.allowSplit')}</span>
+          <Toggle checked={allowSplit} onChange={setAllowSplit} label={t('shifts.allowSplit')} />
         </div>
 
         <Button type="submit" variant="primary" className="mt-3">
-          {isNew ? 'Create shift' : 'Save shift'}
+          {isNew ? t('shifts.createShiftBtn') : t('shifts.saveShiftBtn')}
         </Button>
 
         {!isNew && existing && (
@@ -277,7 +280,7 @@ export const ShiftSettingsPage: React.FC = () => {
             className="mt-1 flex h-[48px] items-center justify-center gap-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[14px] font-bold text-[#B42318] cursor-pointer"
           >
             <Icon name="delete" size={18} />
-            Delete shift
+            {t('shifts.deleteShiftBtn')}
           </button>
         )}
       </form>
@@ -285,10 +288,14 @@ export const ShiftSettingsPage: React.FC = () => {
       <BottomSheet
         open={deleteSheet}
         onClose={() => setDeleteSheet(false)}
-        title="DELETE SHIFT?"
+        title={t('shifts.deleteShiftTitle')}
       >
         <p className="text-[14px] font-medium text-[#52665D]">
-          Remove <strong>{existing?.role}</strong> ({existing?.startTime} – {existing?.endTime}) from this event?
+          {t('shifts.deleteShiftDesc', {
+            role: existing?.role ?? '',
+            start: existing?.startTime ?? '',
+            end: existing?.endTime ?? '',
+          })}
         </p>
         <div className="mt-5 flex flex-col gap-2.5">
           <button
@@ -296,10 +303,10 @@ export const ShiftSettingsPage: React.FC = () => {
             onClick={handleDelete}
             className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
           >
-            Yes, delete shift
+            {t('shifts.confirmDeleteShift')}
           </button>
           <Button variant="outline" size="md" onClick={() => setDeleteSheet(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </BottomSheet>
@@ -310,16 +317,18 @@ export const ShiftSettingsPage: React.FC = () => {
 export const ShiftOverviewPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { shifts, volunteers, deleteShift } = useApp();
+  const { shifts, volunteers, deleteShift, showToast } = useApp();
+  const { t, localizeShift, translateStatus } = useI18n();
   const [deleteSheet, setDeleteSheet] = useState(false);
 
-  const shift = shifts.find((s) => s.id === id) ?? shifts[0];
-  if (!shift) {
+  const rawShift = shifts.find((s) => s.id === id) ?? shifts[0];
+  const shift = rawShift ? localizeShift(rawShift) : undefined;
+  if (!shift || !rawShift) {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Shift overview" onBack={() => navigate('/organizer/shifts')} />
+        <TopBar title={t('shifts.overviewTitle')} onBack={() => navigate('/organizer/shifts')} />
         <main className="px-5">
-          <p className="text-[14px] text-[#52665D]">Shift not found.</p>
+          <p className="text-[14px] text-[#52665D]">{t('shifts.notFound')}</p>
         </main>
       </PageTransition>
     );
@@ -345,7 +354,7 @@ export const ShiftOverviewPage: React.FC = () => {
   return (
     <PageTransition className="flex flex-col pb-8">
       <TopBar
-        title="Shift overview"
+        title={t('shifts.overviewTitle')}
         onBack={() => navigate('/organizer/shifts')}
         right={
           <div className="flex items-center gap-3">
@@ -354,12 +363,12 @@ export const ShiftOverviewPage: React.FC = () => {
               onClick={() => navigate(`/organizer/shift/${shift.id}/settings`)}
               className="text-[14px] font-bold text-[#00543B] cursor-pointer"
             >
-              Edit
+              {t('common.edit')}
             </button>
             <button
               type="button"
               onClick={() => setDeleteSheet(true)}
-              aria-label="Delete shift"
+              aria-label={t('shifts.deleteShiftBtn')}
               className="text-[#B42318] cursor-pointer"
             >
               <Icon name="delete" size={20} />
@@ -376,16 +385,16 @@ export const ShiftOverviewPage: React.FC = () => {
           {shift.date}  ·  {shift.startTime} – {shift.endTime}
         </p>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-          Coordinator  ·  {shift.coordinator}
+          {t('shifts.coordMeta', { name: shift.coordinator })}
         </p>
         <p className="mt-3 text-[14px] font-medium text-[#52665D]">{shift.task}</p>
 
         <div className="mt-5 flex items-baseline justify-between">
           <span className="text-[16px] font-bold text-[#102D24]">
-            {shift.registered} registered
+            {t('vol.registeredCount', { n: shift.registered })}
           </span>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {need > 0 ? `${need} more needed` : 'Covered'}
+            {need > 0 ? t('common.moreNeeded', { n: need }) : t('common.covered')}
           </span>
         </div>
         <CapacityBar
@@ -399,20 +408,20 @@ export const ShiftOverviewPage: React.FC = () => {
 
         <div className="mb-2 mt-6 flex items-baseline justify-between">
           <h2 className="font-display text-[17px] leading-none text-[#52665D]">
-            ASSIGNED VOLUNTEERS
+            {t('shifts.assignedVols')}
           </h2>
           <button
             type="button"
             onClick={() => navigate(`/organizer/shift/${shift.id}/team`)}
             className="text-[13px] font-bold text-[#00543B] cursor-pointer"
           >
-            View all {shift.volunteersList.length}
+            {t('common.viewAll', { n: shift.volunteersList.length })}
           </button>
         </div>
 
         {assignedRecords.length === 0 ? (
           <p className="rounded-[16px] bg-[#F3F8F0] p-4 text-[13px] font-medium text-[#52665D]">
-            No volunteers assigned yet. Add a volunteer or run auto-assign.
+            {t('shifts.noVolsAssigned')}
           </p>
         ) : (
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
@@ -430,7 +439,7 @@ export const ShiftOverviewPage: React.FC = () => {
                   <p className="text-[12px] font-medium text-[#52665D]">{v.arrival}</p>
                 </div>
                 <StatusBadge tone={v.status === 'Present' ? 'checked-in' : 'confirmed'}>
-                  {v.status === 'Present' ? 'Checked in' : 'Assigned'}
+                  {translateStatus(v.status === 'Present' ? 'Present' : 'Assigned')}
                 </StatusBadge>
               </button>
             ))}
@@ -444,14 +453,14 @@ export const ShiftOverviewPage: React.FC = () => {
               variant="primary"
               onClick={() => navigate(`/organizer/shift/${shift.id}/assign`)}
             >
-              Add volunteer
+              {t('shifts.addVolunteer')}
             </Button>
             <Button
               size="md"
               variant="outline"
               onClick={() => navigate(`/organizer/shift/${shift.id}/replacement`)}
             >
-              Find replacement
+              {t('common.findReplacement')}
             </Button>
           </div>
           <Button
@@ -459,7 +468,7 @@ export const ShiftOverviewPage: React.FC = () => {
             variant="secondary"
             onClick={() => navigate('/organizer/attendance')}
           >
-            View attendance
+            {t('shifts.viewAttendance')}
           </Button>
         </div>
       </main>
@@ -467,25 +476,30 @@ export const ShiftOverviewPage: React.FC = () => {
       <BottomSheet
         open={deleteSheet}
         onClose={() => setDeleteSheet(false)}
-        title="DELETE SHIFT?"
+        title={t('shifts.deleteShiftTitle')}
       >
         <p className="text-[14px] font-medium text-[#52665D]">
-          Delete <strong>{shift.role}</strong> ({shift.startTime} – {shift.endTime})?
+          {t('shifts.deleteShiftDesc', {
+            role: shift.role,
+            start: shift.startTime,
+            end: shift.endTime,
+          })}
         </p>
         <div className="mt-5 flex flex-col gap-2.5">
           <button
             type="button"
             onClick={() => {
               deleteShift(shift.id);
+              showToast(t('toast.shiftDeleted'));
               setDeleteSheet(false);
               navigate('/organizer/shifts');
             }}
             className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
           >
-            Yes, delete shift
+            {t('shifts.confirmDeleteShift')}
           </button>
           <Button variant="outline" size="md" onClick={() => setDeleteSheet(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </BottomSheet>
@@ -497,14 +511,16 @@ export const AssignVolunteerPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { shifts, events, volunteers } = useApp();
+  const { t, formatAvailability, localizeShift, translateShiftRole } = useI18n();
   const [query, setQuery] = useState('');
 
-  const shift = shifts.find((s) => s.id === id) ?? shifts[0];
-  const event = events.find((e) => e.id === shift?.eventId);
+  const rawShift = shifts.find((s) => s.id === id) ?? shifts[0];
+  const shift = rawShift ? localizeShift(rawShift) : undefined;
+  const event = events.find((e) => e.id === rawShift?.eventId);
   const ageRestricted = event?.ageRestriction === '18+';
 
   const alreadyOnShift = new Set(
-    (shift?.volunteersList ?? []).map((n) => n.toLowerCase())
+    (rawShift?.volunteersList ?? []).map((n) => n.toLowerCase())
   );
 
   const filtered = volunteers.filter(
@@ -528,26 +544,26 @@ export const AssignVolunteerPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Assign volunteer" onBack={() => navigate(`/organizer/shift/${shift?.id ?? 's1'}`)} />
+      <TopBar title={t('shifts.assignTitle')} onBack={() => navigate(`/organizer/shift/${shift?.id ?? 's1'}`)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          ADD VOLUNTEER
+          {t('shifts.addVolHeading')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
           {shift?.role}  ·  {shift?.date}  ·  {shift?.startTime} – {shift?.endTime}
-          {ageRestricted ? '  ·  18+ only' : ''}
+          {ageRestricted ? `  ·  ${t('shifts.only18')}` : ''}
         </p>
 
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search volunteers"
+          placeholder={t('shifts.searchVols')}
           className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          AVAILABLE ({eligible.length})
+          {t('shifts.availableCount', { n: eligible.length })}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {eligible.map((v) => (
@@ -555,16 +571,16 @@ export const AssignVolunteerPage: React.FC = () => {
               key={v.id}
               type="button"
               onClick={() => navigate(`/organizer/shift/${shift?.id ?? 's1'}/assign/${encodeURIComponent(v.name)}`)}
-              className="flex items-center justify-between py-4 text-left cursor-pointer"
+              className="flex items-center justify-between gap-2 py-4 text-left cursor-pointer"
             >
               <div>
                 <p className="text-[15px] font-bold text-[#102D24]">{v.name}</p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  {v.preferredRole} · Age {v.age} · {formatAvailabilitySlots(v.availabilitySlots)}
+                  {translateShiftRole(v.preferredRole)} · {t('common.ageShort', { age: v.age })} · {formatAvailability(v.availabilitySlots)}
                 </p>
               </div>
-              <StatusBadge tone={v.preferredRole === shift?.role ? 'checked-in' : 'confirmed'}>
-                {v.preferredRole === shift?.role ? 'Best fit' : 'Available'}
+              <StatusBadge tone={v.preferredRole === rawShift?.role ? 'checked-in' : 'confirmed'}>
+                {v.preferredRole === rawShift?.role ? t('shifts.bestFit') : t('common.yes')}
               </StatusBadge>
             </button>
           ))}
@@ -573,7 +589,7 @@ export const AssignVolunteerPage: React.FC = () => {
         {restricted.length > 0 && (
           <>
             <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-              UNAVAILABLE / RESTRICTED ({restricted.length})
+              {t('shifts.restrictedCount', { n: restricted.length })}
             </h2>
             <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
               {restricted.map((v) => {
@@ -584,20 +600,20 @@ export const AssignVolunteerPage: React.FC = () => {
                     key={v.id}
                     type="button"
                     onClick={() => navigate(`/organizer/volunteer/${v.id}`)}
-                    className="flex items-center justify-between py-4 text-left cursor-pointer opacity-80"
+                    className="flex items-center justify-between gap-2 py-4 text-left cursor-pointer opacity-80"
                   >
                     <div>
                       <p className="text-[15px] font-bold text-[#102D24]">{v.name}</p>
                       <p className="text-[13px] font-medium text-[#52665D]">
                         {tooYoung
-                          ? `Age ${v.age} — event requires 18+`
+                          ? t('shifts.under18Reason', { age: v.age })
                           : noAvail
-                          ? 'No availability saved — tap to fill in'
-                          : formatAvailabilitySlots(v.availabilitySlots)}
+                          ? t('shifts.noAvailReason')
+                          : formatAvailability(v.availabilitySlots)}
                       </p>
                     </div>
                     <StatusBadge tone={tooYoung ? 'error' : 'pending'}>
-                      {tooYoung ? 'Under 18' : 'Needs time'}
+                      {tooYoung ? t('shifts.under18') : t('shifts.needsTime')}
                     </StatusBadge>
                   </button>
                 );
@@ -608,7 +624,7 @@ export const AssignVolunteerPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="outline" onClick={() => navigate(`/organizer/shift/${shift?.id ?? 's1'}`)}>
-            Back to shift
+            {t('shifts.backToShift')}
           </Button>
         </div>
       </main>
@@ -620,9 +636,11 @@ export const AssignmentReviewPage: React.FC = () => {
   const { id, name = 'Sofia Rusu' } = useParams();
   const navigate = useNavigate();
   const { shifts, events, volunteers, assignVolunteerToShift, showToast } = useApp();
+  const { t, formatAvailability, localizeShift } = useI18n();
   const decodedName = decodeURIComponent(name);
-  const shift = shifts.find((s) => s.id === id) ?? shifts[0];
-  const event = events.find((e) => e.id === shift?.eventId);
+  const rawShift = shifts.find((s) => s.id === id) ?? shifts[0];
+  const shift = localizeShift(rawShift);
+  const event = events.find((e) => e.id === rawShift?.eventId);
   const vol = volunteers.find(
     (v) =>
       v.name.toLowerCase() === decodedName.toLowerCase() ||
@@ -630,54 +648,54 @@ export const AssignmentReviewPage: React.FC = () => {
   );
 
   const tooYoung = Boolean(event?.ageRestriction === '18+' && vol && vol.age < 18);
-  const isFull = shift ? shift.registered >= shift.max : false;
+  const isFull = shift.registered >= shift.max;
 
   const handleConfirm = () => {
-    if (!shift || tooYoung || isFull) return;
+    if (tooYoung || isFull) return;
     assignVolunteerToShift(shift.id, decodedName);
-    showToast(`${decodedName} assigned to ${shift.role}`);
+    showToast(t('toast.assignedToShift', { name: decodedName, shift: shift.role }));
     navigate(`/organizer/shift/${shift.id}/team`);
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Assignment" />
+      <TopBar title={t('shifts.assignmentHeader')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[720px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          REVIEW SHIFT
+          {t('shifts.reviewTitle')}
         </h1>
 
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Volunteer</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('common.volunteer')}</p>
             <p className="text-[16px] font-bold text-[#102D24]">
-              {decodedName}{vol ? ` · Age ${vol.age}` : ''}
+              {decodedName}{vol ? ` · ${t('common.ageShort', { age: vol.age })}` : ''}
             </p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Shift</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('common.shift')}</p>
             <p className="text-[16px] font-bold text-[#102D24]">
               {shift.role}  ·  {shift.startTime} – {shift.endTime}
             </p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Availability</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('common.availability')}</p>
             <p className="text-[16px] font-bold text-[#102D24]">
-              {vol ? formatAvailabilitySlots(vol.availabilitySlots) : 'Not set'}
+              {vol ? formatAvailability(vol.availabilitySlots) : t('common.notSet')}
             </p>
           </div>
         </div>
 
         <h2 className="font-display mt-6 text-[18px] leading-none text-[#52665D]">
-          AFTER ASSIGNMENT
+          {t('shifts.afterAssignment')}
         </h2>
         <div className="mt-2 flex items-baseline justify-between">
           <span className="text-[16px] font-bold text-[#102D24]">
-            {Math.min(shift.max, shift.registered + 1)} registered
+            {t('vol.registeredCount', { n: Math.min(shift.max, shift.registered + 1) })}
           </span>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {Math.max(0, shift.min - (shift.registered + 1))} more needed
+            {t('common.moreNeeded', { n: Math.max(0, shift.min - (shift.registered + 1)) })}
           </span>
         </div>
         <CapacityBar
@@ -693,9 +711,9 @@ export const AssignmentReviewPage: React.FC = () => {
           <div className="mt-6 flex items-center gap-3 rounded-[18px] border border-[#FECACA] bg-[#FEF2F2] p-4">
             <Icon name="block" size={22} className="shrink-0 text-[#B42318]" />
             <div>
-              <p className="text-[14px] font-bold text-[#B42318]">Age restriction (18+)</p>
+              <p className="text-[14px] font-bold text-[#B42318]">{t('shifts.ageBlockTitle')}</p>
               <p className="text-[12px] font-medium text-[#7F1D1D]">
-                {decodedName} is {vol?.age} and cannot be assigned to an 18+ event.
+                {t('shifts.ageBlockDesc', { name: decodedName, age: vol?.age ?? '' })}
               </p>
             </div>
           </div>
@@ -703,9 +721,9 @@ export const AssignmentReviewPage: React.FC = () => {
           <div className="mt-6 flex items-center gap-3 rounded-[18px] bg-[#E3F5CE] p-4">
             <Icon name="check_circle" size={22} className="shrink-0 text-[#00543B]" filled />
             <div>
-              <p className="text-[14px] font-bold text-[#102D24]">No scheduling conflicts</p>
+              <p className="text-[14px] font-bold text-[#102D24]">{t('shifts.noConflictsTitle')}</p>
               <p className="text-[12px] font-medium text-[#52665D]">
-                Ready to assign to {shift.role}.
+                {t('shifts.noConflictsDesc', { role: shift.role })}
               </p>
             </div>
           </div>
@@ -713,7 +731,7 @@ export const AssignmentReviewPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="primary" disabled={tooYoung || isFull} onClick={handleConfirm}>
-            {tooYoung ? 'Blocked (18+ only)' : isFull ? 'Shift is full' : 'Confirm assignment'}
+            {tooYoung ? t('shifts.blocked18Btn') : isFull ? t('shifts.shiftFullBtn') : t('shifts.confirmAssignBtn')}
           </Button>
         </div>
       </main>

@@ -6,14 +6,9 @@ import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { AuthLayout } from './AuthLayout';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 type SignupRole = 'volunteer' | 'organizer' | 'coordinator';
-
-const ROLE_DESC: Record<SignupRole, string> = {
-  volunteer: 'Find events, join shifts and share your availability for auto-assign.',
-  organizer: 'Create events and assign volunteers. A platform admin must approve your request.',
-  coordinator: 'Check in volunteers and manage your shifts. A lead organizer must approve your request.',
-};
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const ROLES = ['Logistics', 'Registration', 'Distribution', 'Info point', 'Site support', 'Any role'];
@@ -22,6 +17,7 @@ export const SignUpPage: React.FC = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { submitRoleSignup, showToast } = useApp();
+  const { t, translateDay, translateShiftRole } = useI18n();
   const initialRole = (params.get('role') as SignupRole) || 'volunteer';
   const [role, setRole] = useState<SignupRole>(
     ['volunteer', 'organizer', 'coordinator'].includes(initialRole) ? initialRole : 'volunteer'
@@ -37,6 +33,12 @@ export const SignUpPage: React.FC = () => {
   const [untilTime, setUntilTime] = useState('16:00');
 
   const needsApproval = role !== 'volunteer';
+
+  const roleDesc: Record<SignupRole, string> = {
+    volunteer: t('auth.signupDescVol'),
+    organizer: t('auth.signupDescOrg'),
+    coordinator: t('auth.signupDescCoord'),
+  };
 
   const toggleDay = (d: string) => {
     setSelectedDays((prev) =>
@@ -70,12 +72,12 @@ export const SignUpPage: React.FC = () => {
     if (needsApproval) {
       showToast(
         role === 'organizer'
-          ? 'Organizer request sent to Platform Admin!'
-          : 'Coordinator request sent to Lead Organizer!'
+          ? t('toast.signupOrgSent')
+          : t('toast.signupCoordSent')
       );
       navigate(`/pending-approval?role=${role}`);
     } else {
-      showToast('Account & availability saved — welcome to Relay!');
+      showToast(t('toast.signupVolWelcome'));
       navigate('/volunteer');
     }
   };
@@ -84,47 +86,49 @@ export const SignUpPage: React.FC = () => {
     <AuthLayout onLogoClick={() => navigate('/login')}>
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0">
         <h1 className="font-display mb-5 text-[36px] leading-[1.05] text-[#102D24]">
-          CREATE ACCOUNT
+          {t('auth.signUpTitle')}
         </h1>
 
-        <p className="mb-2 text-[14px] font-semibold text-[#102D24]">Choose your role</p>
+        <p className="mb-2 text-[14px] font-semibold text-[#102D24]">
+          {t('auth.chooseRole')}
+        </p>
         <SegmentedControl
           layoutId="signup-role-switch"
           value={role}
           onChange={setRole}
           options={[
-            { value: 'volunteer', label: 'Volunteer' },
-            { value: 'organizer', label: 'Organizer' },
-            { value: 'coordinator', label: 'Coordinator' },
+            { value: 'volunteer', label: t('common.volunteer') },
+            { value: 'organizer', label: t('common.organizer') },
+            { value: 'coordinator', label: t('common.coordinator') },
           ]}
         />
 
         <p className="mt-2.5 mb-4 text-[13px] leading-snug font-medium text-[#52665D]">
-          {ROLE_DESC[role]}
+          {roleDesc[role]}
         </p>
 
         <div className="flex flex-col gap-3">
           <Input
-            label="Full name"
-            placeholder="First and last name"
+            label={t('common.fullName')}
+            placeholder={t('auth.namePlaceholder')}
             authBorder
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             required
           />
           <Input
-            label="Email address"
+            label={t('common.email')}
             type="email"
-            placeholder="you@example.com"
+            placeholder={t('auth.emailPlaceholder')}
             authBorder
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
           <Input
-            label="Password"
+            label={t('auth.password')}
             type="password"
-            placeholder="Create a password"
+            placeholder={t('auth.createPassword')}
             authBorder
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -142,8 +146,8 @@ export const SignUpPage: React.FC = () => {
                 className="overflow-hidden"
               >
                 <Input
-                  label="Organization"
-                  placeholder="Organization name"
+                  label={t('common.organization')}
+                  placeholder={t('auth.orgPlaceholder')}
                   authBorder
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
@@ -161,7 +165,7 @@ export const SignUpPage: React.FC = () => {
               >
                 <div className="grid grid-cols-2 gap-3">
                   <Input
-                    label="Age"
+                    label={t('common.age')}
                     type="number"
                     min={14}
                     max={99}
@@ -172,7 +176,7 @@ export const SignUpPage: React.FC = () => {
                   />
                   <div className="flex flex-col gap-[6px]">
                     <label className="text-[13px] font-semibold text-[#102D24]">
-                      Preferred role
+                      {t('common.preferredRole')}
                     </label>
                     <select
                       value={preferredRole}
@@ -181,7 +185,7 @@ export const SignUpPage: React.FC = () => {
                     >
                       {ROLES.map((r) => (
                         <option key={r} value={r}>
-                          {r}
+                          {translateShiftRole(r)}
                         </option>
                       ))}
                     </select>
@@ -190,7 +194,7 @@ export const SignUpPage: React.FC = () => {
 
                 <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-3.5">
                   <p className="text-[12px] font-bold uppercase tracking-wide text-[#00543B]">
-                    Your availability (for auto-assign)
+                    {t('common.availability')} ({t('auth.availabilityHint')})
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {DAYS.map((day) => {
@@ -206,7 +210,7 @@ export const SignUpPage: React.FC = () => {
                               : 'bg-white text-[#52665D] border border-[#DDE8DF]'
                           }`}
                         >
-                          {day}
+                          {translateDay(day)}
                         </button>
                       );
                     })}
@@ -214,7 +218,7 @@ export const SignUpPage: React.FC = () => {
                   <div className="mt-3 grid grid-cols-2 gap-2.5">
                     <div>
                       <label className="mb-1 block text-[11px] font-semibold text-[#52665D]">
-                        From
+                        {t('common.from')}
                       </label>
                       <input
                         type="time"
@@ -225,7 +229,7 @@ export const SignUpPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="mb-1 block text-[11px] font-semibold text-[#52665D]">
-                        Until
+                        {t('common.until')}
                       </label>
                       <input
                         type="time"
@@ -243,14 +247,14 @@ export const SignUpPage: React.FC = () => {
 
         <div className="mt-auto flex flex-col gap-2 pt-6">
           <Button type="submit" variant="primary" size="lg">
-            {needsApproval ? 'Request access' : 'Create account'}
+            {needsApproval ? t('auth.sendRequestBtn') : t('auth.createAccountLink')}
           </Button>
           <button
             type="button"
             onClick={() => navigate('/login')}
-            className="h-[44px] w-full text-[15px] font-bold tracking-[-0.02em] text-[#102D24] underline underline-offset-4 cursor-pointer"
+            className="h-[44px] w-full text-[14px] font-bold tracking-[-0.02em] text-[#102D24] underline underline-offset-4 cursor-pointer"
           >
-            Already registered? Sign in
+            {t('auth.alreadyHaveAccount')}
           </button>
         </div>
       </form>

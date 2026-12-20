@@ -9,6 +9,7 @@ import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface ScanQrFlowProps {
   role: 'organizer' | 'coordinator';
@@ -29,6 +30,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
     setReplacementStatus,
     showToast,
   } = useApp();
+  const { t, translateShiftRole } = useI18n();
 
   const [mode, setMode] = useState<'in' | 'out'>('in');
   const [step, setStep] = useState<'scan' | 'checked-in' | 'checked-out' | 'help' | 'duplicate'>(
@@ -48,23 +50,23 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   const handleSimulatedScan = () => {
     if (context === 'incoming') {
       scanIncomingVolunteer();
-      showToast('Incoming volunteer checked in!');
+      showToast(t('toast.incomingCheckedIn'));
       navigate('/coordinator/handover');
       return;
     }
     if (context === 'replacement') {
       setReplacementStatus('checked-in');
-      showToast('Sofia R. checked in!');
+      showToast(t('toast.sofiaCheckedIn'));
       navigate('/coordinator/replacement');
       return;
     }
     if (mode === 'in') {
       checkInVolunteer();
-      showToast('Volunteer checked in');
+      showToast(t('toast.volCheckedIn'));
       setStep('checked-in');
     } else {
       checkOutVolunteer();
-      showToast('Hours calculated & checked out');
+      showToast(t('toast.checkedOutCalc'));
       setStep('checked-out');
     }
   };
@@ -74,7 +76,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   if (isDesktop) {
     return (
       <PageTransition className="flex flex-col pb-12">
-        <TopBar title="Scan QR pass" onBack={() => navigate(backRoute)} />
+        <TopBar title={t('coord.scanQrPass')} onBack={() => navigate(backRoute)} />
 
         <main className="mx-auto flex w-full max-w-[580px] flex-1 flex-col items-center justify-center px-6 py-10">
           <motion.div
@@ -99,23 +101,22 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
             <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-[#F3F8F0] px-3.5 py-1.5 text-[12px] font-bold text-[#00543B] border border-[#DDE8DF]">
               <Icon name="smartphone" size={15} />
-              <span>Mobile only</span>
+              <span>{t('common.mobileOnly')}</span>
             </span>
 
             <h1 className="font-display text-[34px] leading-[1.06] text-[#102D24]">
-              QR SCANNER UNAVAILABLE ON DESKTOP
+              {t('scan.desktopTitle')}
             </h1>
             <p className="mt-3 max-w-[400px] text-[15px] leading-relaxed font-medium text-[#52665D]">
-              Scanning volunteer QR passes requires a mobile camera and isn’t available on desktop.
-              Switch to a smartphone to scan passes, or manage attendance from your browser.
+              {t('scan.desktopDesc')}
             </p>
 
             <div className="mt-8 grid w-full grid-cols-2 gap-3">
               <Button variant="primary" size="md" onClick={() => navigate(teamRoute)}>
-                Open team attendance
+                {t('scan.openTeamAttendance')}
               </Button>
               <Button variant="outline" size="md" onClick={() => navigate(backRoute)}>
-                Back to shift
+                {t('shifts.backToShift')}
               </Button>
             </div>
           </motion.div>
@@ -127,43 +128,43 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   if (step === 'checked-in') {
     return (
       <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
-        <TopBar title="Check in" onBack={() => setStep('scan')} />
+        <TopBar title={t('common.checkIn')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5 pt-4">
           <div className="mb-5 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
             <Icon name="check_circle" size={32} filled />
           </div>
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            CHECKED IN
+            {t('scan.checkedInHeading')}
           </h1>
           <p className="mt-2 text-[17px] font-bold text-[#00543B]">
-            {lastScannedVolunteer.name}  ·  {lastScannedVolunteer.role}
+            {lastScannedVolunteer.name}  ·  {translateShiftRole(lastScannedVolunteer.role)}
           </p>
 
           <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Event</p>
-              <p className="text-[15px] font-bold text-[#102D24]">Valea Morilor cleanup</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('common.event')}</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{t('auth.heroEventTitle')}</p>
             </div>
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Arrival</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('scan.arrival')}</p>
               <p className="text-[15px] font-bold text-[#102D24]">08:00</p>
             </div>
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Attendance</p>
-              <p className="text-[15px] font-bold text-[#00543B]">On site</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('scan.attendance')}</p>
+              <p className="text-[15px] font-bold text-[#00543B]">{t('scan.onSite')}</p>
             </div>
           </div>
 
           <p className="mt-5 text-[13px] font-medium text-[#52665D]">
-            Scan this pass again when {lastScannedVolunteer.name.split(' ')[0]} leaves.
+            {t('scan.scanAgainHint', { name: lastScannedVolunteer.name.split(' ')[0] })}
           </p>
 
           <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
             <Button size="md" variant="primary" onClick={() => setStep('scan')}>
-              Scan next
+              {t('scan.scanNext')}
             </Button>
             <Button size="md" variant="outline" onClick={() => navigate(teamRoute)}>
-              View team
+              {t('common.viewTeam')}
             </Button>
           </div>
         </main>
@@ -174,47 +175,47 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   if (step === 'checked-out') {
     return (
       <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
-        <TopBar title="Check out" onBack={() => setStep('scan')} />
+        <TopBar title={t('common.checkOut')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5 pt-4">
           <div className="mb-5 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
             <Icon name="logout" size={30} />
           </div>
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            CHECKED OUT
+            {t('scan.checkedOutHeading')}
           </h1>
           <p className="mt-2 text-[17px] font-bold text-[#00543B]">
-            {lastScannedVolunteer.name}  ·  {lastScannedVolunteer.role}
+            {lastScannedVolunteer.name}  ·  {translateShiftRole(lastScannedVolunteer.role)}
           </p>
 
           <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Event</p>
-              <p className="text-[15px] font-bold text-[#102D24]">Valea Morilor cleanup</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('common.event')}</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{t('auth.heroEventTitle')}</p>
             </div>
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Arrival</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('scan.arrival')}</p>
               <p className="text-[15px] font-bold text-[#102D24]">08:00</p>
             </div>
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Departure</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('scan.departure')}</p>
               <p className="text-[15px] font-bold text-[#102D24]">11:47</p>
             </div>
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Hours credited</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('scan.hoursCredited')}</p>
               <p className="text-[18px] font-bold text-[#00543B]">3 h 47 min</p>
             </div>
           </div>
 
           <p className="mt-5 text-[13px] font-medium text-[#52665D]">
-            Only the time between scans counts.
+            {t('scan.onlyBetweenCounts')}
           </p>
 
           <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
             <Button size="md" variant="primary" onClick={() => setStep('scan')}>
-              Scan next
+              {t('scan.scanNext')}
             </Button>
             <Button size="md" variant="outline" onClick={() => navigate(teamRoute)}>
-              View team
+              {t('common.viewTeam')}
             </Button>
           </div>
         </main>
@@ -225,32 +226,32 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   if (step === 'duplicate') {
     return (
       <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
-        <TopBar title="Scan result" onBack={() => setStep('scan')} />
+        <TopBar title={t('scan.duplicateTitle')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5 pt-4">
           <div className="mb-5 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#FEF2F2] text-[#B91C1C]">
             <Icon name="info" size={32} />
           </div>
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            ALREADY HERE
+            {t('scan.alreadyHereHeading')}
           </h1>
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-            This pass has already been checked in.
+            {t('scan.alreadyCheckedInDesc')}
           </p>
           <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Volunteer</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('common.volunteer')}</p>
               <p className="text-[15px] font-bold text-[#102D24]">Ana M.</p>
             </div>
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Arrival</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('scan.arrival')}</p>
               <p className="text-[15px] font-bold text-[#102D24]">
-                08:00  ·  No extra time added
+                {t('scan.noExtraTime')}
               </p>
             </div>
           </div>
           <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
             <Button size="md" variant="primary" onClick={() => setStep('scan')}>
-              Scan next
+              {t('scan.scanNext')}
             </Button>
             <Button
               size="md"
@@ -260,7 +261,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
                 setStep('scan');
               }}
             >
-              Check out
+              {t('common.checkOut')}
             </Button>
           </div>
         </main>
@@ -271,21 +272,21 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   if (step === 'help') {
     return (
       <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
-        <TopBar title="Scan help" onBack={() => setStep('scan')} />
+        <TopBar title={t('scan.helpTitle')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            SCAN HELP
+            {t('scan.helpHeading')}
           </h1>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-            If a pass doesn’t work, check the shift first.
+            {t('scan.helpDesc')}
           </p>
 
           <div className="mt-5 flex flex-col gap-3">
             {[
-              { title: 'Already checked in', desc: 'No extra hours were added.' },
-              { title: 'Wrong shift', desc: 'Ask for the pass for this shift.' },
-              { title: 'Invalid QR code', desc: 'Ask the volunteer to reopen My Events.' },
-              { title: 'Camera unavailable', desc: 'Allow camera access and try again.' },
+              { title: t('scan.help1Title'), desc: t('scan.help1Desc') },
+              { title: t('scan.help2Title'), desc: t('scan.help2Desc') },
+              { title: t('scan.help3Title'), desc: t('scan.help3Desc') },
+              { title: t('scan.help4Title'), desc: t('scan.help4Desc') },
             ].map((item) => (
               <div
                 key={item.title}
@@ -299,14 +300,14 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
           <div className="mt-auto flex flex-col gap-2.5 pt-6">
             <Button variant="primary" onClick={() => setStep('scan')}>
-              Try again
+              {t('common.retry')}
             </Button>
             <div className="grid grid-cols-2 gap-2.5">
               <Button size="md" variant="outline" onClick={() => navigate(teamRoute)}>
-                Mark manually
+                {t('scan.markManually')}
               </Button>
               <Button size="md" variant="lime" onClick={() => setStep('duplicate')}>
-                Duplicate scan
+                {t('scan.duplicateScan')}
               </Button>
             </div>
           </div>
@@ -317,7 +318,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
   return (
     <PageTransition className={role === 'coordinator' && context === 'shift' ? 'pb-28' : 'pb-10'}>
-      <TopBar title="Scan QR pass" onBack={() => navigate(backRoute)} />
+      <TopBar title={t('coord.scanQrPass')} onBack={() => navigate(backRoute)} />
 
       <main className="px-5">
         {context === 'shift' ? (
@@ -328,18 +329,18 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
             activeColor="ink"
             className="mb-4"
             options={[
-              { value: 'in', label: 'Check in' },
-              { value: 'out', label: 'Check out' },
+              { value: 'in', label: t('common.checkIn') },
+              { value: 'out', label: t('common.checkOut') },
             ]}
           />
         ) : (
           <div className="mb-4 rounded-[18px] bg-[#E3F5CE] px-4 py-3">
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#00543B]">
-              {context === 'incoming' ? 'Next team' : 'Replacement'}
+              {context === 'incoming' ? t('coord.nextTeam') : t('scan.replacementBadge')}
             </p>
             <p className="text-[14px] font-bold text-[#102D24]">
               {context === 'incoming'
-                ? 'Logistics  ·  12:00 – 16:00'
+                ? `${translateShiftRole('Logistics')}  ·  12:00 – 16:00`
                 : 'Sofia R.  ·  08:20 – 12:00'}
             </p>
           </div>
@@ -347,32 +348,26 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
         <QRScannerView
           onScan={handleSimulatedScan}
-          label={
-            mode === 'in'
-              ? 'Tap camera to scan check-in pass'
-              : 'Tap camera to scan check-out pass'
-          }
+          label={mode === 'in' ? t('scan.tapCameraIn') : t('scan.tapCameraOut')}
         />
 
         <p className="mt-4 text-center text-[15px] font-bold text-[#102D24]">
           {context !== 'shift'
-            ? 'Center the QR pass in the frame.'
+            ? t('scan.centerQr')
             : mode === 'in'
-            ? 'Scan the volunteer’s pass on arrival.'
-            : 'Scan the same pass to check out.'}
+            ? t('scan.scanArrival')
+            : t('scan.scanDeparture')}
         </p>
         <p className="mt-1 text-center text-[13px] font-medium text-[#52665D]">
-          {mode === 'in'
-            ? 'Scan this pass again when they leave.'
-            : 'Hours are calculated from the two scans.'}
+          {mode === 'in' ? t('scan.hintIn') : t('scan.hintOut')}
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2.5">
           <Button size="md" variant="outline" onClick={() => setStep('help')}>
-            Scan help
+            {t('scan.helpTitle')}
           </Button>
           <Button size="md" variant="lime" onClick={() => navigate(teamRoute)}>
-            Mark manually
+            {t('scan.markManually')}
           </Button>
         </div>
       </main>

@@ -5,14 +5,17 @@ import { Button } from '../../components/ui/Button';
 import { Input, Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { INITIAL_CANDIDATES } from '../../data/mockData';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { getInitials, isPushSupported, requestPushPermission } from '../../utils/notifications';
 
 export const AttendanceHoursPage: React.FC = () => {
   const navigate = useNavigate();
   const { volunteers, activeEventId, checkInVolunteer, checkOutVolunteer, showToast } = useApp();
+  const { t, translateStatus } = useI18n();
 
   const presentCount = volunteers.filter((v) => v.status === 'Present').length;
   const checkedOutCount = volunteers.filter((v) => v.status === 'Checked out').length;
@@ -30,34 +33,34 @@ export const AttendanceHoursPage: React.FC = () => {
     a.download = 'attendance-19-dec.csv';
     a.click();
     URL.revokeObjectURL(url);
-    showToast('attendance-19-dec.csv downloaded');
+    showToast(t('toast.csvDownloaded'));
     navigate('/organizer/confirm/export');
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Attendance & hours" onBack={() => navigate(`/organizer/event/${activeEventId}`)} />
+      <TopBar title={t('nav.attendanceHours')} onBack={() => navigate(`/organizer/event/${activeEventId}`)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          ATTENDANCE
+          {t('attendance.title')}
         </h1>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-          Live team roster  ·  manual check-in/out works on desktop too
+          {t('attendance.subtitle')}
         </p>
 
         <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
           <div>
             <p className="font-display text-[28px] leading-none text-[#00543B]">{presentCount}</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Present</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('attendance.present')}</p>
           </div>
           <div>
             <p className="font-display text-[28px] leading-none text-[#102D24]">{checkedOutCount}</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Checked out</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('attendance.checkedOut')}</p>
           </div>
           <div>
             <p className="font-display text-[28px] leading-none text-[#102D24]">{noScansCount}</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Expected</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('attendance.expected')}</p>
           </div>
         </div>
 
@@ -73,8 +76,8 @@ export const AttendanceHoursPage: React.FC = () => {
               v.status === 'Checked out'
                 ? `${v.checkIn ?? '08:00'} – ${v.checkOut ?? '11:47'} · ${v.hoursWorked}`
                 : v.status === 'Present'
-                ? `In ${v.checkIn ?? '08:00'}`
-                : 'Not checked in';
+                ? t('attendance.inAt', { time: v.checkIn ?? '08:00' })
+                : t('attendance.notCheckedIn');
             return (
               <div key={v.id} className="flex items-center justify-between gap-2 py-3">
                 <div className="min-w-0 flex-1">
@@ -82,14 +85,14 @@ export const AttendanceHoursPage: React.FC = () => {
                   <p className="text-[12px] font-medium text-[#52665D]">{timeLabel}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatusBadge tone={tone}>{v.status}</StatusBadge>
+                  <StatusBadge tone={tone}>{translateStatus(v.status)}</StatusBadge>
                   {v.status === 'Expected' && (
                     <button
                       type="button"
                       onClick={() => checkInVolunteer(v.id)}
                       className="rounded-full bg-[#00543B] px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
                     >
-                      Check in
+                      {t('common.checkIn')}
                     </button>
                   )}
                   {v.status === 'Present' && (
@@ -98,7 +101,7 @@ export const AttendanceHoursPage: React.FC = () => {
                       onClick={() => checkOutVolunteer(v.id)}
                       className="rounded-full bg-[#E3F5CE] px-3 py-1 text-[11px] font-bold text-[#00543B] cursor-pointer"
                     >
-                      Check out
+                      {t('common.checkOut')}
                     </button>
                   )}
                 </div>
@@ -109,10 +112,10 @@ export const AttendanceHoursPage: React.FC = () => {
 
         <div className="mt-auto grid grid-cols-2 gap-2.5 pt-6">
           <Button size="md" variant="primary" onClick={handleExportCsv}>
-            Export CSV
+            {t('attendance.exportCsv')}
           </Button>
           <Button size="md" variant="outline" onClick={() => navigate('/organizer/shift/s1/team')}>
-            Manage team
+            {t('attendance.manageTeam')}
           </Button>
         </div>
       </main>
@@ -122,25 +125,30 @@ export const AttendanceHoursPage: React.FC = () => {
 
 const ScheduleBlocks: React.FC<{ eventId?: string }> = ({ eventId }) => {
   const { shifts } = useApp();
-  const list = eventId ? shifts.filter((s) => s.eventId === eventId) : shifts;
+  const { t, localizeShift } = useI18n();
+  const list = (eventId ? shifts.filter((s) => s.eventId === eventId) : shifts).map(localizeShift);
   return (
     <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
       {list.map((s) => {
         const need = s.min - s.registered;
         return (
           <div key={s.id} className="py-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[16px] font-bold text-[#102D24]">{s.role}</p>
               <span className="text-[12px] font-bold text-[#00543B]">
                 {s.registered} / {s.max} ·{' '}
-                {s.registered >= s.max ? 'Full' : need > 0 ? `Need ${need}` : 'Covered'}
+                {s.registered >= s.max
+                  ? t('common.full')
+                  : need > 0
+                  ? t('common.needCount', { n: need })
+                  : t('common.covered')}
               </span>
             </div>
             <p className="mt-0.5 text-[13px] font-semibold text-[#52665D]">
               {s.date} · {s.startTime} – {s.endTime}
             </p>
             <p className="mt-1.5 text-[13px] font-medium text-[#102D24] leading-relaxed">
-              {s.volunteersList.length > 0 ? s.volunteersList.join(' · ') : 'No volunteers assigned yet'}
+              {s.volunteersList.length > 0 ? s.volunteersList.join(' · ') : t('schedule.noVolsYet')}
             </p>
           </div>
         );
@@ -152,22 +160,24 @@ const ScheduleBlocks: React.FC<{ eventId?: string }> = ({ eventId }) => {
 export const PublicSchedulePage: React.FC = () => {
   const navigate = useNavigate();
   const { events, activeEventId, setSchedulePublished, showToast } = useApp();
-  const ev = events.find((e) => e.id === activeEventId) ?? events[0];
+  const { t, localizeEvent } = useI18n();
+  const rawEv = events.find((e) => e.id === activeEventId) ?? events[0];
+  const ev = rawEv ? localizeEvent(rawEv) : undefined;
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Public schedule" onBack={() => navigate(`/organizer/event/${ev?.id ?? 'valea-morilor'}`)} />
+      <TopBar title={t('nav.publicSchedule')} onBack={() => navigate(`/organizer/event/${ev?.id ?? 'valea-morilor'}`)} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-          SHIFT SCHEDULE
+          {t('schedule.shiftSchedule')}
         </h1>
         <p className="mt-1.5 text-[16px] font-bold text-[#102D24]">{ev?.title}</p>
         <p className="text-[13px] font-medium text-[#52665D]">{ev?.dateShort}  ·  {ev?.city}</p>
 
         <div className="mt-4 flex items-center justify-between rounded-[18px] bg-[#E3F5CE] px-4 py-3">
-          <span className="text-[13px] font-semibold text-[#102D24]">Public visibility</span>
+          <span className="text-[13px] font-semibold text-[#102D24]">{t('schedule.publicVis')}</span>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {ev?.published ? 'Event published' : 'Draft — publish event first'}
+            {ev?.published ? t('schedule.eventPublished') : t('schedule.draftFirst')}
           </span>
         </div>
 
@@ -178,11 +188,11 @@ export const PublicSchedulePage: React.FC = () => {
             variant="primary"
             onClick={() => {
               setSchedulePublished(true);
-              showToast('Schedule is now live');
+              showToast(t('toast.scheduleLive'));
               navigate('/organizer/schedule/published');
             }}
           >
-            Publish schedule
+            {t('org.publishSchedule')}
           </Button>
         </div>
       </main>
@@ -193,50 +203,51 @@ export const PublicSchedulePage: React.FC = () => {
 export const PublishedSchedulePage: React.FC = () => {
   const navigate = useNavigate();
   const { activeEventId, showToast } = useApp();
+  const { t } = useI18n();
 
   const handleCopy = () => {
     navigator.clipboard?.writeText('https://relay.example/s/valea-morilor').catch(() => {});
-    showToast('Public link copied!');
+    showToast(t('toast.linkCopied'));
     navigate('/organizer/confirm/link');
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Published schedule" onBack={() => navigate(`/organizer/event/${activeEventId}`)} />
+      <TopBar title={t('nav.publicSchedule')} onBack={() => navigate(`/organizer/event/${activeEventId}`)} />
       <main className="flex flex-1 flex-col px-5 pt-4 md:mx-auto md:max-w-[660px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-4">
         <div className="mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
           <Icon name="public" size={28} />
         </div>
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          SCHEDULE LIVE
+          {t('schedule.liveTitle')}
         </h1>
         <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-          Anyone with the link can view the schedule.
+          {t('schedule.liveDesc')}
         </p>
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Event</p>
-            <p className="text-[15px] font-bold text-[#102D24]">Valea Morilor cleanup</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('common.event')}</p>
+            <p className="text-[15px] font-bold text-[#102D24]">{t('auth.heroEventTitle')}</p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Public link</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('schedule.publicLink')}</p>
             <p className="text-[15px] font-bold text-[#00543B]">relay.example/s/valea-morilor</p>
           </div>
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Public view</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('schedule.publicView')}</p>
             <p className="text-[14px] font-medium text-[#102D24]">
-              Only abbreviated volunteer names appear.
+              {t('schedule.publicViewDesc')}
             </p>
           </div>
         </div>
 
         <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
           <Button size="md" variant="primary" onClick={handleCopy}>
-            Copy link
+            {t('schedule.copyLink')}
           </Button>
           <Button size="md" variant="outline" onClick={() => navigate('/s/valea-morilor')}>
-            Preview
+            {t('common.preview')}
           </Button>
         </div>
       </main>
@@ -247,19 +258,17 @@ export const PublishedSchedulePage: React.FC = () => {
 export const PublicGuestSchedulePage: React.FC = () => {
   const navigate = useNavigate();
   const { events, schedulePublished } = useApp();
-  const ev = events.find((e) => e.id === 'valea-morilor');
+  const { t, localizeEvent } = useI18n();
+  const rawEv = events.find((e) => e.id === 'valea-morilor');
+  const ev = rawEv ? localizeEvent(rawEv) : undefined;
 
-  const isPublic = Boolean(ev && ev.published && schedulePublished);
+  const isPublic = Boolean(rawEv && rawEv.published && schedulePublished);
 
   return (
     <PageTransition className="flex flex-col pb-10">
       <BrandHeader
         keepOnDesktop
-        right={
-          <span className="rounded-full bg-[#E3F5CE] px-3 py-1 text-[11px] font-bold text-[#00543B]">
-            Public schedule
-          </span>
-        }
+        right={<LanguageSwitcher variant="compact" layoutId="lang-public" />}
         onLogoClick={() => navigate('/login')}
       />
       <main className="px-5 md:mx-auto md:w-full md:max-w-[880px] md:px-8 md:pb-12">
@@ -270,21 +279,21 @@ export const PublicGuestSchedulePage: React.FC = () => {
                 <Icon name="visibility_off" size={28} />
               </div>
               <h1 className="font-display text-[32px] leading-none text-[#102D24]">
-                SCHEDULE UNAVAILABLE
+                {t('schedule.unavailableTitle')}
               </h1>
               <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-                This event is currently unpublished or its schedule has not been shared publicly yet.
+                {t('schedule.unavailableDesc')}
               </p>
               <div className="mt-6 inline-block">
                 <Button variant="outline" size="md" fullWidth={false} onClick={() => navigate('/login')}>
-                  Open Relay app
+                  {t('schedule.openRelayApp')}
                 </Button>
               </div>
             </div>
           ) : (
             <>
               <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-                SHIFT SCHEDULE
+                {t('schedule.shiftSchedule')}
               </h1>
               <p className="mt-1.5 text-[18px] font-bold text-[#102D24]">{ev?.title}</p>
               <p className="text-[13px] font-medium text-[#52665D]">
@@ -295,7 +304,7 @@ export const PublicGuestSchedulePage: React.FC = () => {
 
               <div className="mt-8">
                 <Button variant="outline" onClick={() => navigate('/login')}>
-                  Open Relay app
+                  {t('schedule.openRelayApp')}
                 </Button>
               </div>
             </>
@@ -309,6 +318,7 @@ export const PublicGuestSchedulePage: React.FC = () => {
 export const OrganizerProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { orgAccessRequests, profiles, exportMyData, deleteMyAccount } = useApp();
+  const { t } = useI18n();
   const pendingCount = orgAccessRequests.filter((r) => r.status === 'Pending').length;
   const profile = profiles.organizer;
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -320,6 +330,7 @@ export const OrganizerProfilePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/organizer/settings')}
+            aria-label={t('common.settings')}
             className="flex h-[40px] w-[40px] items-center justify-center rounded-full border border-[#102D24] text-[#102D24] cursor-pointer"
           >
             <Icon name="settings" size={20} />
@@ -330,28 +341,30 @@ export const OrganizerProfilePage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[880px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="font-display text-[36px] leading-none text-[#102D24]">PROFILE</h1>
+            <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+              {t('profile.title')}
+            </h1>
             <Button
               size="sm"
               variant="lime"
               fullWidth={false}
               onClick={() => navigate('/organizer/profile/edit')}
             >
-              Edit profile
+              {t('common.editProfile')}
             </Button>
           </div>
           <div className="mt-4 flex items-center gap-4">
-            <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#00543B] text-[19px] font-bold text-white">
+            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#00543B] text-[19px] font-bold text-white">
               {getInitials(profile.name)}
             </div>
-            <div>
-              <p className="text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">
+            <div className="min-w-0">
+              <p className="truncate text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">
                 {profile.name}
               </p>
-              <p className="text-[14px] font-medium text-[#52665D]">
-                Lead organizer  ·  {profile.organization ?? 'Relay Chișinău'}
+              <p className="truncate text-[14px] font-medium text-[#52665D]">
+                {t('nav.leadOrganizer')}  ·  {profile.organization || 'Relay Chișinău'}
               </p>
-              <p className="text-[12px] font-medium text-[#52665D]">{profile.email}</p>
+              <p className="truncate text-[12px] font-medium text-[#52665D]">{profile.email}</p>
             </div>
           </div>
 
@@ -359,77 +372,80 @@ export const OrganizerProfilePage: React.FC = () => {
             {[
               {
                 icon: 'edit',
-                title: 'Edit profile',
-                desc: 'Name, email, phone and organization',
+                title: t('common.editProfile'),
+                desc: t('common.editProfileDesc'),
                 to: '/organizer/profile/edit',
               },
               {
                 icon: 'how_to_reg',
-                title: 'Access requests',
-                desc: 'Organizer and coordinator roles',
+                title: t('nav.accessRequests'),
+                desc: t('access.desc'),
                 badge: pendingCount > 0 ? String(pendingCount) : undefined,
                 to: '/organizer/access-requests',
               },
               {
                 icon: 'badge',
-                title: 'Coordinators',
-                desc: 'Manage assigned shifts',
+                title: t('nav.coordinators'),
+                desc: t('org.coordinatorsDesc'),
                 to: '/organizer/coordinators',
               },
               {
                 icon: 'fact_check',
-                title: 'Attendance & hours',
-                desc: 'Check in team & export volunteer hours',
+                title: t('nav.attendanceHours'),
+                desc: t('confirm.exportDesc'),
                 to: '/organizer/attendance',
               },
               {
                 icon: 'public',
-                title: 'Public schedule',
-                desc: 'Publish or share your event',
+                title: t('nav.publicSchedule'),
+                desc: t('schedule.liveDesc'),
                 to: '/organizer/schedule/published',
               },
               {
                 icon: 'settings',
-                title: 'Settings',
-                desc: 'In-app, push & email notifications',
+                title: t('common.settings'),
+                desc: t('common.deliveryChannels'),
                 to: '/organizer/settings',
               },
             ].map((item) => (
               <button
-                key={item.title}
+                key={item.to}
                 type="button"
                 onClick={() => navigate(item.to)}
                 className="flex items-center gap-3.5 py-4 text-left cursor-pointer"
               >
-                <div className="flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
+                <div className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
                   <Icon name={item.icon} size={20} />
                 </div>
-                <div className="flex-1">
-                  <p className="text-[15px] font-bold text-[#102D24]">{item.title}</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">{item.desc}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-bold text-[#102D24]">{item.title}</p>
+                  <p className="truncate text-[13px] font-medium text-[#52665D]">{item.desc}</p>
                 </div>
                 {item.badge && (
-                  <span className="flex h-[24px] min-w-[24px] items-center justify-center rounded-full bg-[#00543B] px-2 text-[12px] font-bold text-white">
+                  <span className="flex h-[24px] min-w-[24px] shrink-0 items-center justify-center rounded-full bg-[#00543B] px-2 text-[12px] font-bold text-white">
                     {item.badge}
                   </span>
                 )}
-                <Icon name="chevron_right" size={20} className="text-[#102D24]" />
+                <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
               </button>
             ))}
           </div>
 
+          {/* Language Switcher Card */}
+          <LanguageSwitcher variant="card" layoutId="lang-org-profile" className="mt-6" />
+
           {/* Privacy & Data (GDPR) */}
-          <div className="mt-6 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-5">
+          <div className="mt-4 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-5">
             <h2 className="font-display text-[18px] leading-none text-[#102D24]">
-              PRIVACY & DATA
+              {t('common.privacyTitle')}
             </h2>
             <p className="mt-1.5 text-[13px] font-medium text-[#52665D]">
-              Download a JSON copy of your account data or permanently delete your account.
+              {t('common.privacyDescOrg')}
             </p>
             <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Button size="sm" variant="outline" onClick={() => exportMyData('organizer')}>
                 <Icon name="download" size={16} className="mr-1.5" />
-                Export my data
+                {t('common.exportMyData')}
               </Button>
               <button
                 type="button"
@@ -437,14 +453,14 @@ export const OrganizerProfilePage: React.FC = () => {
                 className="flex h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[13px] font-bold text-[#B42318] cursor-pointer"
               >
                 <Icon name="delete_forever" size={17} />
-                Delete account
+                {t('common.deleteAccount')}
               </button>
             </div>
           </div>
 
           <div className="mt-7 md:hidden">
             <Button variant="outline" onClick={() => navigate('/login')}>
-              Sign out
+              {t('common.signOut')}
             </Button>
           </div>
         </div>
@@ -453,10 +469,10 @@ export const OrganizerProfilePage: React.FC = () => {
       <BottomSheet
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        title="DELETE ACCOUNT?"
+        title={t('common.deleteAccTitle')}
       >
         <p className="text-[14px] font-medium text-[#52665D]">
-          This removes your organizer profile and preferences from Relay. You will be signed out immediately.
+          {t('common.deleteAccBodyOrg')}
         </p>
         <div className="mt-5 flex flex-col gap-2.5">
           <button
@@ -468,10 +484,10 @@ export const OrganizerProfilePage: React.FC = () => {
             }}
             className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
           >
-            Confirm & delete account
+            {t('common.confirmDeleteAcc')}
           </button>
           <Button variant="outline" size="md" onClick={() => setDeleteOpen(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </BottomSheet>
@@ -482,16 +498,17 @@ export const OrganizerProfilePage: React.FC = () => {
 export const AccessRequestsPage: React.FC = () => {
   const navigate = useNavigate();
   const { orgAccessRequests, updateOrgAccessRequest, showToast } = useApp();
+  const { t, translateShiftRole, translateStatus } = useI18n();
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Access requests" onBack={() => navigate('/organizer/profile')} />
+      <TopBar title={t('nav.accessRequests')} onBack={() => navigate('/organizer/profile')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          ACCESS REQUESTS
+          {t('access.title')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Relay Chișinău  ·  Lead organizer
+          Relay Chișinău  ·  {t('nav.leadOrganizer')}
         </p>
 
         <div className="mt-6 flex flex-col gap-3">
@@ -507,7 +524,9 @@ export const AccessRequestsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[16px] font-bold text-[#102D24]">{req.name}</p>
-                  <p className="text-[13px] font-semibold text-[#00543B]">{req.role}</p>
+                  <p className="text-[13px] font-semibold text-[#00543B]">
+                    {translateShiftRole(req.role)}
+                  </p>
                   <p className="text-[13px] font-medium text-[#52665D]">{req.email}</p>
                 </div>
                 <StatusBadge
@@ -519,7 +538,7 @@ export const AccessRequestsPage: React.FC = () => {
                       : 'pending'
                   }
                 >
-                  {req.status}
+                  {translateStatus(req.status)}
                 </StatusBadge>
               </div>
               {req.status === 'Pending' && (
@@ -529,22 +548,22 @@ export const AccessRequestsPage: React.FC = () => {
                     variant="primary"
                     onClick={() => {
                       updateOrgAccessRequest(req.id, 'Approved');
-                      showToast(`${req.name} approved`);
+                      showToast(t('toast.accessApproved', { name: req.name }));
                       navigate('/organizer/confirm/approved');
                     }}
                   >
-                    Approve
+                    {t('access.approve')}
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => {
                       updateOrgAccessRequest(req.id, 'Declined');
-                      showToast(`${req.name} declined`);
+                      showToast(t('toast.accessDeclined', { name: req.name }));
                       navigate('/organizer/confirm/declined');
                     }}
                   >
-                    Decline
+                    {t('common.decline')}
                   </Button>
                 </div>
               )}
@@ -554,7 +573,7 @@ export const AccessRequestsPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="outline" onClick={() => navigate('/organizer/profile')}>
-            Back to profile
+            {t('access.backToProfile')}
           </Button>
         </div>
       </main>
@@ -566,7 +585,9 @@ export const ShiftTeamPage: React.FC = () => {
   const { id = 's1' } = useParams();
   const navigate = useNavigate();
   const { shifts, volunteers, checkInVolunteer, checkOutVolunteer } = useApp();
-  const shift = shifts.find((s) => s.id === id) ?? shifts[0];
+  const { t, localizeShift, translateStatus } = useI18n();
+  const rawShift = shifts.find((s) => s.id === id) ?? shifts[0];
+  const shift = rawShift ? localizeShift(rawShift) : undefined;
   const [query, setQuery] = React.useState('');
 
   if (!shift) return null;
@@ -588,7 +609,7 @@ export const ShiftTeamPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Shift team" onBack={() => navigate(`/organizer/shift/${shift.id}`)} />
+      <TopBar title={t('team.shiftTeamTitle')} onBack={() => navigate(`/organizer/shift/${shift.id}`)} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           {shift.role.toUpperCase()}
@@ -600,14 +621,14 @@ export const ShiftTeamPage: React.FC = () => {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Find a volunteer"
+          placeholder={t('team.findVolPh')}
           className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
 
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {members.length === 0 ? (
             <p className="py-6 text-center text-[13px] font-medium text-[#52665D]">
-              No matching volunteers assigned to this shift.
+              {t('team.noMatchingVols')}
             </p>
           ) : (
             members.map(({ display, record }, idx) => {
@@ -629,18 +650,20 @@ export const ShiftTeamPage: React.FC = () => {
                   >
                     <p className="truncate text-[15px] font-bold text-[#102D24]">{display}</p>
                     <p className="text-[12px] font-medium text-[#52665D]">
-                      {record?.checkIn ? `In ${record.checkIn}` : `${shift.startTime} – ${shift.endTime}`}
+                      {record?.checkIn
+                        ? t('attendance.inAt', { time: record.checkIn })
+                        : `${shift.startTime} – ${shift.endTime}`}
                     </p>
                   </button>
                   <div className="flex items-center gap-2">
-                    <StatusBadge tone={tone}>{status}</StatusBadge>
+                    <StatusBadge tone={tone}>{translateStatus(status)}</StatusBadge>
                     {record && status === 'Expected' && (
                       <button
                         type="button"
                         onClick={() => checkInVolunteer(record.id)}
                         className="rounded-full bg-[#00543B] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
                       >
-                        In
+                        {t('common.inShort')}
                       </button>
                     )}
                     {record && status === 'Present' && (
@@ -649,7 +672,7 @@ export const ShiftTeamPage: React.FC = () => {
                         onClick={() => checkOutVolunteer(record.id)}
                         className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[11px] font-bold text-[#00543B] cursor-pointer"
                       >
-                        Out
+                        {t('common.outShort')}
                       </button>
                     )}
                   </div>
@@ -662,16 +685,16 @@ export const ShiftTeamPage: React.FC = () => {
         <div className="mt-auto flex flex-col gap-2.5 pt-6">
           <div className="grid grid-cols-2 gap-2.5">
             <Button size="md" variant="primary" onClick={() => navigate(`/organizer/shift/${shift.id}/assign`)}>
-              Add volunteer
+              {t('shifts.addVolunteer')}
             </Button>
             <Button size="md" variant="outline" onClick={() => navigate(`/organizer/shift/${shift.id}/replacement`)}>
-              Find replacement
+              {t('common.findReplacement')}
             </Button>
           </div>
           <Button size="md" variant="secondary" onClick={() => navigate('/organizer/scan')}>
-            <span>Scan QR</span>
+            <span>{t('nav.scanQr')}</span>
             <span className="hidden md:inline-flex rounded-full bg-[#E3F5CE] px-2 py-0.5 text-[10px] font-bold text-[#00543B]">
-              Mobile only
+              {t('common.mobileOnly')}
             </span>
           </Button>
         </div>
@@ -684,25 +707,26 @@ export const OrgFindReplacementPage: React.FC = () => {
   const { id = 's1' } = useParams();
   const navigate = useNavigate();
   const { showToast } = useApp();
+  const { t, localizeCandidate } = useI18n();
   const [sent, setSent] = React.useState(false);
 
   if (sent) {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Replacement request" onBack={() => setSent(false)} />
+        <TopBar title={t('replacement.reqTitle')} onBack={() => setSent(false)} />
         <main className="flex flex-1 flex-col px-5 pt-4 md:mx-auto md:max-w-[660px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-4">
           <div className="mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
             <Icon name="send" size={26} />
           </div>
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            INVITES SENT
+            {t('replacement.invitesSent')}
           </h1>
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-            Waiting for a volunteer to accept.
+            {t('replacement.waitingVol')}
           </p>
           <div className="mt-auto pt-8">
             <Button variant="primary" onClick={() => navigate(`/organizer/shift/${id}`)}>
-              Back to shift
+              {t('shifts.backToShift')}
             </Button>
           </div>
         </main>
@@ -712,38 +736,41 @@ export const OrgFindReplacementPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Find replacement" onBack={() => navigate(`/organizer/shift/${id}`)} />
+      <TopBar title={t('common.findReplacement')} onBack={() => navigate(`/organizer/shift/${id}`)} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-          FIND REPLACEMENT
+          {t('replacement.title')}
         </h1>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-          Logistics  ·  Sat, 19 Dec  ·  08:00 – 12:00
+          {t('chat.metaLogistics')}  ·  08:00 – 12:00
         </p>
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          AVAILABLE NOW
+          {t('replacement.availableNow')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {INITIAL_CANDIDATES.slice(0, 3).map((c) => (
-            <div key={c.id} className="flex items-center justify-between py-4">
-              <div>
-                <p className="text-[15px] font-bold text-[#102D24]">{c.shortName}</p>
-                <p className="text-[12px] font-medium text-[#52665D]">{c.freeUntil}</p>
+          {INITIAL_CANDIDATES.slice(0, 3).map((rawC) => {
+            const c = localizeCandidate(rawC);
+            return (
+              <div key={c.id} className="flex items-center justify-between py-4">
+                <div>
+                  <p className="text-[15px] font-bold text-[#102D24]">{c.shortName}</p>
+                  <p className="text-[12px] font-medium text-[#52665D]">{c.freeUntil}</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="lime"
+                  fullWidth={false}
+                  onClick={() => {
+                    setSent(true);
+                    showToast(t('toast.inviteSent', { name: c.shortName }));
+                  }}
+                >
+                  {t('common.invite')}
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant="lime"
-                fullWidth={false}
-                onClick={() => {
-                  setSent(true);
-                  showToast(`Invite sent to ${c.shortName}`);
-                }}
-              >
-                Invite
-              </Button>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="mt-auto pt-8">
@@ -751,10 +778,10 @@ export const OrgFindReplacementPage: React.FC = () => {
             variant="primary"
             onClick={() => {
               setSent(true);
-              showToast('Invites sent to all 3 volunteers');
+              showToast(t('toast.invitesAll3'));
             }}
           >
-            Invite all 3
+            {t('replacement.inviteAll')}
           </Button>
         </div>
       </main>
@@ -766,6 +793,7 @@ export const OrgConfirmationPage: React.FC = () => {
   const { type = 'approved' } = useParams();
   const navigate = useNavigate();
   const { orgAccessRequests } = useApp();
+  const { t } = useI18n();
   const remaining = orgAccessRequests.filter((r) => r.status === 'Pending').length;
 
   const configs: Record<
@@ -773,35 +801,35 @@ export const OrgConfirmationPage: React.FC = () => {
     { title: string; desc: string; label: string; value: string; cta: string; to: string }
   > = {
     approved: {
-      title: 'ACCESS APPROVED',
-      desc: 'The new team member can now sign in.',
-      label: 'Access requests',
-      value: remaining === 0 ? 'All requests handled' : `${remaining} request${remaining > 1 ? 's' : ''} remaining`,
-      cta: 'Back to requests',
+      title: t('confirm.approvedTitle'),
+      desc: t('confirm.approvedDesc'),
+      label: t('nav.accessRequests'),
+      value: remaining === 0 ? t('confirm.allHandled') : t('confirm.remaining', { n: remaining }),
+      cta: t('confirm.backToRequests'),
       to: '/organizer/access-requests',
     },
     declined: {
-      title: 'REQUEST DECLINED',
-      desc: 'No staff access was granted.',
-      label: 'Access requests',
-      value: remaining === 0 ? 'All requests handled' : `${remaining} request${remaining > 1 ? 's' : ''} remaining`,
-      cta: 'Back to requests',
+      title: t('confirm.declinedTitle'),
+      desc: t('confirm.declinedDesc'),
+      label: t('nav.accessRequests'),
+      value: remaining === 0 ? t('confirm.allHandled') : t('confirm.remaining', { n: remaining }),
+      cta: t('confirm.backToRequests'),
       to: '/organizer/access-requests',
     },
     export: {
-      title: 'REPORT READY',
-      desc: 'Volunteer hours are ready to export.',
-      label: 'File',
+      title: t('confirm.exportTitle'),
+      desc: t('confirm.exportDesc'),
+      label: t('confirm.fileLabel'),
       value: 'attendance-19-dec.csv',
-      cta: 'Done',
+      cta: t('common.done'),
       to: '/organizer/attendance',
     },
     link: {
-      title: 'LINK COPIED',
-      desc: 'Share your public schedule with the team.',
-      label: 'Public schedule',
-      value: 'Valea Morilor cleanup',
-      cta: 'Back to schedule',
+      title: t('confirm.linkTitle'),
+      desc: t('confirm.linkDesc'),
+      label: t('nav.publicSchedule'),
+      value: t('auth.heroEventTitle'),
+      cta: t('confirm.backToSchedule'),
       to: '/organizer/schedule/published',
     },
   };
@@ -809,7 +837,7 @@ export const OrgConfirmationPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Confirmation" onBack={() => navigate(cfg.to)} />
+      <TopBar title={t('confirm.title')} onBack={() => navigate(cfg.to)} />
       <main className="flex flex-1 flex-col px-5 pt-8 md:mx-auto md:max-w-[640px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-6">
         <div className="mb-6 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
           <Icon name="check_circle" size={32} filled />
@@ -821,7 +849,7 @@ export const OrgConfirmationPage: React.FC = () => {
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="py-3.5">
-            <p className="text-[12px] font-semibold text-[#52665D]">Organization</p>
+            <p className="text-[12px] font-semibold text-[#52665D]">{t('common.organization')}</p>
             <p className="text-[15px] font-bold text-[#102D24]">Relay Chișinău</p>
           </div>
           <div className="py-3.5">
@@ -849,6 +877,7 @@ export const OrgSettingsPage: React.FC = () => {
     updateNotificationChannels,
     showToast,
   } = useApp();
+  const { t, translatePrefKey } = useI18n();
 
   const ch = notificationChannels.organizer;
 
@@ -858,68 +887,71 @@ export const OrgSettingsPage: React.FC = () => {
       return;
     }
     if (!isPushSupported()) {
-      showToast('Browser push is not supported here');
+      showToast(t('common.pushUnsupported'));
       return;
     }
     const perm = await requestPushPermission();
     if (perm === 'granted') {
       updateNotificationChannels('organizer', { push: true });
-      showToast('Browser push notifications enabled');
+      showToast(t('common.pushEnabled'));
     } else {
       updateNotificationChannels('organizer', { push: false });
-      showToast('Push permission declined');
+      showToast(t('common.pushDenied'));
     }
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Settings" onBack={() => navigate('/organizer/profile')} />
+      <TopBar title={t('common.settings')} onBack={() => navigate('/organizer/profile')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          NOTIFICATIONS
+          {t('common.notifications').toUpperCase()}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Lead organizer  ·  Delivery channels & event alerts
+          {t('nav.leadOrganizer')}  ·  {t('common.deliveryChannels')}
         </p>
 
+        {/* Language Switcher Card */}
+        <LanguageSwitcher variant="card" layoutId="lang-org-settings" className="mt-6" />
+
         <h2 className="font-display mt-6 text-[17px] leading-none text-[#52665D]">
-          DELIVERY CHANNELS
+          {t('common.deliveryChannels')}
         </h2>
         <div className="mt-2 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="flex items-center justify-between py-3.5">
             <div>
-              <p className="text-[15px] font-semibold text-[#102D24]">In-app inbox</p>
-              <p className="text-[12px] text-[#52665D]">Instant alerts inside Relay</p>
+              <p className="text-[15px] font-semibold text-[#102D24]">{t('common.inAppInbox')}</p>
+              <p className="text-[12px] text-[#52665D]">{t('common.inAppInboxDesc')}</p>
             </div>
             <Toggle
               checked={ch.inApp}
               onChange={(val) => updateNotificationChannels('organizer', { inApp: val })}
-              label="In-app inbox"
+              label={t('common.inAppInbox')}
             />
           </div>
           <div className="flex items-center justify-between py-3.5">
             <div>
-              <p className="text-[15px] font-semibold text-[#102D24]">Browser push</p>
-              <p className="text-[12px] text-[#52665D]">Desktop/mobile OS alerts via Notification API</p>
+              <p className="text-[15px] font-semibold text-[#102D24]">{t('common.browserPush')}</p>
+              <p className="text-[12px] text-[#52665D]">{t('common.browserPushDesc')}</p>
             </div>
-            <Toggle checked={ch.push} onChange={handleTogglePush} label="Browser push" />
+            <Toggle checked={ch.push} onChange={handleTogglePush} label={t('common.browserPush')} />
           </div>
           <div className="py-3.5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[15px] font-semibold text-[#102D24]">Email digest</p>
-                <p className="text-[12px] text-[#52665D]">Summary & access requests via email</p>
+                <p className="text-[15px] font-semibold text-[#102D24]">{t('common.emailDigest')}</p>
+                <p className="text-[12px] text-[#52665D]">{t('common.emailDigestDesc')}</p>
               </div>
               <Toggle
                 checked={ch.email}
                 onChange={(val) => updateNotificationChannels('organizer', { email: val })}
-                label="Email digest"
+                label={t('common.emailDigest')}
               />
             </div>
             {ch.email && (
               <div className="mt-3">
                 <Input
-                  label="Email address"
+                  label={t('common.email')}
                   type="email"
                   value={ch.emailAddress}
                   onChange={(e) =>
@@ -932,16 +964,18 @@ export const OrgSettingsPage: React.FC = () => {
         </div>
 
         <h2 className="font-display mt-6 text-[17px] leading-none text-[#52665D]">
-          ALERT TYPES
+          {t('common.alertTypes')}
         </h2>
         <div className="mt-2 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {Object.entries(orgNotifPrefs).map(([label, enabled]) => (
             <div key={label} className="flex items-center justify-between py-4">
-              <span className="text-[15px] font-semibold text-[#102D24]">{label}</span>
+              <span className="text-[15px] font-semibold text-[#102D24]">
+                {translatePrefKey(label)}
+              </span>
               <Toggle
                 checked={enabled}
                 onChange={(val) => setOrgNotifPref(label, val)}
-                label={label}
+                label={translatePrefKey(label)}
               />
             </div>
           ))}
@@ -951,11 +985,11 @@ export const OrgSettingsPage: React.FC = () => {
           <Button
             variant="primary"
             onClick={() => {
-              showToast('Preferences saved');
+              showToast(t('common.prefsSaved'));
               navigate('/organizer/profile');
             }}
           >
-            Save preferences
+            {t('common.savePrefs')}
           </Button>
         </div>
       </main>

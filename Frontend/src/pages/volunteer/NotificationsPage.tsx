@@ -4,8 +4,10 @@ import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
 import { Input, Toggle } from '../../components/ui/Input';
 import { Icon } from '../../components/ui/Icon';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 import {
   dispatchBrowserNotification,
   getPushPermission,
@@ -24,11 +26,21 @@ export const NotificationsPage: React.FC = () => {
     notificationChannels,
     updateNotificationChannels,
     messages,
+    profiles,
     showToast,
   } = useApp();
+  const {
+    t,
+    lang,
+    localizeNotification,
+    localizeSeedMessage,
+    translatePrefKey,
+    translateShiftRole,
+    translateUserRole,
+  } = useI18n();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const volNotifs = notifications.filter((n) => n.audience === 'volunteer');
+  const volNotifs = notifications.filter((n) => n.audience === 'volunteer').map(localizeNotification);
   const channels = notificationChannels.volunteer;
   const lastCoordMsg = (messages.artiom ?? []).slice(-1)[0];
   const lastLiaMsg = (messages.lia ?? []).slice(-1)[0];
@@ -39,34 +51,34 @@ export const NotificationsPage: React.FC = () => {
       return;
     }
     if (!isPushSupported()) {
-      showToast('Browser notifications not supported here');
+      showToast(t('common.pushUnsupported'));
       return;
     }
     const perm = await requestPushPermission();
     if (perm === 'granted') {
       updateNotificationChannels('volunteer', { push: true });
-      dispatchBrowserNotification('Relay Push Enabled', 'You’ll now receive live shift alerts.');
-      showToast('Push notifications enabled!');
+      dispatchBrowserNotification('Relay', t('common.pushEnabled'));
+      showToast(t('common.pushEnabled'));
     } else {
       updateNotificationChannels('volunteer', { push: false });
-      showToast('Notification permission denied in browser');
+      showToast(t('common.pushDenied'));
     }
   };
 
   return (
     <PageTransition className="flex flex-col pb-10">
       <TopBar
-        title="Inbox"
+        title={t('nav.inbox')}
         right={
           <button
             type="button"
             onClick={() => {
               markAllNotificationsRead('volunteer');
-              showToast('All marked read');
+              showToast(t('toast.allMarkedRead'));
             }}
             className="text-[12px] font-bold text-[#00543B] cursor-pointer whitespace-nowrap"
           >
-            Read all
+            {t('common.readAll')}
           </button>
         }
       />
@@ -75,7 +87,7 @@ export const NotificationsPage: React.FC = () => {
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-              INBOX
+              {t('notif.inbox')}
             </h1>
             <div className="flex gap-2">
               <Button
@@ -84,7 +96,7 @@ export const NotificationsPage: React.FC = () => {
                 fullWidth={false}
                 onClick={() => navigate('/volunteer/swap-shift')}
               >
-                Swap shift
+                {t('notif.swapShift')}
               </Button>
               <Button
                 size="sm"
@@ -92,18 +104,18 @@ export const NotificationsPage: React.FC = () => {
                 fullWidth={false}
                 onClick={() => navigate('/volunteer/split-shift')}
               >
-                Split invite
+                {t('notif.splitInvite')}
               </Button>
             </div>
           </div>
 
           {/* Live Shift Updates */}
           <h2 className="font-display mb-2 text-[17px] leading-none text-[#52665D]">
-            SHIFT UPDATES
+            {t('notif.shiftUpdates')}
           </h2>
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             {volNotifs.length === 0 ? (
-              <p className="py-5 text-[13px] font-medium text-[#52665D]">No notifications yet.</p>
+              <p className="py-5 text-[13px] font-medium text-[#52665D]">{t('notif.empty')}</p>
             ) : (
               volNotifs.map((n) => (
                 <button
@@ -127,11 +139,11 @@ export const NotificationsPage: React.FC = () => {
                     <p className="truncate text-[13px] font-medium text-[#52665D]">{n.body}</p>
                   </div>
                   {!n.read ? (
-                    <span className="text-[12px] font-bold text-[#00543B]">New</span>
+                    <span className="shrink-0 text-[12px] font-bold text-[#00543B]">{t('common.new')}</span>
                   ) : (
-                    <span className="text-[11px] font-medium text-[#52665D]">{n.time}</span>
+                    <span className="shrink-0 text-[11px] font-medium text-[#52665D]">{n.time}</span>
                   )}
-                  <Icon name="chevron_right" size={20} className="text-[#102D24]" />
+                  <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
                 </button>
               ))
             )}
@@ -139,7 +151,7 @@ export const NotificationsPage: React.FC = () => {
 
           {/* Messages */}
           <h2 className="font-display mb-2 mt-7 text-[17px] leading-none text-[#52665D]">
-            MESSAGES
+            {t('notif.messages')}
           </h2>
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             <button
@@ -151,15 +163,17 @@ export const NotificationsPage: React.FC = () => {
                 IP
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold text-[#102D24]">Irina P.</p>
+                <p className="text-[15px] font-bold text-[#102D24]">{profiles.coordinator.shortName}</p>
                 <p className="truncate text-[13px] font-medium text-[#52665D]">
-                  {lastCoordMsg ? lastCoordMsg.text : 'Coordinator  ·  Logistics'}
+                  {lastCoordMsg
+                    ? localizeSeedMessage(lastCoordMsg)
+                    : `${translateUserRole('coordinator')}  ·  ${translateShiftRole('Logistics')}`}
                 </p>
               </div>
-              <span className="text-[12px] font-semibold text-[#52665D]">
+              <span className="shrink-0 text-[12px] font-semibold text-[#52665D]">
                 {lastCoordMsg?.time ?? '07:52'}
               </span>
-              <Icon name="chevron_right" size={20} className="text-[#102D24]" />
+              <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
             </button>
 
             <button
@@ -173,13 +187,13 @@ export const NotificationsPage: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold text-[#102D24]">Lia D.</p>
                 <p className="truncate text-[13px] font-medium text-[#52665D]">
-                  {lastLiaMsg ? lastLiaMsg.text : 'Shift partner  ·  See you at 10!'}
+                  {lastLiaMsg ? localizeSeedMessage(lastLiaMsg) : t('chat.shiftPartner')}
                 </p>
               </div>
-              <span className="text-[12px] font-semibold text-[#52665D]">
+              <span className="shrink-0 text-[12px] font-semibold text-[#52665D]">
                 {lastLiaMsg?.time ?? '07:45'}
               </span>
-              <Icon name="chevron_right" size={20} className="text-[#102D24]" />
+              <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
             </button>
 
             <button
@@ -191,18 +205,18 @@ export const NotificationsPage: React.FC = () => {
                 <Icon name="person_add" size={20} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold text-[#102D24]">Friend request</p>
+                <p className="text-[15px] font-bold text-[#102D24]">{t('notif.friendRequest')}</p>
                 <p className="truncate text-[13px] font-medium text-[#52665D]">
-                  Vlad P. wants to connect.
+                  {t('notif.friendRequestBody')}
                 </p>
               </div>
-              <Icon name="chevron_right" size={20} className="text-[#102D24]" />
+              <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
             </button>
           </div>
 
           <div className="mt-auto pt-8">
             <Button variant="primary" onClick={() => setSettingsOpen(true)}>
-              Notification &amp; channel settings
+              {t('notif.openSettingsBtn')}
             </Button>
           </div>
         </div>
@@ -211,48 +225,64 @@ export const NotificationsPage: React.FC = () => {
       <BottomSheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        title="DELIVERY & REMINDERS"
+        title={t('notif.sheetTitle')}
       >
         <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between rounded-[18px] bg-[#F3F8F0] px-4 py-3 border border-[#DDE8DF]">
+            <span className="text-[14px] font-semibold text-[#102D24]">{t('lang.shortLabel')}</span>
+            <LanguageSwitcher variant="compact" layoutId="lang-vol-sheet" />
+          </div>
+
           <div className="rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
             <p className="text-[12px] font-bold uppercase tracking-wide text-[#00543B] mb-2">
-              Delivery channels
+              {t('notif.deliveryTitle')}
             </p>
             <div className="flex flex-col divide-y divide-[#DDE8DF]">
               <div className="flex items-center justify-between py-2.5">
-                <span className="text-[14px] font-semibold text-[#102D24]">In-app alerts</span>
+                <span className="text-[14px] font-semibold text-[#102D24]">{t('common.inAppAlerts')}</span>
                 <Toggle
                   checked={channels.inApp}
                   onChange={(val) => updateNotificationChannels('volunteer', { inApp: val })}
-                  label="In-app alerts"
+                  label={t('common.inAppAlerts')}
                 />
               </div>
               <div className="flex items-center justify-between py-2.5">
                 <div>
-                  <span className="text-[14px] font-semibold text-[#102D24]">Browser push</span>
+                  <span className="text-[14px] font-semibold text-[#102D24]">{t('common.browserPush')}</span>
                   <p className="text-[11px] text-[#52665D]">
-                    Permission: {getPushPermission()}
+                    {t('common.permissionLabel', {
+                      perm: (() => {
+                        const raw = getPushPermission();
+                        if (lang === 'ru') {
+                          return raw === 'granted' ? 'разрешено' : raw === 'denied' ? 'запрещено' : raw === 'default' ? 'по запросу' : 'не поддерживается';
+                        }
+                        if (lang === 'ro') {
+                          return raw === 'granted' ? 'permis' : raw === 'denied' ? 'refuzat' : raw === 'default' ? 'nesolicitat' : 'nesuportat';
+                        }
+                        return raw;
+                      })(),
+                    })}
                   </p>
                 </div>
                 <Toggle
                   checked={channels.push}
                   onChange={handleTogglePush}
-                  label="Browser push"
+                  label={t('common.browserPush')}
                 />
               </div>
               <div className="flex items-center justify-between py-2.5">
-                <span className="text-[14px] font-semibold text-[#102D24]">Email digest</span>
+                <span className="text-[14px] font-semibold text-[#102D24]">{t('common.emailDigest')}</span>
                 <Toggle
                   checked={channels.email}
                   onChange={(val) => updateNotificationChannels('volunteer', { email: val })}
-                  label="Email digest"
+                  label={t('common.emailDigest')}
                 />
               </div>
             </div>
             {channels.email && (
               <div className="mt-2">
                 <Input
-                  label="Notification email"
+                  label={t('common.notifEmail')}
                   type="email"
                   value={channels.emailAddress}
                   onChange={(e) =>
@@ -266,11 +296,13 @@ export const NotificationsPage: React.FC = () => {
           <div className="flex flex-col divide-y divide-[#DDE8DF]">
             {Object.entries(volReminderPrefs).map(([label, enabled]) => (
               <div key={label} className="flex items-center justify-between py-3">
-                <span className="text-[14px] font-semibold text-[#102D24]">{label}</span>
+                <span className="text-[14px] font-semibold text-[#102D24]">
+                  {translatePrefKey(label)}
+                </span>
                 <Toggle
                   checked={enabled}
                   onChange={(val) => setVolReminderPref(label, val)}
-                  label={label}
+                  label={translatePrefKey(label)}
                 />
               </div>
             ))}
@@ -280,10 +312,10 @@ export const NotificationsPage: React.FC = () => {
             variant="primary"
             onClick={() => {
               setSettingsOpen(false);
-              showToast('Notification channels saved');
+              showToast(t('toast.channelsSaved'));
             }}
           >
-            Save preferences
+            {t('common.savePrefs')}
           </Button>
         </div>
       </BottomSheet>

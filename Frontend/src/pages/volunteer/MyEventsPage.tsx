@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const MyEventsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -16,38 +17,45 @@ export const MyEventsPage: React.FC = () => {
     toggleConfirmEvent,
     leaveEvent,
     notifications,
+    profiles,
     showToast,
   } = useApp();
+  const { t, localizeEvent, translateShiftRole } = useI18n();
   const [toolsOpen, setToolsOpen] = useState(false);
   const [leaveTargetId, setLeaveTargetId] = useState<string | null>(null);
 
-  const upcoming = events.filter((e) => e.published && registeredEventIds.includes(e.id));
-  const leaveTarget = events.find((e) => e.id === leaveTargetId);
+  const upcoming = events
+    .filter((e) => e.published && registeredEventIds.includes(e.id))
+    .map(localizeEvent);
+  const rawLeaveTarget = events.find((e) => e.id === leaveTargetId);
+  const leaveTarget = rawLeaveTarget ? localizeEvent(rawLeaveTarget) : undefined;
   const unreadCount = notifications.filter((n) => n.audience === 'volunteer' && !n.read).length;
+
+  const coordShort = profiles.coordinator.shortName;
 
   const toolsList = [
     {
       icon: 'swap_horiz',
-      title: 'Swap shift',
-      desc: 'Trade a shift with a teammate or board',
+      title: t('myEvents.toolSwapTitle'),
+      desc: t('myEvents.toolSwapDesc'),
       to: '/volunteer/swap-shift',
     },
     {
       icon: 'call_split',
-      title: 'Split shift',
-      desc: 'Share one spot with a partner',
+      title: t('myEvents.toolSplitTitle'),
+      desc: t('myEvents.toolSplitDesc'),
       to: '/volunteer/split-shift',
     },
     {
       icon: 'chat',
-      title: 'Message coordinator',
-      desc: 'Irina P.  ·  Logistics',
+      title: t('myEvents.toolChatTitle'),
+      desc: `${coordShort}  ·  ${translateShiftRole('Logistics')}`,
       to: '/volunteer/chat/coordinator',
     },
     {
       icon: 'help',
-      title: 'Request help',
-      desc: 'Report an issue or ask for backup',
+      title: t('myEvents.toolHelpTitle'),
+      desc: t('myEvents.toolHelpDesc'),
       to: '/volunteer/help',
     },
   ];
@@ -60,7 +68,7 @@ export const MyEventsPage: React.FC = () => {
             type="button"
             whileTap={{ scale: 0.92 }}
             onClick={() => navigate('/volunteer/notifications')}
-            aria-label="Inbox"
+            aria-label={t('nav.inbox')}
             className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer"
           >
             <Icon name="notifications" size={21} />
@@ -74,10 +82,10 @@ export const MyEventsPage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[1080px] md:px-8 md:py-8">
         <div className="mb-3 flex items-baseline justify-between md:mb-6">
           <h1 className="font-display text-[36px] leading-none text-[#102D24] md:text-[40px]">
-            MY EVENTS
+            {t('myEvents.title')}
           </h1>
           <span className="text-[14px] font-semibold text-[#52665D]">
-            {upcoming.length} upcoming
+            {t('myEvents.upcomingCount', { n: upcoming.length })}
           </span>
         </div>
 
@@ -89,10 +97,10 @@ export const MyEventsPage: React.FC = () => {
                   <Icon name="event_busy" size={28} />
                 </div>
                 <h2 className="font-display text-[26px] leading-none text-[#102D24]">
-                  NO UPCOMING SHIFTS
+                  {t('myEvents.emptyTitle')}
                 </h2>
                 <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-                  Browse nearby events and join a shift to get your QR pass.
+                  {t('myEvents.emptyDesc')}
                 </p>
                 <Button
                   variant="primary"
@@ -101,7 +109,7 @@ export const MyEventsPage: React.FC = () => {
                   className="mt-5"
                   onClick={() => navigate('/volunteer')}
                 >
-                  Browse events
+                  {t('myEvents.browseEvents')}
                 </Button>
               </div>
             ) : (
@@ -128,7 +136,7 @@ export const MyEventsPage: React.FC = () => {
 
                     <div className="mt-3 border-t border-[#DDE8DF] pt-3">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-[#52665D]">
-                        Location
+                        {t('common.location')}
                       </p>
                       <p className="mt-0.5 text-[14px] font-semibold text-[#102D24]">
                         {ev.meetingPoint}
@@ -141,17 +149,17 @@ export const MyEventsPage: React.FC = () => {
                         variant="primary"
                         onClick={() => navigate(`/volunteer/qr/${ev.id}`)}
                       >
-                        Show QR pass
+                        {t('myEvents.showQrPass')}
                       </Button>
                       <Button
                         size="md"
                         variant={isConfirmed ? 'lime' : 'outline'}
                         onClick={() => {
                           toggleConfirmEvent(ev.id);
-                          showToast(isConfirmed ? 'Confirmation cleared' : 'Attendance confirmed!');
+                          showToast(isConfirmed ? t('toast.confirmCleared') : t('toast.attendanceConfirmed'));
                         }}
                       >
-                        {isConfirmed ? 'Confirmed ✓' : 'Confirm I’m coming'}
+                        {isConfirmed ? t('myEvents.confirmedBtn') : t('myEvents.confirmComingBtn')}
                       </Button>
                     </div>
 
@@ -161,14 +169,14 @@ export const MyEventsPage: React.FC = () => {
                         variant="outline"
                         onClick={() => navigate('/volunteer/swap-shift')}
                       >
-                        Swap shift
+                        {t('vol.swapShift')}
                       </Button>
                       <Button
                         size="sm"
                         variant="danger"
                         onClick={() => setLeaveTargetId(ev.id)}
                       >
-                        Leave shift
+                        {t('vol.leaveShift')}
                       </Button>
                     </div>
                   </div>
@@ -188,10 +196,10 @@ export const MyEventsPage: React.FC = () => {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
-                  Shift tools
+                  {t('myEvents.shiftTools')}
                 </p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  Swap, split shift, messages and help
+                  {t('myEvents.shiftToolsSub')}
                 </p>
               </div>
               <Icon name="chevron_right" size={22} className="text-[#102D24]" />
@@ -200,20 +208,20 @@ export const MyEventsPage: React.FC = () => {
             {/* Completed Section */}
             <div className="mt-3 md:rounded-[24px] md:border md:border-[#DDE8DF] md:bg-white md:p-5">
               <h3 className="font-display mb-3 text-[22px] leading-none text-[#102D24]">
-                COMPLETED
+                {t('myEvents.completed')}
               </h3>
               <div className="flex items-center gap-3.5 border-t border-b border-[#DDE8DF] py-3.5 md:border-b-0 md:pb-1">
                 <img
                   src="/images/food-drive.png"
-                  alt="Winter food collection"
+                  alt={t('myEvents.completedTitle')}
                   className="h-[70px] w-[70px] shrink-0 rounded-[18px] object-cover"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">
-                    Winter food collection
+                    {t('myEvents.completedTitle')}
                   </p>
                   <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">
-                    12 Dec  ·  4 h 30 min
+                    {t('myEvents.completedMeta')}
                   </p>
                 </div>
                 <Button
@@ -222,7 +230,7 @@ export const MyEventsPage: React.FC = () => {
                   fullWidth={false}
                   onClick={() => navigate('/volunteer/event/food-drive')}
                 >
-                  View details
+                  {t('common.viewDetails')}
                 </Button>
               </div>
             </div>
@@ -231,15 +239,15 @@ export const MyEventsPage: React.FC = () => {
           {/* Desktop Inline Shift Tools Panel */}
           <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-8 rounded-[28px] border border-[#DDE8DF] bg-white p-6">
             <h2 className="font-display text-[24px] leading-none text-[#102D24]">
-              SHIFT TOOLS
+              {t('myEvents.shiftToolsTitle')}
             </h2>
             <p className="mt-1.5 text-[13px] font-medium text-[#52665D]">
-              Manage your upcoming shifts with quick actions
+              {t('myEvents.shiftToolsDesktopDesc')}
             </p>
             <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF]">
               {toolsList.map((tool) => (
                 <button
-                  key={tool.title}
+                  key={tool.to}
                   type="button"
                   onClick={() => navigate(tool.to)}
                   className="flex items-center gap-3.5 py-4 text-left hover:bg-[#F3F8F0]/70 rounded-[16px] px-2 -mx-2 transition-colors cursor-pointer"
@@ -264,14 +272,14 @@ export const MyEventsPage: React.FC = () => {
       <BottomSheet
         open={Boolean(leaveTarget)}
         onClose={() => setLeaveTargetId(null)}
-        title="LEAVE SHIFT?"
+        title={t('vol.leaveSheetTitle')}
       >
         <p className="text-[14px] font-medium text-[#52665D]">
-          Your spot for <strong className="text-[#102D24]">{leaveTarget?.title}</strong> will reopen for other volunteers and the coordinator will be notified.
+          {t('vol.leaveSheetDesc', { title: leaveTarget?.title ?? '' })}
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2.5">
           <Button size="md" variant="outline" onClick={() => setLeaveTargetId(null)}>
-            Keep shift
+            {t('vol.keepShift')}
           </Button>
           <Button
             size="md"
@@ -279,10 +287,10 @@ export const MyEventsPage: React.FC = () => {
             onClick={() => {
               if (leaveTarget) leaveEvent(leaveTarget.id);
               setLeaveTargetId(null);
-              showToast('You left the shift');
+              showToast(t('toast.leftShift'));
             }}
           >
-            Confirm leave
+            {t('vol.confirmLeave')}
           </Button>
         </div>
       </BottomSheet>
@@ -290,12 +298,12 @@ export const MyEventsPage: React.FC = () => {
       <BottomSheet
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}
-        title="SHIFT TOOLS"
+        title={t('myEvents.shiftToolsTitle')}
       >
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
           {toolsList.map((tool) => (
             <button
-              key={tool.title}
+              key={tool.to}
               type="button"
               onClick={() => {
                 setToolsOpen(false);

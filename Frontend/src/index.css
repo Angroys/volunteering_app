@@ -15,14 +15,14 @@
   --color-lake: #C9E4F4;
   --color-danger: #B91C1C;
   --color-danger-bg: #FEF2F2;
-  --font-display: "Anton", Impact, sans-serif;
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Anton", "Oswald", Impact, sans-serif;
+  --font-sans: "DM Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 @layer base {
   html,
   body {
-    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "DM Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: #FFFFFF;
     color: #102D24;
     -webkit-tap-highlight-color: transparent;
@@ -42,7 +42,13 @@
 }
 
 .font-display {
-  font-family: "Anton", Impact, sans-serif;
+  font-family: "Anton", "Oswald", Impact, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+html[lang="ru"] .font-display {
+  font-family: "Oswald", sans-serif;
+  font-weight: 700;
   letter-spacing: 0.01em;
 }
 

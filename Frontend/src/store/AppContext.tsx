@@ -35,6 +35,7 @@ import {
   formatCurrentTime,
   toShortName,
 } from '../utils/notifications';
+import { useI18n } from '../i18n/I18nContext';
 
 export interface AutoAssignRules {
   fullAvailability: boolean;
@@ -294,6 +295,7 @@ const dayFromDate = (dateStr: string): string => {
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t, translateDay, translateShiftRole, localizeEvent } = useI18n();
   const [state, setState] = useState<PersistedState>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -392,31 +394,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const canJoinEvent = useCallback(
     (ev: EventItem): { ok: boolean; reason?: string } => {
       if (!ev.published) {
-        return { ok: false, reason: 'This event is still a draft and not open for registration.' };
+        return { ok: false, reason: t('toast.reasonUnpublished') };
       }
       if (ev.ageRestriction === '18+' && state.profiles.volunteer.age < 18) {
         return {
           ok: false,
-          reason: `This shift requires volunteers to be 18+. Your profile age is ${state.profiles.volunteer.age}.`,
+          reason: t('toast.reasonAge18', { age: state.profiles.volunteer.age }),
         };
       }
       if (ev.registered >= ev.max && !state.registeredEventIds.includes(ev.id)) {
-        return { ok: false, reason: 'This shift is currently full.' };
+        return { ok: false, reason: t('toast.reasonFull') };
       }
       return { ok: true };
     },
-    [state.profiles.volunteer.age, state.registeredEventIds]
+    [state.profiles.volunteer.age, state.registeredEventIds, t]
   );
 
   const registerForEvent = useCallback(
     (eventId: string): { ok: boolean; reason?: string } => {
       const ev = state.events.find((e) => e.id === eventId);
-      if (!ev) return { ok: false, reason: 'Event not found.' };
+      if (!ev) return { ok: false, reason: t('toast.reasonNotFound') };
       const check = canJoinEvent(ev);
       if (!check.ok) return check;
       if (state.registeredEventIds.includes(eventId)) return { ok: true };
 
       const shortName = state.profiles.volunteer.shortName;
+      const evLoc = localizeEvent(ev);
       setState((s) => ({
         ...s,
         registeredEventIds: [...s.registeredEventIds, eventId],
@@ -436,14 +439,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       pushNotification(
         'coordinator',
-        `${shortName} joined ${ev.title}`,
-        `Registered for ${ev.dateShort} · ${ev.timeRange}`,
+        t('toast.notifNewJoinTitle', { name: shortName }),
+        t('toast.notifNewJoinBody', { event: evLoc.title }),
         '/coordinator/team',
         'person_add'
       );
       return { ok: true };
     },
-    [canJoinEvent, pushNotification, state.events, state.profiles.volunteer.shortName, state.registeredEventIds]
+    [canJoinEvent, localizeEvent, pushNotification, state.events, state.profiles.volunteer.shortName, state.registeredEventIds, t]
   );
 
   const leaveEvent = useCallback(
@@ -469,14 +472,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (ev) {
         pushNotification(
           'coordinator',
-          `${shortName} left ${ev.title}`,
-          'Spot reopened · Find a replacement if below minimum',
+          t('toast.notifLeftTitle', { name: shortName }),
+          t('toast.notifLeftBody', { event: localizeEvent(ev).title }),
           '/coordinator/replacement',
           'person_remove'
         );
       }
     },
-    [pushNotification, state.events, state.profiles.volunteer.shortName]
+    [localizeEvent, pushNotification, state.events, state.profiles.volunteer.shortName, t]
   );
 
   const toggleConfirmEvent = useCallback((eventId: string) => {
@@ -548,7 +551,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (senderRole === 'volunteer') {
           pushNotification(
             'coordinator',
-            `Message from ${senderName}`,
+            t('toast.notifMsgFromVol', { name: senderName }),
             text,
             '/coordinator/chat/artiom',
             'chat_bubble'
@@ -556,7 +559,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } else {
           pushNotification(
             'volunteer',
-            `Message from ${senderName}`,
+            t('toast.notifMsgFromCoord', { name: senderName }),
             text,
             '/volunteer/chat/coordinator',
             'chat_bubble'
@@ -575,8 +578,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             : state.volunteers.find((v) => v.id === threadId)?.shortName ?? 'Nina P.';
         const replyText =
           threadId === 'lia'
-            ? 'Sounds great, see you there!'
-            : 'Thanks for letting me know! I’m almost at the main stairs.';
+            ? t('toast.npcLiaReply')
+            : t('toast.npcNinaReply');
 
         setState((s) => ({
           ...s,
@@ -596,7 +599,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }));
       }, 900);
     },
-    [pushNotification, state.profiles.coordinator.shortName, state.profiles.volunteer.shortName, state.volunteers]
+    [pushNotification, state.profiles.coordinator.shortName, state.profiles.volunteer.shortName, state.volunteers, t]
   );
 
   const markNotificationRead = useCallback((id: string) => {
@@ -1118,7 +1121,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           skipped.push({
             volunteerId: vol.id,
             volunteerName: vol.name,
-            reason: 'No availability set — add slots to include in auto-assign.',
+            reason: t('toast.skipNoAvail'),
           });
           continue;
         }
@@ -1126,7 +1129,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           skipped.push({
             volunteerId: vol.id,
             volunteerName: vol.name,
-            reason: `Under 18 (age ${vol.age}) — cannot join 18+ event.`,
+            reason: t('toast.skipUnder18', { age: vol.age }),
           });
           continue;
         }
@@ -1148,15 +1151,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const sStart = timeToMinutes(shift.startTime);
           const sEnd = timeToMinutes(shift.endTime);
 
-          const slotMatches =
-            !rules.fullAvailability ||
-            vol.availabilitySlots.some(
-              (sl) =>
-                (sl.day === shiftDay || sl.day === 'Any') &&
-                timeToMinutes(sl.from) <= sStart &&
-                timeToMinutes(sl.until) >= sEnd
-            );
+          const matchedSlot = vol.availabilitySlots.find(
+            (sl) =>
+              (sl.day === shiftDay || sl.day === 'Any') &&
+              timeToMinutes(sl.from) <= sStart &&
+              timeToMinutes(sl.until) >= sEnd
+          );
 
+          const slotMatches = !rules.fullAvailability || Boolean(matchedSlot);
           if (!slotMatches) continue;
 
           const roleMatch =
@@ -1166,12 +1168,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           if (!roleMatch && orderedShifts.length > 1) continue;
 
+          const slotInfo = matchedSlot ?? vol.availabilitySlots[0];
           assignments.push({
             shiftId: shift.id,
-            shiftLabel: `${shift.role} (${shift.startTime}–${shift.endTime})`,
+            shiftLabel: `${translateShiftRole(shift.role)} (${shift.startTime}–${shift.endTime})`,
             volunteerId: vol.id,
             volunteerName: vol.name,
-            reason: roleMatch ? 'Preferred role & full availability match' : 'Availability match',
+            reason: roleMatch
+              ? t('toast.autoReasonPref', {
+                  role: translateShiftRole(vol.preferredRole),
+                  day: translateDay(slotInfo?.day ?? shiftDay),
+                  from: slotInfo?.from ?? shift.startTime,
+                  until: slotInfo?.until ?? shift.endTime,
+                })
+              : t('toast.autoReasonAvail', {
+                  day: translateDay(slotInfo?.day ?? shiftDay),
+                  from: slotInfo?.from ?? shift.startTime,
+                  until: slotInfo?.until ?? shift.endTime,
+                }),
           });
           assignedVolIds.add(vol.id);
         }
@@ -1193,7 +1207,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { eventId: ev.id, assignments, skipped, shortShifts };
     },
-    [state.autoAssignRules, state.events, state.shifts, state.volunteers]
+    [state.autoAssignRules, state.events, state.shifts, state.volunteers, t, translateDay, translateShiftRole]
   );
 
   const applyAutoAssignPlan = useCallback(
@@ -1204,14 +1218,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (plan.assignments.length > 0) {
         pushNotification(
           'organizer',
-          'Auto-assign completed',
-          `${plan.assignments.length} volunteers assigned`,
+          t('autoAssign.title'),
+          t('toast.autoAssignApplied', { n: plan.assignments.length }),
           '/organizer/shifts',
           'auto_awesome'
         );
+        showToast(t('toast.autoAssignApplied', { n: plan.assignments.length }));
       }
     },
-    [assignVolunteerToShift, pushNotification]
+    [assignVolunteerToShift, pushNotification, showToast, t]
   );
 
   const setSchedulePublished = useCallback((schedulePublished: boolean) => {
@@ -1277,9 +1292,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notifications: state.notifications.filter((n) => n.audience === role),
       };
       downloadJsonFile(`relay-my-data-${role}.json`, payload);
-      showToast(`Exported relay-my-data-${role}.json`);
+      showToast(t('toast.dataExported'));
     },
-    [showToast, state.events, state.friends, state.messages, state.notificationChannels, state.notifications, state.profiles, state.registeredEventIds, state.swapRequests]
+    [showToast, state.events, state.friends, state.messages, state.notificationChannels, state.notifications, state.profiles, state.registeredEventIds, state.swapRequests, t]
   );
 
   const deleteMyAccount = useCallback(
@@ -1309,9 +1324,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           profiles: { ...s.profiles, [role]: INITIAL_PROFILES[role] },
         };
       });
-      showToast('Account data deleted');
+      showToast(t('toast.accountDeleted'));
     },
-    [showToast, state.profiles]
+    [showToast, state.profiles, t]
   );
 
   const resetDemo = useCallback(() => {

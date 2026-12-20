@@ -9,13 +9,14 @@ import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { AVAILABILITY_REVIEWS, AvailabilitySlot } from '../../data/mockData';
 import { useApp } from '../../store/AppContext';
-import { formatAvailabilitySlots } from '../../utils/notifications';
+import { useI18n } from '../../i18n/I18nContext';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export const VolunteersListPage: React.FC = () => {
   const navigate = useNavigate();
   const { volunteers } = useApp();
+  const { t, formatAvailability, translateShiftRole, translateStatus, translateUserRole } = useI18n();
   const [filter, setFilter] = useState<'all' | 'available' | 'review'>('all');
   const [query, setQuery] = useState('');
 
@@ -37,7 +38,7 @@ export const VolunteersListPage: React.FC = () => {
       <BrandHeader
         right={
           <span className="text-[14px] font-bold tracking-[-0.02em] text-[#102D24]">
-            Organizer
+            {translateUserRole('organizer')}
           </span>
         }
       />
@@ -46,18 +47,18 @@ export const VolunteersListPage: React.FC = () => {
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-              VOLUNTEERS
+              {t('vols.title')}
             </h1>
             <span className="text-[13px] font-bold text-[#52665D]">
-              {volunteers.length} total
-              {needsReviewCount > 0 ? ` · ${needsReviewCount} missing availability` : ''}
+              {t('common.total', { n: volunteers.length })}
+              {needsReviewCount > 0 ? ` · ${t('vols.missingAvail', { n: needsReviewCount })}` : ''}
             </span>
           </div>
 
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or role"
+            placeholder={t('vols.searchPh')}
             className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
           />
 
@@ -68,9 +69,9 @@ export const VolunteersListPage: React.FC = () => {
               onChange={setFilter}
               activeColor="white"
               options={[
-                { value: 'all', label: `All (${volunteers.length})` },
-                { value: 'available', label: 'With times' },
-                { value: 'review', label: `Needs review (${needsReviewCount})` },
+                { value: 'all', label: `${t('common.all')} (${volunteers.length})` },
+                { value: 'available', label: t('vols.withTimes') },
+                { value: 'review', label: t('vols.needsReviewCount', { n: needsReviewCount }) },
               ]}
             />
           </div>
@@ -78,7 +79,7 @@ export const VolunteersListPage: React.FC = () => {
           {filtered.length === 0 ? (
             <div className="mt-5 rounded-[18px] bg-[#F3F8F0] p-6 text-center">
               <p className="text-[14px] font-semibold text-[#52665D]">
-                No volunteers match this filter.
+                {t('vols.noMatches')}
               </p>
             </div>
           ) : (
@@ -96,15 +97,15 @@ export const VolunteersListPage: React.FC = () => {
                       <p className="text-[15px] font-bold text-[#102D24]">
                         {v.name}{' '}
                         <span className="text-[12px] font-medium text-[#52665D]">
-                          · Age {v.age}
+                          · {t('common.ageShort', { age: v.age })}
                         </span>
                       </p>
                       <p className="truncate text-[12px] font-medium text-[#52665D]">
-                        {v.preferredRole} · {formatAvailabilitySlots(v.availabilitySlots)}
+                        {translateShiftRole(v.preferredRole)} · {formatAvailability(v.availabilitySlots)}
                       </p>
                     </div>
                     <StatusBadge tone={hasAvail ? 'confirmed' : 'error'}>
-                      {hasAvail ? v.status : 'No times'}
+                      {hasAvail ? translateStatus(v.status) : t('vols.noTimesBadge')}
                     </StatusBadge>
                   </button>
                 );
@@ -114,10 +115,10 @@ export const VolunteersListPage: React.FC = () => {
 
           <div className="mt-5 grid grid-cols-2 gap-2.5">
             <Button variant="primary" size="md" onClick={() => navigate('/organizer/import')}>
-              Import CSV
+              {t('nav.importCsv')}
             </Button>
             <Button variant="outline" size="md" onClick={() => navigate('/organizer/auto-assign')}>
-              Auto-assign
+              {t('nav.autoAssign')}
             </Button>
           </div>
         </div>
@@ -130,6 +131,7 @@ export const VolunteerDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { volunteers, updateVolunteerAvailability, showToast } = useApp();
+  const { t, formatAvailability, translateDay, translateShiftRole, translateStatus } = useI18n();
   const v = volunteers.find((item) => item.id === id) ?? volunteers[0];
 
   const [editOpen, setEditOpen] = useState(false);
@@ -147,7 +149,7 @@ export const VolunteerDetailsPage: React.FC = () => {
 
   const addSlot = () => {
     if (newFrom >= newUntil) {
-      showToast('End time must be after start time');
+      showToast(t('vols.endAfterStart'));
       return;
     }
     setSlots((prev) => [
@@ -158,24 +160,25 @@ export const VolunteerDetailsPage: React.FC = () => {
 
   const saveSlots = () => {
     updateVolunteerAvailability(v.id, slots);
+    showToast(t('toast.availUpdated'));
     setEditOpen(false);
   };
 
   const hasAvail = (v.availabilitySlots?.length ?? 0) > 0;
 
   const rows = [
-    { label: 'Phone', value: v.phone },
-    { label: 'Email', value: v.email },
-    { label: 'Age', value: v.age < 18 ? `${v.age} (restricted from 18+)` : String(v.age) },
-    { label: 'Availability', value: formatAvailabilitySlots(v.availabilitySlots) },
-    { label: 'Preferred role', value: v.preferredRole },
-    { label: 'Current assignment', value: v.assignedShift ?? 'Not assigned yet' },
-    { label: 'Hours worked', value: v.hoursWorked },
+    { label: t('common.phone'), value: v.phone },
+    { label: t('common.email'), value: v.email },
+    { label: t('common.age'), value: v.age < 18 ? t('vols.ageRestricted', { age: v.age }) : String(v.age) },
+    { label: t('common.availability'), value: formatAvailability(v.availabilitySlots) },
+    { label: t('common.preferredRole'), value: translateShiftRole(v.preferredRole) },
+    { label: t('vols.currentAssign'), value: v.assignedShift ?? t('vols.notAssignedYet') },
+    { label: t('vols.hoursWorked'), value: v.hoursWorked },
   ];
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Volunteer details" onBack={() => navigate('/organizer/volunteers')} />
+      <TopBar title={t('vols.detailsTitle')} onBack={() => navigate('/organizer/volunteers')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -184,11 +187,11 @@ export const VolunteerDetailsPage: React.FC = () => {
               {v.name.toUpperCase()}
             </h1>
             <p className="mt-1.5 text-[14px] font-semibold text-[#00543B]">
-              {v.status}  ·  {v.role}
+              {translateStatus(v.status)}  ·  {translateShiftRole(v.role)}
             </p>
           </div>
           <Button variant="lime" size="sm" fullWidth={false} onClick={openEditor}>
-            Edit availability
+            {t('vols.editAvailBtn')}
           </Button>
         </div>
 
@@ -196,7 +199,7 @@ export const VolunteerDetailsPage: React.FC = () => {
           <div className="mt-4 flex items-center gap-2.5 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3">
             <Icon name="warning" size={20} className="shrink-0 text-[#B42318]" />
             <p className="text-[13px] font-medium text-[#7F1D1D]">
-              No availability saved. Auto-assign will skip {v.shortName} until times are added.
+              {t('vols.missingAvailWarn', { name: v.shortName })}
             </p>
           </div>
         )}
@@ -212,10 +215,10 @@ export const VolunteerDetailsPage: React.FC = () => {
 
         <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
           <Button variant="primary" size="md" onClick={() => navigate('/organizer/shifts')}>
-            Assign to shift
+            {t('vols.assignToShift')}
           </Button>
           <Button variant="outline" size="md" onClick={openEditor}>
-            Edit times
+            {t('vols.editTimes')}
           </Button>
         </div>
       </main>
@@ -223,16 +226,16 @@ export const VolunteerDetailsPage: React.FC = () => {
       <BottomSheet
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title="EDIT AVAILABILITY"
+        title={t('vols.editAvailTitle')}
       >
         <p className="text-[13px] font-medium text-[#52665D]">
-          Set when <strong>{v.name}</strong> is available so auto-assign can match them to shifts.
+          {t('vols.editAvailDesc', { name: v.name })}
         </p>
 
         <div className="mt-4 flex flex-col gap-2">
           {slots.length === 0 ? (
             <p className="rounded-[14px] bg-[#F3F8F0] px-3 py-2.5 text-[12px] font-medium text-[#52665D]">
-              No slots yet. Add one below.
+              {t('vols.noSlotsYet')}
             </p>
           ) : (
             slots.map((s, idx) => (
@@ -241,14 +244,14 @@ export const VolunteerDetailsPage: React.FC = () => {
                 className="flex items-center justify-between rounded-[14px] border border-[#DDE8DF] bg-[#F3F8F0] px-3.5 py-2.5"
               >
                 <span className="text-[14px] font-bold text-[#102D24]">
-                  {s.day} · {s.from} – {s.until}
+                  {translateDay(s.day)} · {s.from} – {s.until}
                 </span>
                 <button
                   type="button"
                   onClick={() => setSlots((prev) => prev.filter((_, i) => i !== idx))}
                   className="text-[12px] font-bold text-[#B42318] cursor-pointer"
                 >
-                  Remove
+                  {t('common.remove')}
                 </button>
               </div>
             ))
@@ -262,7 +265,7 @@ export const VolunteerDetailsPage: React.FC = () => {
             className="h-[44px] rounded-[12px] border border-[#CDDCCF] bg-white px-2 text-[13px] font-semibold text-[#102D24]"
           >
             {DAYS.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>{translateDay(d)}</option>
             ))}
           </select>
           <input
@@ -283,15 +286,15 @@ export const VolunteerDetailsPage: React.FC = () => {
           onClick={addSlot}
           className="mt-2 h-[40px] w-full rounded-full border border-[#00543B] text-[13px] font-bold text-[#00543B] cursor-pointer"
         >
-          + Add time slot
+          {t('vols.addTimeSlot')}
         </button>
 
         <div className="mt-5 flex flex-col gap-2">
           <Button variant="primary" size="md" onClick={saveSlots}>
-            Save availability
+            {t('vols.saveAvailBtn')}
           </Button>
           <Button variant="outline" size="md" onClick={() => setEditOpen(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </BottomSheet>
@@ -301,26 +304,27 @@ export const VolunteerDetailsPage: React.FC = () => {
 
 export const ImportCsvPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Import CSV" onBack={() => navigate('/organizer/volunteers')} />
+      <TopBar title={t('nav.importCsv')} onBack={() => navigate('/organizer/volunteers')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          IMPORT CSV
+          {t('import.title')}
         </h1>
         <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-          Upload your files for Valea Morilor cleanup.
+          {t('import.desc')}
         </p>
 
         <div className="mt-6 flex flex-col gap-3">
           {[
-            { label: 'VOLUNTEERS', file: 'voluntari.csv', meta: '150 entries' },
-            { label: 'SHIFTS', file: 'ture.csv', meta: '14 shifts' },
+            { label: t('vols.title'), file: 'voluntari.csv', meta: t('import.volEntries') },
+            { label: t('shifts.title'), file: 'ture.csv', meta: t('import.shiftEntries') },
           ].map((item) => (
             <button
-              key={item.label}
+              key={item.file}
               type="button"
               onClick={() => navigate('/organizer/import/preview')}
               className="flex items-center justify-between rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-4 text-left cursor-pointer"
@@ -337,21 +341,21 @@ export const ImportCsvPage: React.FC = () => {
                   <p className="text-[12px] font-medium text-[#52665D]">{item.meta}</p>
                 </div>
               </div>
-              <span className="text-[13px] font-bold text-[#00543B]">Change</span>
+              <span className="text-[13px] font-bold text-[#00543B]">{t('common.change')}</span>
             </button>
           ))}
         </div>
 
         <div className="mt-6 rounded-[18px] bg-[#E3F5CE] p-4">
-          <p className="text-[14px] font-bold text-[#102D24]">Duplicate sign-ups</p>
+          <p className="text-[14px] font-bold text-[#102D24]">{t('import.duplicatesTitle')}</p>
           <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">
-            Matching emails or phones are merged.
+            {t('import.duplicatesDesc')}
           </p>
         </div>
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={() => navigate('/organizer/import/preview')}>
-            Review import
+            {t('import.reviewImport')}
           </Button>
         </div>
       </main>
@@ -362,40 +366,41 @@ export const ImportCsvPage: React.FC = () => {
 export const ImportPreviewPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useApp();
+  const { t } = useI18n();
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Import preview" onBack={() => navigate('/organizer/import')} />
+      <TopBar title={t('import.previewTitle')} onBack={() => navigate('/organizer/import')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          IMPORT RESULTS
+          {t('import.resultsHeading')}
         </h1>
 
         <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
           <div>
             <p className="font-display text-[30px] leading-none text-[#102D24]">150</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Rows read</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('import.rowsRead')}</p>
           </div>
           <div>
             <p className="font-display text-[30px] leading-none text-[#00543B]">137</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Unique</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('import.unique')}</p>
           </div>
           <div>
             <p className="font-display text-[30px] leading-none text-[#102D24]">13</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Merged</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('import.merged')}</p>
           </div>
         </div>
 
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="flex items-center justify-between py-4">
             <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Shifts</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{t('nav.shifts')}</p>
               <p className="text-[13px] font-medium text-[#52665D]">
-                Start, end, role and capacity
+                {t('import.shiftsSub')}
               </p>
             </div>
-            <span className="text-[13px] font-bold text-[#00543B]">14 loaded</span>
+            <span className="text-[13px] font-bold text-[#00543B]">{t('import.loaded14')}</span>
           </div>
           <button
             type="button"
@@ -403,13 +408,13 @@ export const ImportPreviewPage: React.FC = () => {
             className="flex items-center justify-between py-4 text-left cursor-pointer"
           >
             <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Availability</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{t('common.availability')}</p>
               <p className="text-[13px] font-medium text-[#52665D]">
-                Check unclear time ranges
+                {t('import.availSub')}
               </p>
             </div>
             <div className="flex items-center gap-1">
-              <StatusBadge tone="error">4 to review</StatusBadge>
+              <StatusBadge tone="error">{t('import.toReview4')}</StatusBadge>
               <Icon name="chevron_right" size={18} className="text-[#102D24]" />
             </div>
           </button>
@@ -417,11 +422,11 @@ export const ImportPreviewPage: React.FC = () => {
 
         <div className="mt-5 rounded-[18px] bg-[#E3F5CE] p-4">
           <p className="text-[11px] font-bold uppercase tracking-wide text-[#00543B]">
-            Merged sign-up
+            {t('import.mergedSignup')}
           </p>
           <p className="mt-1 text-[15px] font-bold text-[#102D24]">Ana Moraru</p>
           <p className="text-[13px] font-medium text-[#52665D]">
-            2 entries matched by email. Saturday 08:00 – 16:00 · Logistics
+            {t('import.mergedDesc')}
           </p>
         </div>
 
@@ -429,11 +434,11 @@ export const ImportPreviewPage: React.FC = () => {
           <Button
             variant="primary"
             onClick={() => {
-              showToast('137 volunteers & 14 shifts imported');
+              showToast(t('toast.csvImported'));
               navigate('/organizer/shifts');
             }}
           >
-            Confirm import
+            {t('import.confirmImport')}
           </Button>
         </div>
       </main>
@@ -444,8 +449,9 @@ export const ImportPreviewPage: React.FC = () => {
 export const ReviewAvailabilityPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useApp();
+  const { t, localizeAvailabilityReview } = useI18n();
   const [idx, setIdx] = useState(0);
-  const current = AVAILABILITY_REVIEWS[idx % AVAILABILITY_REVIEWS.length];
+  const current = localizeAvailabilityReview(AVAILABILITY_REVIEWS[idx % AVAILABILITY_REVIEWS.length]);
   const [day, setDay] = useState(current.defaultDay);
   const [from, setFrom] = useState(current.defaultFrom);
   const [until, setUntil] = useState(current.defaultUntil);
@@ -465,15 +471,15 @@ export const ReviewAvailabilityPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Review availability" onBack={() => navigate('/organizer/import/preview')} />
+      <TopBar title={t('import.reviewAvailTitle')} onBack={() => navigate('/organizer/import/preview')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <div className="flex items-baseline justify-between">
           <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-            AVAILABILITY
+            {t('import.availHeading')}
           </h1>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {idx + 1} of {AVAILABILITY_REVIEWS.length}
+            {t('import.stepOf', { i: idx + 1, n: AVAILABILITY_REVIEWS.length })}
           </span>
         </div>
 
@@ -481,32 +487,32 @@ export const ReviewAvailabilityPage: React.FC = () => {
 
         <div className="mt-3 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
           <p className="text-[11px] font-bold uppercase tracking-wide text-[#52665D]">
-            Original CSV entry
+            {t('import.originalCsv')}
           </p>
           <p className="mt-1 text-[16px] font-bold text-[#102D24]">“{current.raw}”</p>
           <p className="mt-1 text-[13px] font-medium text-[#B91C1C]">
-            {current.note} — confirm before assigning a shift.
+            {current.note} — {t('import.confirmBeforeAssign')}
           </p>
         </div>
 
         <div className="mt-5 flex flex-col gap-3.5">
-          <Input label="Day" value={day} onChange={(e) => setDay(e.target.value)} />
+          <Input label={t('common.day')} value={day} onChange={(e) => setDay(e.target.value)} />
           <div className="grid grid-cols-2 gap-3">
-            <Input label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <Input label="Until" value={until} onChange={(e) => setUntil(e.target.value)} />
+            <Input label={t('common.from')} value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input label={t('common.until')} value={until} onChange={(e) => setUntil(e.target.value)} />
           </div>
         </div>
 
         <p className="mt-5 text-[12px] font-medium text-[#52665D]">
-          Other entries: sâmbătă 8-12 → Sat, 08:00 – 12:00
+          {t('import.otherEntries')}
         </p>
 
         <div className="mt-auto flex flex-col gap-2.5 pt-8">
-          <Button variant="primary" onClick={() => nextOrBack('Availability updated')}>
-            Save changes
+          <Button variant="primary" onClick={() => nextOrBack(t('toast.availUpdated'))}>
+            {t('common.saveChanges')}
           </Button>
-          <Button variant="outline" onClick={() => nextOrBack('Skipped for now')}>
-            Skip for now
+          <Button variant="outline" onClick={() => nextOrBack(t('toast.skippedForNow'))}>
+            {t('import.skipForNow')}
           </Button>
         </div>
       </main>
@@ -518,62 +524,66 @@ export const AutoAssignPage: React.FC = () => {
   const navigate = useNavigate();
   const { events, activeEventId, setActiveEventId, volunteers, autoAssignRules, setAutoAssignRules } =
     useApp();
+  const { t, localizeEvent } = useI18n();
 
   const activeEvent = events.find((e) => e.id === activeEventId) ?? events[0];
   const missingCount = volunteers.filter((v) => (v.availabilitySlots?.length ?? 0) === 0).length;
 
   const ruleDefs: { key: keyof typeof autoAssignRules; title: string; desc: string }[] = [
-    { key: 'fullAvailability', title: 'Full availability', desc: 'Only assign people who can stay throughout.' },
-    { key: 'minimumFirst', title: 'Minimum coverage first', desc: 'Fill gaps before adding extra volunteers.' },
-    { key: 'respectCapacity', title: 'Respect capacity', desc: 'Stop when the shift reaches its limit.' },
-    { key: 'noOverlap', title: 'No overlapping shifts', desc: 'Keep simultaneous assignments separate.' },
-    { key: 'preferredRoles', title: 'Preferred roles', desc: 'Prioritize volunteers’ first choices.' },
-    { key: 'consecutiveConsent', title: 'Consecutive shifts', desc: 'Ask before extending a shift.' },
+    { key: 'fullAvailability', title: t('autoAssign.ruleFullAvail'), desc: t('autoAssign.ruleFullAvailDesc') },
+    { key: 'minimumFirst', title: t('autoAssign.ruleMinFirst'), desc: t('autoAssign.ruleMinFirstDesc') },
+    { key: 'respectCapacity', title: t('autoAssign.ruleCapacity'), desc: t('autoAssign.ruleCapacityDesc') },
+    { key: 'noOverlap', title: t('autoAssign.ruleNoOverlap'), desc: t('autoAssign.ruleNoOverlapDesc') },
+    { key: 'preferredRoles', title: t('autoAssign.rulePreferred'), desc: t('autoAssign.rulePreferredDesc') },
+    { key: 'consecutiveConsent', title: t('autoAssign.ruleConsecutive'), desc: t('autoAssign.ruleConsecutiveDesc') },
   ];
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Auto-assign" onBack={() => navigate('/organizer/shifts')} />
+      <TopBar title={t('nav.autoAssign')} onBack={() => navigate('/organizer/shifts')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          AUTO-ASSIGN
+          {t('autoAssign.title')}
         </h1>
 
         <label className="mt-4 flex flex-col gap-1">
           <span className="text-[12px] font-bold uppercase tracking-wide text-[#52665D]">
-            Target event
+            {t('autoAssign.targetEvent')}
           </span>
           <select
             value={activeEvent?.id ?? ''}
             onChange={(e) => setActiveEventId(e.target.value)}
             className="h-[48px] rounded-[16px] border border-[#CDDCCF] bg-white px-3.5 text-[14px] font-bold text-[#102D24]"
           >
-            {events.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.title} ({ev.ageRestriction ?? 'All ages'}{!ev.published ? ' · Draft' : ''})
-              </option>
-            ))}
+            {events.map((rawEv) => {
+              const ev = localizeEvent(rawEv);
+              return (
+                <option key={ev.id} value={ev.id}>
+                  {ev.title} ({ev.ageRestriction ?? t('org.allAges')}{!ev.published ? ` · ${t('common.draft')}` : ''})
+                </option>
+              );
+            })}
           </select>
         </label>
 
         {missingCount > 0 && (
           <div className="mt-4 flex items-center justify-between gap-3 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3">
             <p className="text-[12px] font-medium text-[#7F1D1D]">
-              <strong>{missingCount}</strong> volunteer{missingCount > 1 ? 's have' : ' has'} no saved availability and will be skipped.
+              {t('autoAssign.skipWarn', { n: missingCount })}
             </p>
             <button
               type="button"
               onClick={() => navigate('/organizer/volunteers')}
               className="shrink-0 text-[12px] font-bold text-[#B42318] underline cursor-pointer"
             >
-              Fix
+              {t('common.fix')}
             </button>
           </div>
         )}
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          ASSIGNMENT RULES
+          {t('autoAssign.rulesHeading')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {ruleDefs.map((r) => (
@@ -593,7 +603,7 @@ export const AutoAssignPage: React.FC = () => {
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={() => navigate('/organizer/auto-assign/preview')}>
-            Preview assignments
+            {t('autoAssign.previewBtn')}
           </Button>
         </div>
       </main>
@@ -604,8 +614,10 @@ export const AutoAssignPage: React.FC = () => {
 export const AssignmentPreviewPage: React.FC = () => {
   const navigate = useNavigate();
   const { events, activeEventId, computeAutoAssignPlan, applyAutoAssignPlan } = useApp();
+  const { t, localizeEvent, translateShiftRole } = useI18n();
 
-  const activeEvent = events.find((e) => e.id === activeEventId) ?? events[0];
+  const rawActiveEvent = events.find((e) => e.id === activeEventId) ?? events[0];
+  const activeEvent = rawActiveEvent ? localizeEvent(rawActiveEvent) : undefined;
   const plan = useMemo(
     () => computeAutoAssignPlan(activeEvent?.id ?? 'valea-morilor'),
     [activeEvent?.id, computeAutoAssignPlan]
@@ -613,14 +625,14 @@ export const AssignmentPreviewPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Assignment preview" onBack={() => navigate('/organizer/auto-assign')} />
+      <TopBar title={t('autoAssign.previewTitle')} onBack={() => navigate('/organizer/auto-assign')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          REVIEW PLAN
+          {t('autoAssign.reviewPlan')}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          {activeEvent?.title} {activeEvent?.ageRestriction ? `· ${activeEvent.ageRestriction} enforced` : ''}
+          {activeEvent?.title} {activeEvent?.ageRestriction ? `· ${t('autoAssign.enforced18')}` : ''}
         </p>
 
         <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
@@ -628,29 +640,28 @@ export const AssignmentPreviewPage: React.FC = () => {
             <p className="font-display text-[30px] leading-none text-[#00543B]">
               {plan.assignments.length}
             </p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Proposed</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('autoAssign.proposed')}</p>
           </div>
           <div>
             <p className="font-display text-[30px] leading-none text-[#B42318]">
               {plan.shortShifts.length}
             </p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Below min</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('autoAssign.belowMin')}</p>
           </div>
           <div>
             <p className="font-display text-[30px] leading-none text-[#102D24]">
               {plan.skipped.length}
             </p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Skipped</p>
+            <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('autoAssign.skipped')}</p>
           </div>
         </div>
 
-        {/* Proposed matches */}
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          PROPOSED MATCHES ({plan.assignments.length})
+          {t('autoAssign.proposedMatches', { n: plan.assignments.length })}
         </h2>
         {plan.assignments.length === 0 ? (
           <p className="rounded-[16px] bg-[#F3F8F0] p-4 text-[13px] font-medium text-[#52665D]">
-            No new matches found with the current availability and rules.
+            {t('autoAssign.noMatches')}
           </p>
         ) : (
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
@@ -662,17 +673,16 @@ export const AssignmentPreviewPage: React.FC = () => {
                   </p>
                   <p className="text-[12px] font-medium text-[#52665D]">{item.reason}</p>
                 </div>
-                <StatusBadge tone="confirmed">Match</StatusBadge>
+                <StatusBadge tone="confirmed">{t('autoAssign.matchBadge')}</StatusBadge>
               </div>
             ))}
           </div>
         )}
 
-        {/* Skipped volunteers */}
         {plan.skipped.length > 0 && (
           <>
             <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-              SKIPPED VOLUNTEERS ({plan.skipped.length})
+              {t('autoAssign.skippedVols', { n: plan.skipped.length })}
             </h2>
             <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
               {plan.skipped.map((s) => (
@@ -686,7 +696,7 @@ export const AssignmentPreviewPage: React.FC = () => {
                     onClick={() => navigate(`/organizer/volunteer/${s.volunteerId}`)}
                     className="shrink-0 rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[12px] font-bold text-[#00543B] cursor-pointer"
                   >
-                    Edit availability
+                    {t('vols.editAvailBtn')}
                   </button>
                 </div>
               ))}
@@ -694,11 +704,10 @@ export const AssignmentPreviewPage: React.FC = () => {
           </>
         )}
 
-        {/* Short shifts */}
         {plan.shortShifts.length > 0 && (
           <>
             <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-              NEEDS ATTENTION
+              {t('autoAssign.needsAttention')}
             </h2>
             <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
               {plan.shortShifts.map((sh) => (
@@ -709,12 +718,14 @@ export const AssignmentPreviewPage: React.FC = () => {
                   className="flex items-center justify-between py-4 text-left cursor-pointer"
                 >
                   <div>
-                    <p className="text-[15px] font-bold text-[#102D24]">{sh.role}</p>
+                    <p className="text-[15px] font-bold text-[#102D24]">{translateShiftRole(sh.role)}</p>
                     <p className="text-[13px] font-medium text-[#52665D]">
                       {sh.time}  ·  {sh.registered} / {sh.max}
                     </p>
                   </div>
-                  <StatusBadge tone="error">Need {Math.max(0, sh.min - sh.registered)}</StatusBadge>
+                  <StatusBadge tone="error">
+                    {t('common.needCount', { n: Math.max(0, sh.min - sh.registered) })}
+                  </StatusBadge>
                 </button>
               ))}
             </div>
@@ -731,8 +742,8 @@ export const AssignmentPreviewPage: React.FC = () => {
             }}
           >
             {plan.assignments.length > 0
-              ? `Confirm ${plan.assignments.length} assignment${plan.assignments.length > 1 ? 's' : ''}`
-              : 'Nothing to apply'}
+              ? t('autoAssign.confirmAssignments', { n: plan.assignments.length })
+              : t('autoAssign.nothingToApply')}
           </Button>
         </div>
       </main>

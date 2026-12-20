@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             type="button"
             onClick={() => onChange(option.value)}
-            className={`relative z-10 flex h-[44px] flex-1 items-center justify-center rounded-full text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer select-none ${
+            className={`relative z-10 flex h-[44px] min-w-0 flex-1 items-center justify-center rounded-full text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer select-none ${
               active
                 ? activeColor === 'ink'
                   ? 'text-white'

@@ -5,6 +5,7 @@ import { BottomNav } from './components/ui/BottomNav';
 import { AppShell } from './components/ui/AppShell';
 import { Toast } from './components/ui/Overlays';
 import { AppProvider, useApp } from './store/AppContext';
+import { I18nProvider } from './i18n/I18nContext';
 
 // Auth
 import { SignInPage } from './pages/auth/SignInPage';
@@ -212,13 +213,15 @@ const AnimatedRoutes: React.FC = () => {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AppProvider>
-        <BrowserRouter>
-          <AppShell>
-            <AnimatedRoutes />
-          </AppShell>
-        </BrowserRouter>
-      </AppProvider>
+      <I18nProvider>
+        <AppProvider>
+          <BrowserRouter>
+            <AppShell>
+              <AnimatedRoutes />
+            </AppShell>
+          </BrowserRouter>
+        </AppProvider>
+      </I18nProvider>
     </MotionConfig>
   );
 }

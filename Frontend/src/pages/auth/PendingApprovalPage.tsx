@@ -4,29 +4,32 @@ import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { AuthLayout } from './AuthLayout';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const PendingApprovalPage: React.FC = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const { t, translateUserRole } = useI18n();
   const role = params.get('role') === 'coordinator' ? 'coordinator' : 'organizer';
+  const roleLabel = translateUserRole(role);
 
   const steps = [
     {
       icon: 'check_circle',
-      title: 'Request submitted',
-      desc: 'Your request went to the lead organizer.',
+      title: t('auth.stepSubmittedTitle'),
+      desc: role === 'organizer' ? t('auth.stepSubmittedDescOrg') : t('auth.stepSubmittedDescCoord'),
       active: true,
     },
     {
       icon: 'hourglass_top',
-      title: 'Pending review',
-      desc: 'The lead organizer checks your role.',
+      title: t('auth.stepPendingTitle'),
+      desc: role === 'organizer' ? t('auth.stepPendingDescOrg') : t('auth.stepPendingDescCoord'),
       active: true,
     },
     {
       icon: 'dashboard',
-      title: 'Sign in after approval',
-      desc: `Open your ${role} dashboard.`,
+      title: t('auth.stepSignInTitle'),
+      desc: t('auth.stepSignInDesc', { role: roleLabel }),
       active: false,
     },
   ];
@@ -44,15 +47,15 @@ export const PendingApprovalPage: React.FC = () => {
         </motion.div>
 
         <h1 className="font-display mb-3 text-[38px] leading-[1.05] text-[#102D24]">
-          REQUEST SENT
+          {t('auth.requestSentTitle')}
         </h1>
         <p className="mb-8 text-[15px] leading-relaxed font-medium text-[#52665D]">
-          Your request for {role} access is waiting for approval.
+          {t('auth.requestSentDesc', { role: roleLabel })}
         </p>
 
         <div className="flex flex-col">
           {steps.map((step, i) => (
-            <div key={step.title} className="relative flex gap-4 pb-6 last:pb-0">
+            <div key={step.icon} className="relative flex gap-4 pb-6 last:pb-0">
               {i < steps.length - 1 && (
                 <div className="absolute left-[19px] top-[42px] bottom-2 w-px bg-[#DDE8DF]" />
               )}
@@ -79,7 +82,7 @@ export const PendingApprovalPage: React.FC = () => {
 
         <div className="mt-auto pt-10">
           <Button variant="primary" size="lg" onClick={() => navigate('/login')}>
-            Back to sign in
+            {t('auth.backToSignIn')}
           </Button>
         </div>
       </div>

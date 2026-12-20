@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
+import { useI18n } from '../../i18n/I18nContext';
 
 export interface MapPinData {
   id: string;
@@ -38,6 +39,7 @@ export const ChisinauMap: React.FC<ChisinauMapProps> = ({
   onMovePin,
   compact = false,
 }) => {
+  const { t } = useI18n();
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!onMovePin) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -94,17 +96,17 @@ export const ChisinauMap: React.FC<ChisinauMapProps> = ({
           compact ? 'left-[46%] top-[72%] text-[10px]' : 'left-[46%] top-[40%] text-[11px]'
         }`}
       >
-        CENTRU
+        {t('map.centru')}
       </span>
       <span
         className={`pointer-events-none absolute font-semibold text-[#00543B] ${
           compact ? 'left-[3%] top-[80%] text-[10px]' : 'left-[3%] top-[59%] text-[10px]'
         }`}
       >
-        Valea Morilor
+        {t('map.valeaMorilor')}
       </span>
       <span className="pointer-events-none absolute left-[48%] top-[6%] text-[10px] font-semibold text-[#52665D]/70">
-        Cathedral Park
+        {t('map.cathedralPark')}
       </span>
 
       {/* Pulsing user dot */}
@@ -165,7 +167,7 @@ export const ChisinauMap: React.FC<ChisinauMapProps> = ({
       {showCityPill && (
         <div className="pointer-events-none absolute bottom-[12px] left-[12px] inline-flex h-[38px] items-center gap-[6px] rounded-full bg-white px-3.5 text-[#102D24] shadow-[0_4px_12px_rgba(16,45,36,0.08)]">
           <Icon name="location_on" size={18} />
-          <span className="text-[13px] font-bold tracking-[-0.02em]">Chișinău</span>
+          <span className="text-[13px] font-bold tracking-[-0.02em]">{t('common.chisinau')}</span>
         </div>
       )}
     </div>

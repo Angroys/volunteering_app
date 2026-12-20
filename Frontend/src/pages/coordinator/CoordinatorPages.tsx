@@ -6,9 +6,11 @@ import { Button } from '../../components/ui/Button';
 import { Input, Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { INITIAL_CANDIDATES } from '../../data/mockData';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { getInitials, isPushSupported, requestPushPermission } from '../../utils/notifications';
 
 export const CoordinatorHomePage: React.FC = () => {
@@ -19,12 +21,15 @@ export const CoordinatorHomePage: React.FC = () => {
     markNotificationRead,
     markAllNotificationsRead,
   } = useApp();
+  const { t, localizeNotification, translateShiftRole } = useI18n();
   const [inboxOpen, setInboxOpen] = useState(false);
 
   const presentCount = volunteers.filter((v) => v.status === 'Present').length;
   const waitingCount = volunteers.filter((v) => v.status === 'Expected').length;
 
-  const coordNotifications = notifications.filter((n) => n.audience === 'coordinator');
+  const coordNotifications = notifications
+    .filter((n) => n.audience === 'coordinator')
+    .map(localizeNotification);
   const unreadCount = coordNotifications.filter((n) => !n.read).length;
 
   const openNotification = (id: string, to: string) => {
@@ -43,7 +48,7 @@ export const CoordinatorHomePage: React.FC = () => {
             onClick={() => setInboxOpen(true)}
             className="h-[38px] rounded-full bg-[#00543B] px-4 text-[13px] font-bold tracking-[-0.02em] text-white cursor-pointer"
           >
-            Inbox  ·  {unreadCount}
+            {t('coord.inboxBtn', { n: unreadCount })}
           </motion.button>
         }
       />
@@ -51,34 +56,32 @@ export const CoordinatorHomePage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[1120px] md:px-8 md:py-8">
         <div className="mb-3 flex items-baseline justify-between md:mb-6">
           <h1 className="font-display text-[32px] leading-none text-[#102D24] md:text-[40px]">
-            CURRENT SHIFT
+            {t('coord.currentShift')}
           </h1>
-          <span className="text-[14px] font-bold text-[#52665D]">Logistics</span>
+          <span className="text-[14px] font-bold text-[#52665D]">{translateShiftRole('Logistics')}</span>
         </div>
 
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
-          {/* Left Operations Column */}
           <div className="lg:col-span-7 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
             <div className="h-[132px] w-full overflow-hidden rounded-[22px] md:h-[220px]">
               <img
                 src="/images/valea-morilor.png"
-                alt="Valea Morilor cleanup"
+                alt={t('auth.heroEventTitle')}
                 className="h-full w-full object-cover object-top"
               />
             </div>
 
             <h2 className="mt-4 text-[23px] font-bold tracking-[-0.02em] text-[#102D24] md:text-[28px]">
-              Valea Morilor cleanup
+              {t('auth.heroEventTitle')}
             </h2>
             <p className="mt-1 text-[15px] font-semibold text-[#102D24]">
-              Sat, 19 Dec  ·  08:00 – 12:00
+              {t('chat.metaLogistics')} · 08:00 – 12:00
             </p>
             <div className="mt-1.5 flex items-center gap-1.5 text-[14px] font-medium text-[#52665D]">
               <Icon name="location_on" size={18} />
-              <span>Main stairs · Str. Alexei Mateevici</span>
+              <span>{t('auth.heroEventMeta')}</span>
             </div>
 
-            {/* Live Counters */}
             <button
               type="button"
               onClick={() => navigate('/coordinator/team')}
@@ -88,23 +91,22 @@ export const CoordinatorHomePage: React.FC = () => {
                 <p className="font-display text-[29px] leading-none text-[#102D24]">
                   {volunteers.length}
                 </p>
-                <p className="mt-1 text-[13px] font-medium text-[#52665D]">Expected</p>
+                <p className="mt-1 text-[13px] font-medium text-[#52665D]">{t('coord.expected')}</p>
               </div>
               <div className="md:rounded-[20px] md:bg-[#E3F5CE] md:p-4">
                 <p className="font-display text-[29px] leading-none text-[#00543B]">
                   {presentCount}
                 </p>
-                <p className="mt-1 text-[13px] font-medium text-[#52665D]">Checked in</p>
+                <p className="mt-1 text-[13px] font-medium text-[#52665D]">{t('coord.checkedIn')}</p>
               </div>
               <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
                 <p className="font-display text-[29px] leading-none text-[#102D24]">
                   {waitingCount}
                 </p>
-                <p className="mt-1 text-[13px] font-medium text-[#52665D]">Waiting</p>
+                <p className="mt-1 text-[13px] font-medium text-[#52665D]">{t('coord.waiting')}</p>
               </div>
             </button>
 
-            {/* Next Team Handover */}
             <motion.button
               type="button"
               whileTap={{ scale: 0.985 }}
@@ -116,22 +118,22 @@ export const CoordinatorHomePage: React.FC = () => {
               </div>
               <div className="flex-1">
                 <p className="text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">
-                  Next team
+                  {t('coord.nextTeam')}
                 </p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  Logistics  ·  12:00 – 16:00
+                  {translateShiftRole('Logistics')}  ·  12:00 – 16:00
                 </p>
               </div>
-              <span className="text-[13px] font-bold text-[#00543B]">Handover</span>
+              <span className="text-[13px] font-bold text-[#00543B]">{t('coord.handoverLink')}</span>
               <Icon name="chevron_right" size={22} className="text-[#102D24]" />
             </motion.button>
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <Button size="md" variant="primary" onClick={() => navigate('/coordinator/team')}>
-                View team
+                {t('common.viewTeam')}
               </Button>
               <Button size="md" variant="outline" onClick={() => navigate('/coordinator/replacement')}>
-                Find replacement
+                {t('common.findReplacement')}
               </Button>
             </div>
             <Button
@@ -140,18 +142,17 @@ export const CoordinatorHomePage: React.FC = () => {
               onClick={() => navigate('/coordinator/scan')}
             >
               <Icon name="qr_code_scanner" size={19} className="hidden md:inline-flex" />
-              <span>Scan QR pass</span>
+              <span>{t('coord.scanQrPass')}</span>
               <span className="hidden md:inline-flex rounded-full bg-[#DDE8DF] px-2.5 py-0.5 text-[10px] font-bold text-[#52665D]">
-                Mobile only
+                {t('common.mobileOnly')}
               </span>
             </Button>
           </div>
 
-          {/* Desktop Persistent Inline Inbox Card */}
           <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-8 rounded-[28px] border border-[#DDE8DF] bg-white p-6">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="font-display text-[24px] leading-none text-[#102D24]">
-                INBOX
+                {t('notif.inbox')}
               </h2>
               <div className="flex items-center gap-2">
                 {unreadCount > 0 && (
@@ -160,18 +161,18 @@ export const CoordinatorHomePage: React.FC = () => {
                     onClick={() => markAllNotificationsRead('coordinator')}
                     className="text-[11px] font-bold text-[#00543B] underline cursor-pointer"
                   >
-                    Read all
+                    {t('common.readAll')}
                   </button>
                 )}
                 <span className="rounded-full bg-[#00543B] px-3 py-1 text-[11px] font-bold text-white">
-                  {unreadCount} new
+                  {t('coord.newCount', { n: unreadCount })}
                 </span>
               </div>
             </div>
             <div className="flex flex-col divide-y divide-[#DDE8DF]">
               {coordNotifications.length === 0 ? (
                 <p className="py-6 text-center text-[13px] font-medium text-[#52665D]">
-                  No notifications yet.
+                  {t('notif.empty')}
                 </p>
               ) : (
                 coordNotifications.slice(0, 8).map((item) => (
@@ -211,7 +212,7 @@ export const CoordinatorHomePage: React.FC = () => {
         </div>
       </main>
 
-      <BottomSheet open={inboxOpen} onClose={() => setInboxOpen(false)} title="INBOX">
+      <BottomSheet open={inboxOpen} onClose={() => setInboxOpen(false)} title={t('notif.inbox')}>
         {unreadCount > 0 && (
           <div className="mb-2 flex justify-end">
             <button
@@ -219,7 +220,7 @@ export const CoordinatorHomePage: React.FC = () => {
               onClick={() => markAllNotificationsRead('coordinator')}
               className="text-[12px] font-bold text-[#00543B] underline cursor-pointer"
             >
-              Mark all as read
+              {t('common.markAllRead')}
             </button>
           </div>
         )}
@@ -249,7 +250,7 @@ export const CoordinatorHomePage: React.FC = () => {
                 </p>
               </div>
               {!item.read && (
-                <span className="text-[11px] font-bold text-[#00543B]">New</span>
+                <span className="text-[11px] font-bold text-[#00543B]">{t('common.new')}</span>
               )}
               <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
             </button>
@@ -263,6 +264,7 @@ export const CoordinatorHomePage: React.FC = () => {
 export const TeamAttendancePage: React.FC = () => {
   const navigate = useNavigate();
   const { volunteers, checkInVolunteer, checkOutVolunteer } = useApp();
+  const { t, translateStatus } = useI18n();
   const [query, setQuery] = useState('');
 
   const presentCount = volunteers.filter((v) => v.status === 'Present').length;
@@ -274,23 +276,25 @@ export const TeamAttendancePage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Team attendance" onBack={() => navigate('/coordinator')} />
+      <TopBar title={t('nav.teamAttendance')} onBack={() => navigate('/coordinator')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
-        <div className="flex items-baseline justify-between">
-          <h1 className="font-display text-[34px] leading-none text-[#102D24]">MY TEAM</h1>
-          <span className="text-[14px] font-bold text-[#00543B]">
-            {presentCount} of {volunteers.length} here
+        <div className="flex items-baseline justify-between gap-2">
+          <h1 className="font-display text-[34px] leading-none text-[#102D24]">
+            {t('coord.myTeam')}
+          </h1>
+          <span className="shrink-0 text-[14px] font-bold text-[#00543B]">
+            {t('coord.hereCount', { present: presentCount, total: volunteers.length })}
           </span>
         </div>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-          Logistics  ·  Manual check-in/out works on desktop & mobile
+          {t('coord.teamSubtitle')}
         </p>
 
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name"
+          placeholder={t('coord.searchByName')}
           className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
         />
 
@@ -306,7 +310,7 @@ export const TeamAttendancePage: React.FC = () => {
               v.status === 'Checked out'
                 ? `${v.checkIn ?? '08:00'} – ${v.checkOut ?? '11:47'}  ·  ${v.hoursWorked}`
                 : v.status === 'Present'
-                ? `In ${v.checkIn ?? '08:00'}`
+                ? t('attendance.inAt', { time: v.checkIn ?? '08:00' })
                 : '08:00 – 12:00';
             return (
               <div key={v.id} className="flex items-center justify-between gap-2 py-3.5">
@@ -315,14 +319,14 @@ export const TeamAttendancePage: React.FC = () => {
                   <p className="text-[12px] font-medium text-[#52665D]">{sub}</p>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-1.5">
-                  <StatusBadge tone={tone}>{v.status}</StatusBadge>
+                  <StatusBadge tone={tone}>{translateStatus(v.status)}</StatusBadge>
                   {v.status === 'Expected' && (
                     <button
                       type="button"
                       onClick={() => checkInVolunteer(v.id)}
                       className="rounded-full bg-[#00543B] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
                     >
-                      Check in
+                      {t('common.checkIn')}
                     </button>
                   )}
                   {v.status === 'Present' && (
@@ -331,14 +335,14 @@ export const TeamAttendancePage: React.FC = () => {
                       onClick={() => checkOutVolunteer(v.id)}
                       className="rounded-full bg-[#E3F5CE] px-2.5 py-1 text-[11px] font-bold text-[#00543B] cursor-pointer"
                     >
-                      Check out
+                      {t('common.checkOut')}
                     </button>
                   )}
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => navigate(`/coordinator/chat/${v.id}`)}
-                    aria-label={`Message ${v.shortName}`}
+                    aria-label={t('coord.msgAria', { name: v.shortName })}
                     className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F8F0] text-[#00543B] cursor-pointer"
                   >
                     <Icon name="chat_bubble_outline" size={17} />
@@ -356,13 +360,13 @@ export const TeamAttendancePage: React.FC = () => {
             className="md:bg-[#F3F8F0] md:text-[#52665D] md:border md:border-[#DDE8DF]"
             onClick={() => navigate('/coordinator/scan')}
           >
-            <span>Scan QR</span>
+            <span>{t('nav.scanQr')}</span>
             <span className="hidden md:inline-flex rounded-full bg-[#DDE8DF] px-2 py-0.5 text-[10px] font-bold text-[#52665D]">
-              Mobile
+              {t('common.mobile')}
             </span>
           </Button>
           <Button size="md" variant="outline" onClick={() => navigate('/coordinator/replacement')}>
-            Find replacement
+            {t('common.findReplacement')}
           </Button>
         </div>
       </main>
@@ -373,12 +377,13 @@ export const TeamAttendancePage: React.FC = () => {
 export const CoordReplacementPage: React.FC = () => {
   const navigate = useNavigate();
   const { replacementStatus, setReplacementStatus, showToast } = useApp();
+  const { t, localizeCandidate, translateShiftRole, translateStatus } = useI18n();
 
   if (replacementStatus === 'checked-in') {
     return (
       <PageTransition className="flex flex-col pb-8">
         <TopBar
-          title="Replacement check-in"
+          title={t('replacement.checkInTitle')}
           onBack={() => {
             setReplacementStatus('idle');
             navigate('/coordinator');
@@ -389,17 +394,17 @@ export const CoordReplacementPage: React.FC = () => {
             <Icon name="check_circle" size={32} filled />
           </div>
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            SOFIA IS HERE
+            {t('replacement.sofiaHere')}
           </h1>
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-            One replacement spot filled.
+            {t('replacement.oneSpotFilled')}
           </p>
           <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
             <Button size="md" variant="primary" onClick={() => setReplacementStatus('idle')}>
-              Find backup
+              {t('replacement.findBackup')}
             </Button>
             <Button size="md" variant="outline" onClick={() => navigate('/coordinator/team')}>
-              View team
+              {t('common.viewTeam')}
             </Button>
           </div>
         </main>
@@ -410,20 +415,20 @@ export const CoordReplacementPage: React.FC = () => {
   if (replacementStatus === 'accepted') {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Replacement request" onBack={() => setReplacementStatus('invited')} />
+        <TopBar title={t('replacement.reqTitle')} onBack={() => setReplacementStatus('invited')} />
         <main className="flex flex-1 flex-col px-5 pt-4 md:mx-auto md:max-w-[680px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-4">
           <div className="mb-5 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
             <Icon name="person_check" size={30} />
           </div>
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            SHIFT ACCEPTED
+            {t('replacement.shiftAccepted')}
           </h1>
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-            Sofia R. accepted the invitation.
+            {t('replacement.sofiaAccepted')}
           </p>
           <div className="mt-auto pt-8">
             <Button variant="primary" onClick={() => navigate('/coordinator/scan/replacement')}>
-              Check in Sofia
+              {t('replacement.checkInSofia')}
             </Button>
           </div>
         </main>
@@ -434,17 +439,17 @@ export const CoordReplacementPage: React.FC = () => {
   if (replacementStatus === 'invited') {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Replacement request" onBack={() => setReplacementStatus('idle')} />
+        <TopBar title={t('replacement.reqTitle')} onBack={() => setReplacementStatus('idle')} />
         <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            INVITES SENT
+            {t('replacement.invitesSent')}
           </h1>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-            Waiting for the first available volunteer.
+            {t('replacement.waitingFirst')}
           </p>
 
           <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-            INVITATIONS
+            {t('replacement.invitations')}
           </h2>
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             {INITIAL_CANDIDATES.slice(0, 3).map((c) => (
@@ -452,10 +457,10 @@ export const CoordReplacementPage: React.FC = () => {
                 <div>
                   <p className="text-[15px] font-bold text-[#102D24]">{c.shortName}</p>
                   <p className="text-[12px] font-medium text-[#52665D]">
-                    Logistics  ·  Until 12:00
+                    {translateShiftRole('Logistics')}  ·  12:00
                   </p>
                 </div>
-                <StatusBadge tone="pending">Pending</StatusBadge>
+                <StatusBadge tone="pending">{translateStatus('Pending')}</StatusBadge>
               </div>
             ))}
           </div>
@@ -465,13 +470,13 @@ export const CoordReplacementPage: React.FC = () => {
               variant="primary"
               onClick={() => {
                 setReplacementStatus('accepted');
-                showToast('Sofia R. accepted the shift!');
+                showToast(t('toast.sofiaAccepted'));
               }}
             >
-              Refresh status
+              {t('replacement.refreshStatus')}
             </Button>
             <Button variant="outline" onClick={() => navigate('/coordinator/team')}>
-              Back to team
+              {t('replacement.backToTeam')}
             </Button>
           </div>
         </main>
@@ -481,59 +486,62 @@ export const CoordReplacementPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Find replacement" onBack={() => navigate('/coordinator')} />
+      <TopBar title={t('common.findReplacement')} onBack={() => navigate('/coordinator')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-          FIND REPLACEMENT
+          {t('replacement.title')}
         </h1>
         <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-          Logistics  ·  Sat, 19 Dec  ·  08:00 – 12:00
+          {t('chat.metaLogistics')}  ·  08:00 – 12:00
         </p>
 
         <div className="mt-4 rounded-[18px] bg-[#E3F5CE] p-4">
-          <p className="text-[15px] font-bold text-[#102D24]">1 open spot</p>
+          <p className="text-[15px] font-bold text-[#102D24]">{t('replacement.openSpot')}</p>
           <p className="text-[13px] font-medium text-[#52665D]">
-            Cover the rest of the shift until 12:00.
+            {t('replacement.openSpotDesc')}
           </p>
         </div>
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          AVAILABLE NOW
+          {t('replacement.availableNow')}
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {INITIAL_CANDIDATES.slice(0, 3).map((c) => (
-            <div key={c.id} className="flex items-center justify-between py-4">
-              <div>
-                <p className="text-[15px] font-bold text-[#102D24]">{c.shortName}</p>
-                <p className="text-[12px] font-medium text-[#52665D]">{c.freeUntil}</p>
+          {INITIAL_CANDIDATES.slice(0, 3).map((rawC) => {
+            const c = localizeCandidate(rawC);
+            return (
+              <div key={c.id} className="flex items-center justify-between py-4">
+                <div>
+                  <p className="text-[15px] font-bold text-[#102D24]">{c.shortName}</p>
+                  <p className="text-[12px] font-medium text-[#52665D]">{c.freeUntil}</p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="lime"
+                  fullWidth={false}
+                  onClick={() => {
+                    setReplacementStatus('invited');
+                    showToast(t('toast.invited', { name: c.shortName }));
+                  }}
+                >
+                  {t('common.invite')}
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant="lime"
-                fullWidth={false}
-                onClick={() => {
-                  setReplacementStatus('invited');
-                  showToast(`Invited ${c.shortName}`);
-                }}
-              >
-                Invite
-              </Button>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="mt-auto pt-8">
           <p className="mb-3 text-center text-[12px] font-medium text-[#52665D]">
-            The first person to accept gets the spot.
+            {t('replacement.firstAccepts')}
           </p>
           <Button
             variant="primary"
             onClick={() => {
               setReplacementStatus('invited');
-              showToast('Invites sent to all 3 volunteers');
+              showToast(t('toast.invitesAll3'));
             }}
           >
-            Invite all 3
+            {t('replacement.inviteAll')}
           </Button>
         </div>
       </main>
@@ -552,6 +560,7 @@ export const ShiftHandoverPage: React.FC = () => {
     setHandoverInvited,
     showToast,
   } = useApp();
+  const { t, translateStatus } = useI18n();
 
   const [view, setView] = useState<'main' | 'extend' | 'extended' | 'incoming'>('main');
 
@@ -561,7 +570,7 @@ export const ShiftHandoverPage: React.FC = () => {
     return (
       <PageTransition className="flex flex-col pb-8">
         <TopBar
-          title="Handover complete"
+          title={t('handover.completeTitle')}
           onBack={() => {
             setHandoverComplete(false);
             navigate('/coordinator');
@@ -572,10 +581,10 @@ export const ShiftHandoverPage: React.FC = () => {
             <Icon name="check_circle" size={32} filled />
           </div>
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            TEAM READY
+            {t('handover.teamReadyHeading')}
           </h1>
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-            The next team took over at 12:00.
+            {t('handover.teamReadyDesc')}
           </p>
           <div className="mt-auto pt-8">
             <Button
@@ -585,7 +594,7 @@ export const ShiftHandoverPage: React.FC = () => {
                 navigate('/coordinator/scan');
               }}
             >
-              Scan check-out passes
+              {t('handover.scanCheckOut')}
             </Button>
           </div>
         </main>
@@ -596,13 +605,13 @@ export const ShiftHandoverPage: React.FC = () => {
   if (view === 'extend') {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Extend shift" onBack={() => setView('main')} />
+        <TopBar title={t('handover.extendTitle')} onBack={() => setView('main')} />
         <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            ASK TO STAY
+            {t('handover.askToStayHeading')}
           </h1>
           <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-            Logistics  ·  Shift ends at 12:00  →  New end time: 12:30
+            {t('handover.extendMeta')}
           </p>
           <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             {['Ana M.', 'Victor C.', 'Elena R.'].map((name) => (
@@ -610,10 +619,10 @@ export const ShiftHandoverPage: React.FC = () => {
                 <div>
                   <p className="text-[15px] font-bold text-[#102D24]">{name}</p>
                   <p className="text-[12px] font-medium text-[#52665D]">
-                    No overlapping shifts
+                    {t('handover.noOverlapping')}
                   </p>
                 </div>
-                <StatusBadge tone="confirmed">Available</StatusBadge>
+                <StatusBadge tone="confirmed">{translateStatus('Available')}</StatusBadge>
               </div>
             ))}
           </div>
@@ -623,10 +632,10 @@ export const ShiftHandoverPage: React.FC = () => {
               onClick={() => {
                 setHandoverExtended(true);
                 setView('extended');
-                showToast('Extension requests sent');
+                showToast(t('toast.extRequestsSent'));
               }}
             >
-              Send requests
+              {t('handover.sendRequests')}
             </Button>
           </div>
         </main>
@@ -637,27 +646,27 @@ export const ShiftHandoverPage: React.FC = () => {
   if (view === 'extended') {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Extension requests" onBack={() => setView('main')} />
+        <TopBar title={t('handover.extReqTitle')} onBack={() => setView('main')} />
         <main className="flex flex-1 flex-col px-5 pt-4 md:mx-auto md:max-w-[680px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-4">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            REQUESTS SENT
+            {t('handover.reqSentHeading')}
           </h1>
           <p className="mt-2 text-[15px] font-medium text-[#52665D]">
-            Waiting for confirmation from the team.
+            {t('handover.waitingConfirm')}
           </p>
           <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">New end time</p>
-              <p className="text-[15px] font-bold text-[#102D24]">12:30  ·  30 extra minutes</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('handover.newEndTime')}</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{t('handover.extra30')}</p>
             </div>
             <div className="py-3.5">
-              <p className="text-[12px] font-semibold text-[#52665D]">Requests</p>
-              <p className="text-[15px] font-bold text-[#102D24]">3 pending  ·  0 accepted</p>
+              <p className="text-[12px] font-semibold text-[#52665D]">{t('handover.requestsLabel')}</p>
+              <p className="text-[15px] font-bold text-[#102D24]">{t('handover.requestsVal')}</p>
             </div>
           </div>
           <div className="mt-auto pt-8">
             <Button variant="primary" onClick={() => setView('main')}>
-              Back to handover
+              {t('handover.backToHandover')}
             </Button>
           </div>
         </main>
@@ -668,13 +677,13 @@ export const ShiftHandoverPage: React.FC = () => {
   if (view === 'incoming') {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Incoming team" onBack={() => setView('main')} />
+        <TopBar title={t('handover.incomingTitle')} onBack={() => setView('main')} />
         <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            NEXT TEAM
+            {t('handover.nextTeamHeading')}
           </h1>
           <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-            Logistics  ·  12:00 – 16:00
+            12:00 – 16:00
           </p>
 
           <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
@@ -682,7 +691,7 @@ export const ShiftHandoverPage: React.FC = () => {
               <div key={p.name} className="flex items-center justify-between py-3">
                 <span className="text-[15px] font-bold text-[#102D24]">{p.name}</span>
                 <StatusBadge tone={p.status === 'Present' ? 'checked-in' : 'pending'}>
-                  {p.status}
+                  {translateStatus(p.status)}
                 </StatusBadge>
               </div>
             ))}
@@ -693,10 +702,10 @@ export const ShiftHandoverPage: React.FC = () => {
               variant="primary"
               onClick={() => {
                 setHandoverComplete(true);
-                showToast('Handover confirmed!');
+                showToast(t('toast.handoverConfirmed'));
               }}
             >
-              Confirm handover
+              {t('handover.confirmHandover')}
             </Button>
           </div>
         </main>
@@ -706,36 +715,36 @@ export const ShiftHandoverPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Shift handover" onBack={() => navigate('/coordinator')} />
+      <TopBar title={t('handover.pageTitle')} onBack={() => navigate('/coordinator')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <div className="flex items-baseline justify-between">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            HANDOVER
+            {t('handover.title')}
           </h1>
           <span className="text-[16px] font-bold text-[#00543B]">11:45</span>
         </div>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Logistics  ·  Sat, 19 Dec
+          {t('chat.metaLogistics')}
         </p>
 
         <div className="mt-5 flex flex-col gap-3">
           <div className="rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
             <p className="text-[11px] font-bold uppercase tracking-wide text-[#52665D]">
-              Current team · 08:00 – 12:00
+              {t('handover.currentTeam')}
             </p>
-            <p className="mt-1 text-[18px] font-bold text-[#102D24]">5 on site</p>
+            <p className="mt-1 text-[18px] font-bold text-[#102D24]">{t('handover.onSite5')}</p>
           </div>
           <div className="rounded-[20px] border border-[#DDE8DF] bg-[#E3F5CE] p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-bold uppercase tracking-wide text-[#00543B]">
-                Next team · 12:00 – 16:00
+                {t('handover.nextTeam')}
               </p>
               <StatusBadge tone={incomingPresent >= 6 ? 'checked-in' : 'error'}>
-                {incomingPresent >= 6 ? 'Ready' : '1 below min'}
+                {incomingPresent >= 6 ? t('handover.ready') : t('handover.belowMin1')}
               </StatusBadge>
             </div>
             <p className="mt-1 text-[18px] font-bold text-[#102D24]">
-              {incomingPresent} of 7 here
+              {t('handover.of7Here', { n: incomingPresent })}
             </p>
           </div>
         </div>
@@ -747,10 +756,10 @@ export const ShiftHandoverPage: React.FC = () => {
         >
           <div>
             <p className="text-[15px] font-bold text-[#102D24]">
-              Ask the current team to stay
+              {t('handover.askToStayTitle')}
             </p>
             <p className="text-[12px] font-medium text-[#52665D]">
-              Extra time requires their consent.
+              {t('handover.askToStayDesc')}
             </p>
           </div>
           <Icon name="chevron_right" size={20} className="text-[#102D24]" />
@@ -764,9 +773,9 @@ export const ShiftHandoverPage: React.FC = () => {
               className="md:bg-[#F3F8F0] md:text-[#52665D] md:border md:border-[#DDE8DF]"
               onClick={() => navigate('/coordinator/scan/incoming')}
             >
-              <span>Scan next crew</span>
+              <span>{t('handover.scanNextCrew')}</span>
               <span className="hidden md:inline-flex rounded-full bg-[#DDE8DF] px-2 py-0.5 text-[10px] font-bold text-[#52665D]">
-                Mobile
+                {t('common.mobile')}
               </span>
             </Button>
             <Button
@@ -774,14 +783,14 @@ export const ShiftHandoverPage: React.FC = () => {
               variant="outline"
               onClick={() => {
                 setHandoverInvited(true);
-                showToast('Backup invites sent');
+                showToast(t('toast.backupSent'));
               }}
             >
-              {handoverInvited ? 'Backup sent ✓' : 'Find backup'}
+              {handoverInvited ? t('handover.backupSent') : t('replacement.findBackup')}
             </Button>
           </div>
           <Button variant="secondary" onClick={() => setView('incoming')}>
-            View incoming team
+            {t('handover.viewIncoming')}
           </Button>
         </div>
       </main>
@@ -792,8 +801,49 @@ export const ShiftHandoverPage: React.FC = () => {
 export const CoordinatorProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { profiles, exportMyData, deleteMyAccount } = useApp();
+  const { t, localizeEvent, translateUserRole, translateStatus } = useI18n();
   const profile = profiles.coordinator;
   const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const ev1 = localizeEvent({
+    id: 'valea-morilor',
+    title: 'Valea Morilor cleanup',
+    dateShort: 'Sat, 19 Dec',
+    timeRange: '08:00 – 12:00',
+    duration: '4 h',
+    city: 'Chișinău',
+    meetingPoint: '',
+    street: '',
+    landmark: '',
+    role: 'Logistics',
+    taskDescription: '',
+    image: '',
+    registered: 0,
+    min: 0,
+    max: 0,
+    published: true,
+    mapPin: { x: 0, y: 0, icon: '', color: '' },
+  });
+
+  const ev2 = localizeEvent({
+    id: 'food-drive',
+    title: 'Community food drive',
+    dateShort: 'Sun, 20 Dec',
+    timeRange: '12:00 – 16:00',
+    duration: '4 h',
+    city: 'Chișinău',
+    meetingPoint: '',
+    street: '',
+    landmark: '',
+    role: 'Distribution',
+    taskDescription: '',
+    image: '',
+    registered: 0,
+    min: 0,
+    max: 0,
+    published: true,
+    mapPin: { x: 0, y: 0, icon: '', color: '' },
+  });
 
   return (
     <PageTransition className="pb-32 md:pb-12">
@@ -802,6 +852,7 @@ export const CoordinatorProfilePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/coordinator/settings')}
+            aria-label={t('common.settings')}
             className="flex h-[40px] w-[40px] items-center justify-center rounded-full border border-[#102D24] text-[#102D24] cursor-pointer"
           >
             <Icon name="settings" size={20} />
@@ -812,31 +863,33 @@ export const CoordinatorProfilePage: React.FC = () => {
       <main className="px-5 md:mx-auto md:max-w-[860px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="font-display text-[36px] leading-none text-[#102D24]">PROFILE</h1>
+            <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+              {t('profile.title')}
+            </h1>
             <Button
               size="sm"
               variant="lime"
               fullWidth={false}
               onClick={() => navigate('/coordinator/profile/edit')}
             >
-              Edit profile
+              {t('common.editProfile')}
             </Button>
           </div>
           <div className="mt-4 flex items-center gap-4">
-            <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#102D24] text-[19px] font-bold text-white">
+            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[19px] font-bold text-white">
               {getInitials(profile.name)}
             </div>
-            <div>
-              <p className="text-[21px] font-bold text-[#102D24]">{profile.name}</p>
-              <p className="text-[14px] font-medium text-[#52665D]">
-                Coordinator  ·  {profile.organization ?? 'Relay Chișinău'}
+            <div className="min-w-0">
+              <p className="truncate text-[21px] font-bold text-[#102D24]">{profile.name}</p>
+              <p className="truncate text-[14px] font-medium text-[#52665D]">
+                {translateUserRole('coordinator')}  ·  {profile.organization || 'Relay Chișinău'}
               </p>
-              <p className="text-[12px] font-medium text-[#52665D]">{profile.email}</p>
+              <p className="truncate text-[12px] font-medium text-[#52665D]">{profile.email}</p>
             </div>
           </div>
 
           <h2 className="font-display mb-2 mt-7 text-[17px] leading-none text-[#52665D]">
-            ASSIGNED SHIFTS
+            {t('coord.assignedShifts')}
           </h2>
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             <button
@@ -845,12 +898,12 @@ export const CoordinatorProfilePage: React.FC = () => {
               className="flex items-center justify-between py-4 text-left cursor-pointer"
             >
               <div>
-                <p className="text-[15px] font-bold text-[#102D24]">Valea Morilor cleanup</p>
+                <p className="text-[15px] font-bold text-[#102D24]">{ev1.title}</p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  Sat, 19 Dec  ·  08:00 – 12:00
+                  {ev1.dateShort}  ·  {ev1.timeRange}
                 </p>
               </div>
-              <StatusBadge tone="checked-in">Live</StatusBadge>
+              <StatusBadge tone="checked-in">{translateStatus('Live')}</StatusBadge>
             </button>
             <button
               type="button"
@@ -858,12 +911,12 @@ export const CoordinatorProfilePage: React.FC = () => {
               className="flex items-center justify-between py-4 text-left cursor-pointer"
             >
               <div>
-                <p className="text-[15px] font-bold text-[#102D24]">Community food drive</p>
+                <p className="text-[15px] font-bold text-[#102D24]">{ev2.title}</p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  Sun, 20 Dec  ·  12:00 – 16:00
+                  {ev2.dateShort}  ·  {ev2.timeRange}
                 </p>
               </div>
-              <StatusBadge tone="confirmed">Next</StatusBadge>
+              <StatusBadge tone="confirmed">{translateStatus('Next')}</StatusBadge>
             </button>
           </div>
 
@@ -874,9 +927,9 @@ export const CoordinatorProfilePage: React.FC = () => {
               className="flex items-center justify-between py-4 text-left cursor-pointer"
             >
               <div>
-                <p className="text-[15px] font-bold text-[#102D24]">Edit profile</p>
+                <p className="text-[15px] font-bold text-[#102D24]">{t('common.editProfile')}</p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  Name, email, phone and organization
+                  {t('common.editProfileDesc')}
                 </p>
               </div>
               <Icon name="chevron_right" size={20} className="text-[#102D24]" />
@@ -887,27 +940,30 @@ export const CoordinatorProfilePage: React.FC = () => {
               className="flex items-center justify-between py-4 text-left cursor-pointer"
             >
               <div>
-                <p className="text-[15px] font-bold text-[#102D24]">Settings</p>
+                <p className="text-[15px] font-bold text-[#102D24]">{t('common.settings')}</p>
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  In-app, push & email notifications
+                  {t('common.deliveryChannels')}
                 </p>
               </div>
               <Icon name="chevron_right" size={20} className="text-[#102D24]" />
             </button>
           </div>
 
+          {/* Language Switcher Card */}
+          <LanguageSwitcher variant="card" layoutId="lang-coord-profile" className="mt-6" />
+
           {/* Privacy & Data */}
-          <div className="mt-6 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-5">
+          <div className="mt-4 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-5">
             <h2 className="font-display text-[18px] leading-none text-[#102D24]">
-              PRIVACY & DATA
+              {t('common.privacyTitle')}
             </h2>
             <p className="mt-1.5 text-[13px] font-medium text-[#52665D]">
-              Export a JSON copy of your profile & shifts, or permanently delete your account.
+              {t('common.privacyDescCoord')}
             </p>
             <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Button size="sm" variant="outline" onClick={() => exportMyData('coordinator')}>
                 <Icon name="download" size={16} className="mr-1.5" />
-                Export my data
+                {t('common.exportMyData')}
               </Button>
               <button
                 type="button"
@@ -915,14 +971,14 @@ export const CoordinatorProfilePage: React.FC = () => {
                 className="flex h-[42px] items-center justify-center gap-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-[13px] font-bold text-[#B42318] cursor-pointer"
               >
                 <Icon name="delete_forever" size={17} />
-                Delete account
+                {t('common.deleteAccount')}
               </button>
             </div>
           </div>
 
           <div className="mt-7 md:hidden">
             <Button variant="outline" onClick={() => navigate('/login')}>
-              Sign out
+              {t('common.signOut')}
             </Button>
           </div>
         </div>
@@ -931,10 +987,10 @@ export const CoordinatorProfilePage: React.FC = () => {
       <BottomSheet
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        title="DELETE ACCOUNT?"
+        title={t('common.deleteAccTitle')}
       >
         <p className="text-[14px] font-medium text-[#52665D]">
-          This removes your coordinator profile and preferences from Relay. You will be signed out immediately.
+          {t('common.deleteAccBodyCoord')}
         </p>
         <div className="mt-5 flex flex-col gap-2.5">
           <button
@@ -946,10 +1002,10 @@ export const CoordinatorProfilePage: React.FC = () => {
             }}
             className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
           >
-            Confirm & delete account
+            {t('common.confirmDeleteAcc')}
           </button>
           <Button variant="outline" size="md" onClick={() => setDeleteOpen(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </BottomSheet>
@@ -959,30 +1015,35 @@ export const CoordinatorProfilePage: React.FC = () => {
 
 export const AssignedShiftPage: React.FC = () => {
   const navigate = useNavigate();
+  const { events } = useApp();
+  const { t, localizeEvent } = useI18n();
+  const rawEv = events.find((e) => e.id === 'food-drive') ?? events[0];
+  const ev = localizeEvent(rawEv);
+
   return (
     <PageTransition className="pb-28">
-      <TopBar title="Assigned shift" onBack={() => navigate('/coordinator/profile')} />
+      <TopBar title={t('coord.assignedShiftTitle')} onBack={() => navigate('/coordinator/profile')} />
       <main className="px-5 md:mx-auto md:max-w-[760px] md:px-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
           <div className="h-[132px] w-full overflow-hidden rounded-[22px] md:h-[220px]">
             <img
               src="/images/food-drive.png"
-              alt="Community food drive"
+              alt={ev.title}
               className="h-full w-full object-cover"
             />
           </div>
           <h1 className="font-display mt-4 text-[30px] leading-none text-[#102D24]">
-            COMMUNITY FOOD DRIVE
+            {ev.title.toUpperCase()}
           </h1>
           <p className="mt-1.5 text-[15px] font-semibold text-[#102D24]">
-            Sun, 20 Dec  ·  12:00 – 16:00
+            {ev.dateShort}  ·  {ev.timeRange}
           </p>
           <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-            Central entrance · Bd. Ștefan cel Mare
+            {ev.meetingPoint}
           </p>
           <div className="mt-7">
             <Button variant="primary" onClick={() => navigate('/coordinator')}>
-              Back to current shift
+              {t('coord.backToCurrent')}
             </Button>
           </div>
         </div>
@@ -1000,6 +1061,7 @@ export const CoordinatorSettingsPage: React.FC = () => {
     updateNotificationChannels,
     showToast,
   } = useApp();
+  const { t, translatePrefKey, translateUserRole } = useI18n();
 
   const ch = notificationChannels.coordinator;
 
@@ -1009,68 +1071,71 @@ export const CoordinatorSettingsPage: React.FC = () => {
       return;
     }
     if (!isPushSupported()) {
-      showToast('Browser push is not supported here');
+      showToast(t('common.pushUnsupported'));
       return;
     }
     const perm = await requestPushPermission();
     if (perm === 'granted') {
       updateNotificationChannels('coordinator', { push: true });
-      showToast('Browser push notifications enabled');
+      showToast(t('common.pushEnabled'));
     } else {
       updateNotificationChannels('coordinator', { push: false });
-      showToast('Push permission declined');
+      showToast(t('common.pushDenied'));
     }
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Settings" onBack={() => navigate('/coordinator/profile')} />
+      <TopBar title={t('common.settings')} onBack={() => navigate('/coordinator/profile')} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          NOTIFICATIONS
+          {t('common.notifications').toUpperCase()}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          Coordinator  ·  Delivery channels & shift alerts
+          {translateUserRole('coordinator')}  ·  {t('common.deliveryChannels')}
         </p>
 
+        {/* Language Switcher Card */}
+        <LanguageSwitcher variant="card" layoutId="lang-coord-settings" className="mt-6" />
+
         <h2 className="font-display mt-6 text-[17px] leading-none text-[#52665D]">
-          DELIVERY CHANNELS
+          {t('common.deliveryChannels')}
         </h2>
         <div className="mt-2 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <div className="flex items-center justify-between py-3.5">
             <div>
-              <p className="text-[15px] font-semibold text-[#102D24]">In-app inbox</p>
-              <p className="text-[12px] text-[#52665D]">Instant alerts inside Relay</p>
+              <p className="text-[15px] font-semibold text-[#102D24]">{t('common.inAppInbox')}</p>
+              <p className="text-[12px] text-[#52665D]">{t('common.inAppInboxDesc')}</p>
             </div>
             <Toggle
               checked={ch.inApp}
               onChange={(val) => updateNotificationChannels('coordinator', { inApp: val })}
-              label="In-app inbox"
+              label={t('common.inAppInbox')}
             />
           </div>
           <div className="flex items-center justify-between py-3.5">
             <div>
-              <p className="text-[15px] font-semibold text-[#102D24]">Browser push</p>
-              <p className="text-[12px] text-[#52665D]">OS push notifications via browser API</p>
+              <p className="text-[15px] font-semibold text-[#102D24]">{t('common.browserPush')}</p>
+              <p className="text-[12px] text-[#52665D]">{t('common.browserPushCoordDesc')}</p>
             </div>
-            <Toggle checked={ch.push} onChange={handleTogglePush} label="Browser push" />
+            <Toggle checked={ch.push} onChange={handleTogglePush} label={t('common.browserPush')} />
           </div>
           <div className="py-3.5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[15px] font-semibold text-[#102D24]">Email alerts</p>
-                <p className="text-[12px] text-[#52665D]">Handover & replacement emails</p>
+                <p className="text-[15px] font-semibold text-[#102D24]">{t('common.emailAlerts')}</p>
+                <p className="text-[12px] text-[#52665D]">{t('common.emailAlertsDesc')}</p>
               </div>
               <Toggle
                 checked={ch.email}
                 onChange={(val) => updateNotificationChannels('coordinator', { email: val })}
-                label="Email alerts"
+                label={t('common.emailAlerts')}
               />
             </div>
             {ch.email && (
               <div className="mt-3">
                 <Input
-                  label="Email address"
+                  label={t('common.email')}
                   type="email"
                   value={ch.emailAddress}
                   onChange={(e) =>
@@ -1083,16 +1148,18 @@ export const CoordinatorSettingsPage: React.FC = () => {
         </div>
 
         <h2 className="font-display mt-6 text-[17px] leading-none text-[#52665D]">
-          ALERT TYPES
+          {t('common.alertTypes')}
         </h2>
         <div className="mt-2 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {Object.entries(coordNotifPrefs).map(([label, enabled]) => (
             <div key={label} className="flex items-center justify-between py-4">
-              <span className="text-[15px] font-semibold text-[#102D24]">{label}</span>
+              <span className="text-[15px] font-semibold text-[#102D24]">
+                {translatePrefKey(label)}
+              </span>
               <Toggle
                 checked={enabled}
                 onChange={(val) => setCoordNotifPref(label, val)}
-                label={label}
+                label={translatePrefKey(label)}
               />
             </div>
           ))}
@@ -1102,11 +1169,11 @@ export const CoordinatorSettingsPage: React.FC = () => {
           <Button
             variant="primary"
             onClick={() => {
-              showToast('Preferences saved');
+              showToast(t('common.prefsSaved'));
               navigate('/coordinator/profile');
             }}
           >
-            Save preferences
+            {t('common.savePrefs')}
           </Button>
         </div>
       </main>

@@ -8,15 +8,17 @@ import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useIsDesktop } from '../../hooks/useIsDesktop';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const VolunteerHomePage: React.FC = () => {
   const navigate = useNavigate();
   const isDesktop = useIsDesktop(1024);
   const { events, profiles, notifications } = useApp();
+  const { t, localizeEvent } = useI18n();
   const [onlyWithFriends, setOnlyWithFriends] = useState(false);
   const [selectedPin, setSelectedPin] = useState<string | undefined>();
 
-  const publishedEvents = events.filter((e) => e.published);
+  const publishedEvents = events.filter((e) => e.published).map(localizeEvent);
   const visibleEvents = onlyWithFriends
     ? publishedEvents.filter((e) => e.withFriends)
     : publishedEvents;
@@ -32,19 +34,19 @@ export const VolunteerHomePage: React.FC = () => {
               type="button"
               whileTap={{ scale: 0.94 }}
               onClick={() => setOnlyWithFriends((p) => !p)}
-              className={`h-[38px] rounded-full px-4 text-[13px] font-bold tracking-[-0.02em] transition-colors cursor-pointer ${
+              className={`h-[38px] rounded-full px-3.5 text-[12px] font-bold tracking-[-0.02em] transition-colors cursor-pointer sm:px-4 sm:text-[13px] ${
                 onlyWithFriends
                   ? 'bg-[#00543B] text-white'
                   : 'bg-[#E3F5CE] text-[#102D24]'
               }`}
             >
-              With friends
+              {t('vol.withFriends')}
             </motion.button>
             <motion.button
               type="button"
               whileTap={{ scale: 0.92 }}
               onClick={() => navigate('/volunteer/notifications')}
-              aria-label="Inbox"
+              aria-label={t('nav.inbox')}
               className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer"
             >
               <Icon name="notifications" size={21} />
@@ -61,10 +63,10 @@ export const VolunteerHomePage: React.FC = () => {
         <div className="mb-6 hidden md:flex md:items-center md:justify-between">
           <div>
             <h1 className="font-display text-[40px] leading-none text-[#102D24]">
-              ALL EVENTS
+              {t('vol.allEvents')}
             </h1>
             <p className="mt-1.5 text-[14px] font-medium text-[#52665D]">
-              Discover volunteer shifts nearby in Chișinău
+              {t('vol.discoverSubtitle')}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -78,17 +80,17 @@ export const VolunteerHomePage: React.FC = () => {
                   : 'bg-[#E3F5CE] text-[#102D24] hover:bg-[#d5efb8]'
               }`}
             >
-              With friends
+              {t('vol.withFriends')}
             </motion.button>
             <motion.button
               type="button"
               whileTap={{ scale: 0.92 }}
               onClick={() => navigate('/volunteer/notifications')}
-              aria-label="Inbox"
+              aria-label={t('nav.inbox')}
               className="relative inline-flex h-[42px] items-center gap-2 rounded-full border border-[#102D24] bg-white px-4 text-[13px] font-bold text-[#102D24] hover:bg-[#F3F8F0] transition-colors cursor-pointer"
             >
               <Icon name="notifications" size={19} />
-              <span>Inbox{unreadCount > 0 ? ` · ${unreadCount}` : ''}</span>
+              <span>{t('nav.inbox')}{unreadCount > 0 ? ` · ${unreadCount}` : ''}</span>
               {unreadCount > 0 && <span className="h-[8px] w-[8px] rounded-full bg-[#00543B]" />}
             </motion.button>
           </div>
@@ -122,18 +124,16 @@ export const VolunteerHomePage: React.FC = () => {
 
           {/* Events Panel */}
           <div className="lg:col-span-5 lg:rounded-[28px] lg:border lg:border-[#DDE8DF] lg:bg-white lg:p-6">
-            {/* Section heading */}
-            <div className="mb-3 mt-5 flex items-baseline justify-between md:mt-0">
+            <div className="mb-3 mt-5 flex items-baseline justify-between gap-2 md:mt-0">
               <h2 className="font-display text-[34px] leading-none text-[#102D24] md:text-[26px]">
-                <span className="md:hidden">ALL EVENTS</span>
-                <span className="hidden md:inline">NEARBY SHIFTS</span>
+                <span className="md:hidden">{t('vol.allEvents')}</span>
+                <span className="hidden md:inline">{t('vol.nearbyShifts')}</span>
               </h2>
-              <span className="text-[14px] font-semibold text-[#52665D]">
-                {visibleEvents.length} nearby
+              <span className="shrink-0 text-[14px] font-semibold text-[#52665D]">
+                {t('vol.nearbyCount', { n: visibleEvents.length })}
               </span>
             </div>
 
-            {/* Events List */}
             <div className="flex flex-col divide-y divide-[#DDE8DF]">
               {visibleEvents.map((ev, idx) => (
                 <motion.button
@@ -159,9 +159,9 @@ export const VolunteerHomePage: React.FC = () => {
                       {ev.dateShort}  ·  {ev.timeRange}
                     </p>
                     <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[13px] font-semibold text-[#102D24]">
-                          {ev.registered} of {ev.max} volunteers
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-semibold text-[#102D24]">
+                          {t('vol.ofMaxVolunteers', { reg: ev.registered, max: ev.max })}
                         </p>
                         <CapacityBar
                           current={ev.registered}
@@ -171,13 +171,15 @@ export const VolunteerHomePage: React.FC = () => {
                       </div>
                       {ev.ageRestriction && (
                         <span
-                          className={`inline-flex h-[32px] items-center justify-center rounded-full px-3 text-[11px] font-bold ${
+                          className={`inline-flex h-[30px] shrink-0 items-center justify-center rounded-full px-2.5 text-[11px] font-bold ${
                             ev.ageRestriction === '18+' && volAge < 18
                               ? 'bg-[#FEF2F2] text-[#B91C1C]'
                               : 'bg-[#E3F5CE] text-[#102D24]'
                           }`}
                         >
-                          {ev.ageRestriction === '18+' && volAge < 18 ? '18+ · Restricted' : ev.ageRestriction}
+                          {ev.ageRestriction === '18+' && volAge < 18
+                            ? t('vol.restricted18')
+                            : ev.ageRestriction}
                         </span>
                       )}
                     </div>

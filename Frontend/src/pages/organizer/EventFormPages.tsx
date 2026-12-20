@@ -7,6 +7,7 @@ import { ChisinauMap } from '../../components/ui/ChisinauMap';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { readAndCompressImage } from '../../utils/notifications';
 
 const PRESET_PHOTOS = [
@@ -39,18 +40,18 @@ export const EventFormPage: React.FC = () => {
     setActiveEventId,
     showToast,
   } = useApp();
+  const { t } = useI18n();
 
   const isEdit = Boolean(id);
   const existing = isEdit ? events.find((e) => e.id === id) : undefined;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
-  // Hydrate draft form when switching into edit mode
   useEffect(() => {
     if (isEdit && existing && draftEventForm.editingId !== existing.id) {
       const [startTime = '08:00', endTime = '12:00'] = existing.timeRange
         .split('–')
-        .map((t) => t.trim());
+        .map((val) => val.trim());
       setDraftEventForm({
         editingId: existing.id,
         title: existing.title,
@@ -81,9 +82,9 @@ export const EventFormPage: React.FC = () => {
     try {
       const dataUrl = await readAndCompressImage(file, 960);
       setDraftEventForm({ photo: dataUrl });
-      showToast('Cover photo uploaded');
+      showToast(t('toast.coverUploaded'));
     } catch {
-      showToast('Could not read image file');
+      showToast(t('toast.coverReadError'));
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -93,7 +94,7 @@ export const EventFormPage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftEventForm.title.trim()) {
-      showToast('Please enter an event name');
+      showToast(t('toast.enterEventName'));
       return;
     }
 
@@ -118,7 +119,7 @@ export const EventFormPage: React.FC = () => {
       });
       setActiveEventId(existing.id);
       resetDraftEventForm();
-      showToast('Event updated!');
+      showToast(t('toast.eventUpdated'));
       navigate(`/organizer/event/${existing.id}`);
       return;
     }
@@ -145,19 +146,19 @@ export const EventFormPage: React.FC = () => {
       published: draftEventForm.published,
     });
     resetDraftEventForm();
-    showToast(draftEventForm.published ? 'Event created & published!' : 'Event saved as draft');
+    showToast(draftEventForm.published ? t('toast.eventCreatedPublished') : t('toast.eventSavedDraft'));
     navigate(`/organizer/event/${newId}`);
   };
 
   if (isEdit && !existing) {
     return (
       <PageTransition className="pb-10">
-        <TopBar title="Edit event" onBack={() => navigate('/organizer')} />
+        <TopBar title={t('org.editEventTitle')} onBack={() => navigate('/organizer')} />
         <main className="px-5 md:mx-auto md:max-w-[600px]">
           <div className="rounded-[24px] border border-[#DDE8DF] bg-[#F3F8F0] p-6 text-center">
-            <p className="font-display text-[26px] text-[#102D24]">EVENT NOT FOUND</p>
+            <p className="font-display text-[26px] text-[#102D24]">{t('org.eventNotFound')}</p>
             <Button variant="primary" size="md" className="mt-4" onClick={() => navigate('/organizer')}>
-              Back to events
+              {t('org.backToEvents')}
             </Button>
           </div>
         </main>
@@ -168,7 +169,7 @@ export const EventFormPage: React.FC = () => {
   return (
     <PageTransition className="pb-10">
       <TopBar
-        title={isEdit ? 'Edit event' : 'Create event'}
+        title={isEdit ? t('org.editEventTitle') : t('org.createEventTitle')}
         onBack={() => navigate(isEdit && existing ? `/organizer/event/${existing.id}` : '/organizer')}
       />
 
@@ -176,15 +177,14 @@ export const EventFormPage: React.FC = () => {
         onSubmit={handleSubmit}
         className="flex flex-col gap-4 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8"
       >
-        {/* Cover image + real file upload + presets */}
         <div>
           <span className="mb-1.5 block text-[13px] font-semibold text-[#102D24]">
-            Cover photo
+            {t('org.coverPhoto')}
           </span>
           <div className="relative h-[160px] w-full overflow-hidden rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0]">
             <img
               src={draftEventForm.photo}
-              alt="Event cover"
+              alt={t('org.coverPhoto')}
               className="h-full w-full object-cover"
             />
             <input
@@ -201,12 +201,12 @@ export const EventFormPage: React.FC = () => {
                 className="inline-flex h-[36px] items-center gap-1.5 rounded-full bg-[#00543B] px-3.5 text-[12px] font-bold text-white shadow-sm cursor-pointer"
               >
                 <Icon name="upload" size={16} />
-                {uploading ? 'Uploading…' : 'Upload photo'}
+                {uploading ? t('org.uploading') : t('org.uploadPhoto')}
               </button>
             </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold text-[#52665D]">Presets:</span>
+            <span className="text-[11px] font-semibold text-[#52665D]">{t('org.presets')}</span>
             {PRESET_PHOTOS.map((p) => (
               <button
                 key={p.url}
@@ -225,15 +225,15 @@ export const EventFormPage: React.FC = () => {
         </div>
 
         <Input
-          label="Event name"
-          placeholder="e.g., Valea Morilor cleanup"
+          label={t('org.eventName')}
+          placeholder={t('org.eventNamePh')}
           value={draftEventForm.title}
           onChange={(e) => setDraftEventForm({ title: e.target.value })}
           required
         />
         <Input
-          label="Description"
-          placeholder="Describe what volunteers will do"
+          label={t('org.description')}
+          placeholder={t('org.descriptionPh')}
           value={draftEventForm.desc}
           onChange={(e) => setDraftEventForm({ desc: e.target.value })}
           required
@@ -241,12 +241,12 @@ export const EventFormPage: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Starts"
+            label={t('org.starts')}
             value={draftEventForm.starts}
             onChange={(e) => setDraftEventForm({ starts: e.target.value })}
           />
           <Input
-            label="Ends"
+            label={t('org.ends')}
             value={draftEventForm.ends}
             onChange={(e) => setDraftEventForm({ ends: e.target.value })}
           />
@@ -254,13 +254,13 @@ export const EventFormPage: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Start time"
+            label={t('org.startTime')}
             type="time"
             value={draftEventForm.startTime}
             onChange={(e) => setDraftEventForm({ startTime: e.target.value })}
           />
           <Input
-            label="End time"
+            label={t('org.endTime')}
             type="time"
             value={draftEventForm.endTime}
             onChange={(e) => setDraftEventForm({ endTime: e.target.value })}
@@ -278,10 +278,10 @@ export const EventFormPage: React.FC = () => {
           }
           className="flex flex-col gap-1 text-left cursor-pointer"
         >
-          <span className="text-[13px] font-semibold text-[#102D24]">Location</span>
+          <span className="text-[13px] font-semibold text-[#102D24]">{t('common.location')}</span>
           <div className="flex h-[52px] items-center justify-between rounded-[16px] border border-[#CDDCCF] bg-white px-4">
             <div>
-              <p className="text-[14px] font-semibold text-[#102D24]">Chișinău</p>
+              <p className="text-[14px] font-semibold text-[#102D24]">{t('common.chisinau')}</p>
               <p className="text-[11px] font-medium text-[#52665D]">
                 {draftLocation.landmark} · {draftLocation.street}
               </p>
@@ -290,13 +290,13 @@ export const EventFormPage: React.FC = () => {
           </div>
         </button>
 
-        <div className="flex items-center justify-between rounded-[16px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-[16px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-3">
           <div>
-            <p className="text-[13px] font-semibold text-[#102D24]">Age requirement</p>
+            <p className="text-[13px] font-semibold text-[#102D24]">{t('org.ageReq')}</p>
             <p className="text-[12px] font-medium text-[#52665D]">
               {draftEventForm.ageReq === '18+'
-                ? '18+ only — blocks underage signups & auto-assign'
-                : 'All ages welcome'}
+                ? t('org.ageReq18Desc')
+                : t('org.ageReqAllDesc')}
             </p>
           </div>
           <Button
@@ -310,40 +310,44 @@ export const EventFormPage: React.FC = () => {
               })
             }
           >
-            {draftEventForm.ageReq}
+            {draftEventForm.ageReq === '18+' ? '18+' : t('org.allAges')}
           </Button>
         </div>
 
-        <div className="flex items-center justify-between rounded-[16px] border border-[#DDE8DF] bg-[#E3F5CE]/55 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-[16px] border border-[#DDE8DF] bg-[#E3F5CE]/55 px-4 py-3">
           <div>
-            <p className="text-[13px] font-semibold text-[#102D24]">Publish event</p>
+            <p className="text-[13px] font-semibold text-[#102D24]">{t('org.publishEvent')}</p>
             <p className="text-[12px] font-medium text-[#52665D]">
               {draftEventForm.published
-                ? 'Visible to volunteers — they can view & join'
-                : 'Draft only — hidden from volunteers'}
+                ? t('org.publishOnDesc')
+                : t('org.publishOffDesc')}
             </p>
           </div>
           <Toggle
             checked={draftEventForm.published}
             onChange={(val) => setDraftEventForm({ published: val })}
-            label="Publish event"
+            label={t('org.publishEvent')}
           />
         </div>
 
         <Button type="submit" variant="primary" className="mt-3">
-          {isEdit ? 'Save changes' : draftEventForm.published ? 'Create & publish' : 'Save draft event'}
+          {isEdit
+            ? t('common.saveChanges')
+            : draftEventForm.published
+            ? t('org.createPublishBtn')
+            : t('org.saveDraftBtn')}
         </Button>
       </form>
     </PageTransition>
   );
 };
 
-// Backwards-compatible alias for existing imports
 export const CreateEventPage = EventFormPage;
 
 export const MeetingPointPage: React.FC = () => {
   const navigate = useNavigate();
   const { draftLocation, setDraftLocation, showToast } = useApp();
+  const { t } = useI18n();
   const [street, setStreet] = useState(draftLocation.street);
   const [landmark, setLandmark] = useState(draftLocation.landmark);
   const [pin, setPin] = useState({ x: draftLocation.x, y: draftLocation.y });
@@ -353,20 +357,20 @@ export const MeetingPointPage: React.FC = () => {
 
   const handleSave = () => {
     setDraftLocation({ street, landmark, x: pin.x, y: pin.y });
-    showToast('Meeting point updated');
+    showToast(t('toast.meetingPointUpdated'));
     navigate(returnTo);
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Meeting point" onBack={() => navigate(returnTo)} />
+      <TopBar title={t('org.meetingPointTitle')} onBack={() => navigate(returnTo)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[780px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-          SET LOCATION
+          {t('org.setLocation')}
         </h1>
         <p className="mt-1.5 text-[14px] font-medium text-[#52665D]">
-          Chișinău meeting point
+          {t('org.chisinauMeeting')}
         </p>
 
         <div className="mt-4">
@@ -378,18 +382,18 @@ export const MeetingPointPage: React.FC = () => {
             onMovePin={setPin}
           />
           <p className="mt-2 text-center text-[12px] font-semibold text-[#00543B]">
-            Tap the map to move the pin to the meeting point.
+            {t('org.mapPinHint')}
           </p>
         </div>
 
         <div className="mt-5 flex flex-col gap-3.5">
-          <Input label="Street" value={street} onChange={(e) => setStreet(e.target.value)} />
-          <Input label="Landmark" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
+          <Input label={t('org.street')} value={street} onChange={(e) => setStreet(e.target.value)} />
+          <Input label={t('org.landmark')} value={landmark} onChange={(e) => setLandmark(e.target.value)} />
         </div>
 
         <div className="mt-auto pt-8">
           <Button variant="primary" onClick={handleSave}>
-            Use this location
+            {t('org.useThisLocation')}
           </Button>
         </div>
       </main>

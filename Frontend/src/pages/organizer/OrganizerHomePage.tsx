@@ -7,12 +7,15 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const OrganizerHomePage: React.FC = () => {
   const navigate = useNavigate();
   const { events, shifts, setActiveEventId, resetDraftEventForm } = useApp();
-  const primary = events[0];
-  const secondary = events.slice(1);
+  const { t, localizeEvent, translateUserRole } = useI18n();
+  const primaryRaw = events[0];
+  const primary = primaryRaw ? localizeEvent(primaryRaw) : undefined;
+  const secondary = events.slice(1).map(localizeEvent);
 
   const getEventStats = (eventId: string) => {
     const evShifts = shifts.filter((s) => s.eventId === eventId);
@@ -41,7 +44,7 @@ export const OrganizerHomePage: React.FC = () => {
       <BrandHeader
         right={
           <span className="text-[14px] font-bold tracking-[-0.02em] text-[#102D24]">
-            Organizer
+            {translateUserRole('organizer')}
           </span>
         }
       />
@@ -50,10 +53,12 @@ export const OrganizerHomePage: React.FC = () => {
         <div className="mb-4 flex items-center justify-between gap-4 md:mb-6">
           <div className="flex flex-wrap items-baseline gap-3">
             <h1 className="font-display text-[34px] leading-none text-[#102D24] md:text-[40px]">
-              MY EVENTS
+              {t('org.myEvents')}
             </h1>
             <span className="text-[14px] font-bold tracking-[-0.02em] text-[#52665D]">
-              {events.length} total{draftCount > 0 ? ` · ${draftCount} draft` : ''}
+              {draftCount > 0
+                ? t('org.totalDraft', { total: events.length, draft: draftCount })
+                : t('org.totalOnly', { total: events.length })}
             </span>
           </div>
           <Button
@@ -63,25 +68,24 @@ export const OrganizerHomePage: React.FC = () => {
             className="hidden md:inline-flex"
             onClick={startCreate}
           >
-            +  Create event
+            {t('org.createEventBtn')}
           </Button>
         </div>
 
         {!primary ? (
           <div className="rounded-[28px] border border-[#DDE8DF] bg-[#F3F8F0] p-8 text-center">
-            <p className="font-display text-[26px] text-[#102D24]">NO EVENTS YET</p>
+            <p className="font-display text-[26px] text-[#102D24]">{t('org.noEventsTitle')}</p>
             <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-              Create your first event to start scheduling shifts and volunteers.
+              {t('org.noEventsDesc')}
             </p>
             <div className="mt-5 inline-block">
               <Button variant="primary" size="md" fullWidth={false} onClick={startCreate}>
-                +  Create event
+                {t('org.createEventBtn')}
               </Button>
             </div>
           </div>
         ) : (
           <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
-            {/* Hero event card */}
             <motion.button
               type="button"
               whileTap={{ scale: 0.985 }}
@@ -96,7 +100,7 @@ export const OrganizerHomePage: React.FC = () => {
                 />
                 <div className="absolute left-3 top-3 flex gap-2">
                   <StatusBadge tone={primary.published ? 'confirmed' : 'pending'}>
-                    {primary.published ? 'Published' : 'Draft'}
+                    {primary.published ? t('common.published') : t('common.draft')}
                   </StatusBadge>
                   {primary.ageRestriction && (
                     <StatusBadge tone="restricted">{primary.ageRestriction}</StatusBadge>
@@ -112,9 +116,12 @@ export const OrganizerHomePage: React.FC = () => {
               <p className="mt-1 text-[15px] font-medium text-[#52665D]">
                 {primary.dateShort}  ·  {primary.timeRange}  ·  {primary.city}
               </p>
-              <div className="mt-3 flex items-center justify-between">
+              <div className="mt-3 flex items-center justify-between gap-2">
                 <span className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
-                  {primaryStats?.covered ?? 0} of {primaryStats?.totalShifts ?? 0} shifts covered
+                  {t('org.shiftsCovered', {
+                    covered: primaryStats?.covered ?? 0,
+                    total: primaryStats?.totalShifts ?? 0,
+                  })}
                 </span>
                 <span
                   className={`text-[14px] font-bold tracking-[-0.02em] ${
@@ -122,22 +129,21 @@ export const OrganizerHomePage: React.FC = () => {
                   }`}
                 >
                   {(primaryStats?.needed ?? 0) > 0
-                    ? `${primaryStats?.needed} more needed`
-                    : 'All minimums met'}
+                    ? t('common.moreNeeded', { n: primaryStats?.needed ?? 0 })
+                    : t('org.allMinsMet')}
                 </span>
               </div>
             </motion.button>
 
             <div className="my-5 h-px w-full bg-[#DDE8DF] lg:hidden" />
 
-            {/* Secondary Events */}
             <div className="flex flex-col gap-4 lg:col-span-5 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
               <h3 className="hidden lg:block font-display text-[22px] leading-none text-[#102D24] mb-1">
-                ALL OTHER EVENTS
+                {t('org.allOtherEvents')}
               </h3>
               {secondary.length === 0 ? (
                 <p className="text-[13px] font-medium text-[#52665D]">
-                  No other events yet.
+                  {t('org.noOtherEvents')}
                 </p>
               ) : (
                 secondary.map((ev) => {
@@ -158,25 +164,23 @@ export const OrganizerHomePage: React.FC = () => {
                         />
                         {!ev.published && (
                           <span className="absolute bottom-1 left-1 rounded-full bg-[#102D24]/85 px-2 py-0.5 text-[10px] font-bold text-white">
-                            Draft
+                            {t('common.draft')}
                           </span>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-[17px] font-bold tracking-[-0.02em] text-[#102D24]">
-                            {ev.title}
-                          </p>
-                        </div>
+                        <p className="truncate text-[17px] font-bold tracking-[-0.02em] text-[#102D24]">
+                          {ev.title}
+                        </p>
                         <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">
                           {ev.dateShort}  ·  {ev.timeRange}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <span className="text-[13px] font-bold tracking-[-0.02em] text-[#00543B]">
-                            {st.covered} of {st.totalShifts} shifts covered
+                            {t('org.shiftsCovered', { covered: st.covered, total: st.totalShifts })}
                           </span>
                           <StatusBadge tone={ev.published ? 'confirmed' : 'pending'}>
-                            {ev.published ? 'Live' : 'Draft'}
+                            {ev.published ? t('common.live') : t('common.draft')}
                           </StatusBadge>
                           {ev.ageRestriction && (
                             <StatusBadge tone="restricted">{ev.ageRestriction}</StatusBadge>
@@ -193,7 +197,7 @@ export const OrganizerHomePage: React.FC = () => {
 
         <div className="mt-10 md:hidden">
           <Button variant="primary" onClick={startCreate}>
-            +  Create event
+            {t('org.createEventBtn')}
           </Button>
         </div>
       </main>

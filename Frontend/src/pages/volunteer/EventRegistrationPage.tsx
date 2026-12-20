@@ -5,54 +5,57 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const EventRegistrationPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { events, profiles, canJoinEvent, registerForEvent, showToast } = useApp();
-  const ev = events.find((e) => e.id === id);
+  const { t, localizeEvent } = useI18n();
+  const rawEv = events.find((e) => e.id === id);
 
-  if (!ev || !ev.published) {
+  if (!rawEv || !rawEv.published) {
     return (
       <PageTransition className="flex flex-col pb-8">
-        <TopBar title="Registration" onBack={() => navigate('/volunteer')} />
+        <TopBar title={t('vol.registration')} onBack={() => navigate('/volunteer')} />
         <main className="mx-auto flex max-w-[520px] flex-col items-center px-5 py-16 text-center">
           <h1 className="font-display text-[32px] leading-none text-[#102D24]">
-            EVENT UNAVAILABLE
+            {t('vol.eventUnavailable')}
           </h1>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-            You cannot register for an unpublished event.
+            {t('vol.cannotRegUnpublished')}
           </p>
           <Button variant="primary" className="mt-6" fullWidth={false} onClick={() => navigate('/volunteer')}>
-            Back to events
+            {t('vol.backToEvents')}
           </Button>
         </main>
       </PageTransition>
     );
   }
 
-  const check = canJoinEvent(ev);
+  const ev = localizeEvent(rawEv);
+  const check = canJoinEvent(rawEv);
 
   const handleConfirm = () => {
-    const res = registerForEvent(ev.id);
+    const res = registerForEvent(rawEv.id);
     if (!res.ok) {
-      showToast(res.reason ?? 'Could not register');
+      showToast(res.reason ?? t('toast.couldNotRegister'));
       return;
     }
-    showToast('Shift registered! Your QR pass is ready.');
+    showToast(t('toast.shiftRegistered'));
     navigate('/volunteer/my-events');
   };
 
   const rows = [
-    { label: 'Date and time', value: `${ev.dateShort}   ·   ${ev.timeRange}` },
-    { label: 'Your role', value: ev.role },
-    { label: 'Meeting point', value: ev.meetingPoint },
-    { label: 'Registering as', value: `${profiles.volunteer.name} (Age ${profiles.volunteer.age})` },
+    { label: t('vol.dateAndTime'), value: `${ev.dateShort}   ·   ${ev.timeRange}` },
+    { label: t('vol.yourRole'), value: ev.role },
+    { label: t('vol.meetingPoint'), value: ev.meetingPoint },
+    { label: t('vol.registeringAs'), value: `${profiles.volunteer.name} (${t('common.ageShort', { age: profiles.volunteer.age })})` },
   ];
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Registration" />
+      <TopBar title={t('vol.registration')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[680px] md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
         <div className="mt-1 h-[128px] w-full overflow-hidden rounded-[24px]">
@@ -82,14 +85,14 @@ export const EventRegistrationPage: React.FC = () => {
           <div className="mt-5 flex items-center gap-3 rounded-[18px] bg-[#E3F5CE] px-4 py-3.5 text-[#102D24]">
             <Icon name="qr_code_2" size={24} className="shrink-0 text-[#00543B]" />
             <p className="text-[13px] font-semibold leading-snug">
-              Your QR pass will appear in My Events.
+              {t('vol.qrAppearHint')}
             </p>
           </div>
         )}
 
         <div className="mt-auto pt-8">
           <Button variant="primary" disabled={!check.ok} onClick={handleConfirm}>
-            Confirm registration
+            {t('vol.confirmRegistration')}
           </Button>
         </div>
       </main>

@@ -7,6 +7,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { useApp } from '../../store/AppContext';
+import { useI18n } from '../../i18n/I18nContext';
 
 export const EventDashboardPage: React.FC = () => {
   const { id } = useParams();
@@ -23,26 +24,28 @@ export const EventDashboardPage: React.FC = () => {
     deleteEvent,
     showToast,
   } = useApp();
+  const { t, localizeEvent } = useI18n();
 
   const [deleteSheet, setDeleteSheet] = useState(false);
 
-  const event = events.find((e) => e.id === id) ?? events.find((e) => e.id === activeEventId) ?? events[0];
+  const rawEvent = events.find((e) => e.id === id) ?? events.find((e) => e.id === activeEventId) ?? events[0];
+  const event = rawEvent ? localizeEvent(rawEvent) : undefined;
 
   useEffect(() => {
-    if (event && event.id !== activeEventId) {
-      setActiveEventId(event.id);
+    if (rawEvent && rawEvent.id !== activeEventId) {
+      setActiveEventId(rawEvent.id);
     }
-  }, [event?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rawEvent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!event) {
+  if (!event || !rawEvent) {
     return (
       <PageTransition className="pb-12">
-        <TopBar title="Event dashboard" onBack={() => navigate('/organizer')} />
+        <TopBar title={t('org.dashboardTitle')} onBack={() => navigate('/organizer')} />
         <main className="px-5 md:mx-auto md:max-w-[640px]">
           <div className="rounded-[24px] border border-[#DDE8DF] bg-[#F3F8F0] p-8 text-center">
-            <p className="font-display text-[26px] text-[#102D24]">EVENT NOT FOUND</p>
+            <p className="font-display text-[26px] text-[#102D24]">{t('org.eventNotFound')}</p>
             <Button variant="primary" size="md" className="mt-4" onClick={() => navigate('/organizer')}>
-              Back to events
+              {t('org.backToEvents')}
             </Button>
           </div>
         </main>
@@ -59,23 +62,24 @@ export const EventDashboardPage: React.FC = () => {
   const rows = [
     {
       icon: 'schedule',
-      label: 'Shifts',
-      meta: shortShifts > 0 ? `${shortShifts} short` : `${eventShifts.length} ok`,
+      label: t('nav.shifts'),
+      meta: shortShifts > 0 ? t('org.shortMeta', { n: shortShifts }) : t('org.okMeta', { n: eventShifts.length }),
       to: '/organizer/shifts',
     },
-    { icon: 'groups', label: 'Volunteers', meta: `${totalRegistered}`, to: '/organizer/volunteers' },
+    { icon: 'groups', label: t('nav.volunteers'), meta: `${totalRegistered}`, to: '/organizer/volunteers' },
     {
       icon: 'badge',
-      label: 'Coordinators',
+      label: t('nav.coordinators'),
       meta: `${coordinators.filter((c) => c.assigned).length}`,
       to: '/organizer/coordinators',
     },
-    { icon: 'fact_check', label: 'Attendance & hours', meta: 'Live', to: '/organizer/attendance' },
-    { icon: 'public', label: 'Public schedule', meta: event.published ? 'Live' : 'Hidden', to: '/organizer/schedule' },
+    { icon: 'fact_check', label: t('nav.attendanceHours'), meta: t('common.live'), to: '/organizer/attendance' },
+    { icon: 'public', label: t('nav.publicSchedule'), meta: event.published ? t('common.live') : t('common.hidden'), to: '/organizer/schedule' },
   ];
 
   const handleDelete = () => {
     deleteEvent(event.id);
+    showToast(t('toast.eventDeleted'));
     setDeleteSheet(false);
     navigate('/organizer');
   };
@@ -83,7 +87,7 @@ export const EventDashboardPage: React.FC = () => {
   return (
     <PageTransition className="pb-32 md:pb-12">
       <TopBar
-        title="Event dashboard"
+        title={t('org.dashboardTitle')}
         onBack={() => navigate('/organizer')}
         right={
           <Button
@@ -93,11 +97,11 @@ export const EventDashboardPage: React.FC = () => {
             className="hidden md:inline-flex"
             onClick={() => {
               setSchedulePublished(true);
-              showToast('Schedule published!');
+              showToast(t('toast.schedulePublished'));
               navigate('/organizer/schedule/published');
             }}
           >
-            Publish schedule
+            {t('org.publishSchedule')}
           </Button>
         }
       />
@@ -112,7 +116,7 @@ export const EventDashboardPage: React.FC = () => {
             />
             <div className="absolute left-3 top-3 flex gap-2">
               <StatusBadge tone={event.published ? 'confirmed' : 'pending'}>
-                {event.published ? 'Published' : 'Draft (hidden)'}
+                {event.published ? t('common.published') : t('org.draftHiddenBadge')}
               </StatusBadge>
               {event.ageRestriction && (
                 <StatusBadge tone="restricted">{event.ageRestriction}</StatusBadge>
@@ -137,15 +141,18 @@ export const EventDashboardPage: React.FC = () => {
                 onClick={() => navigate(`/organizer/event/${event.id}/edit`)}
               >
                 <Icon name="edit" size={16} className="mr-1" />
-                Edit
+                {t('common.edit')}
               </Button>
               <Button
                 variant={event.published ? 'secondary' : 'lime'}
                 size="sm"
                 fullWidth={false}
-                onClick={() => toggleEventPublished(event.id)}
+                onClick={() => {
+                  toggleEventPublished(event.id);
+                  showToast(event.published ? t('toast.eventNowDraft') : t('toast.eventNowPublished'));
+                }}
               >
-                {event.published ? 'Unpublish' : 'Publish event'}
+                {event.published ? t('org.unpublish') : t('org.publishEvent')}
               </Button>
               <button
                 type="button"
@@ -153,7 +160,7 @@ export const EventDashboardPage: React.FC = () => {
                 className="inline-flex h-[38px] items-center gap-1 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-3.5 text-[13px] font-bold text-[#B42318] cursor-pointer"
               >
                 <Icon name="delete" size={16} />
-                Delete
+                {t('common.delete')}
               </button>
             </div>
           </div>
@@ -162,38 +169,36 @@ export const EventDashboardPage: React.FC = () => {
             <div className="mt-3 flex items-center gap-2.5 rounded-[16px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-2.5">
               <Icon name="visibility_off" size={18} className="shrink-0 text-[#52665D]" />
               <p className="text-[12px] font-medium text-[#52665D]">
-                This event is a <strong>draft</strong>. Volunteers cannot see or join it until you publish it.
+                {t('org.draftBanner')}
               </p>
             </div>
           )}
 
-          {/* Key Stats */}
           <div className="mt-4 grid grid-cols-3 gap-3 border-t border-b border-[#DDE8DF] py-3 md:mt-5 md:gap-4 md:border-none md:py-0">
             <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
               <p className="font-display text-[30px] leading-none text-[#102D24]">
                 {totalRegistered}
               </p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Registered</p>
+              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('org.registeredStat')}</p>
             </div>
             <div className="md:rounded-[20px] md:bg-[#E3F5CE] md:p-4">
               <p className="font-display text-[30px] leading-none text-[#00543B]">
                 {checkedInCount}
               </p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Checked in</p>
+              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('org.checkedInStat')}</p>
             </div>
             <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
               <p className="font-display text-[30px] leading-none text-[#102D24]">
                 {unfilledSpots}
               </p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">Unfilled spots</p>
+              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{t('org.unfilledSpots')}</p>
             </div>
           </div>
 
-          {/* Navigation rows */}
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-b border-[#DDE8DF] md:mt-6 md:grid md:grid-cols-2 md:gap-3 md:divide-y-0 md:border-b-0">
             {rows.map((r) => (
               <motion.button
-                key={r.label}
+                key={r.to}
                 type="button"
                 whileTap={{ scale: 0.985 }}
                 onClick={() => navigate(r.to)}
@@ -216,11 +221,11 @@ export const EventDashboardPage: React.FC = () => {
               variant="primary"
               onClick={() => {
                 setSchedulePublished(true);
-                showToast('Schedule published!');
+                showToast(t('toast.schedulePublished'));
                 navigate('/organizer/schedule/published');
               }}
             >
-              Publish schedule
+              {t('org.publishSchedule')}
             </Button>
           </div>
         </div>
@@ -229,10 +234,10 @@ export const EventDashboardPage: React.FC = () => {
       <BottomSheet
         open={deleteSheet}
         onClose={() => setDeleteSheet(false)}
-        title="DELETE EVENT?"
+        title={t('org.deleteEventTitle')}
       >
         <p className="text-[14px] font-medium text-[#52665D]">
-          Delete <strong>{event.title}</strong>? All {eventShifts.length} shifts and volunteer registrations for this event will be permanently removed.
+          {t('org.deleteEventDesc', { title: event.title, n: eventShifts.length })}
         </p>
         <div className="mt-5 flex flex-col gap-2.5">
           <button
@@ -240,10 +245,10 @@ export const EventDashboardPage: React.FC = () => {
             onClick={handleDelete}
             className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
           >
-            Yes, delete event
+            {t('org.confirmDeleteEvent')}
           </button>
           <Button variant="outline" size="md" onClick={() => setDeleteSheet(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         </div>
       </BottomSheet>
@@ -254,6 +259,7 @@ export const EventDashboardPage: React.FC = () => {
 export const CoordinatorsPage: React.FC = () => {
   const navigate = useNavigate();
   const { coordinators, toggleCoordinatorAssigned, activeEventId, showToast } = useApp();
+  const { t, localizeCoordinatorAssignment } = useI18n();
   const [query, setQuery] = React.useState('');
 
   const assigned = coordinators.filter((c) => c.assigned);
@@ -263,29 +269,28 @@ export const CoordinatorsPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Coordinators" onBack={() => navigate(`/organizer/event/${activeEventId}`)} />
+      <TopBar title={t('nav.coordinators')} onBack={() => navigate(`/organizer/event/${activeEventId}`)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8 md:py-2">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            COORDINATORS
+            {t('org.coordinatorsTitle')}
           </h1>
           <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-            Assign team leads to shifts
+            {t('org.coordinatorsDesc')}
           </p>
 
           <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-            ASSIGNED
+            {t('org.assignedSection')}
           </h2>
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             {assigned.map((c) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between py-4"
-              >
+              <div key={c.id} className="flex items-center justify-between py-4">
                 <div>
                   <p className="text-[16px] font-bold text-[#102D24]">{c.name}</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">{c.assignment}</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">
+                    {localizeCoordinatorAssignment(c.assignment)}
+                  </p>
                 </div>
                 <Button
                   size="sm"
@@ -293,22 +298,22 @@ export const CoordinatorsPage: React.FC = () => {
                   fullWidth={false}
                   onClick={() => {
                     toggleCoordinatorAssigned(c.id);
-                    showToast(`${c.name} unassigned`);
+                    showToast(t('toast.coordUnassigned', { name: c.name }));
                   }}
                 >
-                  Remove
+                  {t('common.remove')}
                 </Button>
               </div>
             ))}
           </div>
 
           <h2 className="font-display mb-2.5 mt-7 text-[17px] leading-none text-[#52665D]">
-            AVAILABLE
+            {t('org.availableSection')}
           </h2>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search approved coordinators"
+            placeholder={t('org.searchCoordsPh')}
             className="mb-3 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
           />
           <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
@@ -316,7 +321,9 @@ export const CoordinatorsPage: React.FC = () => {
               <div key={c.id} className="flex items-center justify-between py-4">
                 <div>
                   <p className="text-[16px] font-bold text-[#102D24]">{c.name}</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">{c.assignment}</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">
+                    {localizeCoordinatorAssignment(c.assignment)}
+                  </p>
                 </div>
                 <Button
                   size="sm"
@@ -324,10 +331,10 @@ export const CoordinatorsPage: React.FC = () => {
                   fullWidth={false}
                   onClick={() => {
                     toggleCoordinatorAssigned(c.id);
-                    showToast(`${c.name} assigned`);
+                    showToast(t('toast.coordAssigned', { name: c.name }));
                   }}
                 >
-                  Assign
+                  {t('common.assign')}
                 </Button>
               </div>
             ))}
@@ -335,7 +342,7 @@ export const CoordinatorsPage: React.FC = () => {
 
           <div className="mt-auto pt-8">
             <Button variant="primary" onClick={() => navigate('/organizer/shifts')}>
-              Manage shifts
+              {t('org.manageShifts')}
             </Button>
           </div>
         </div>
