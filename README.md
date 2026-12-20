@@ -87,7 +87,7 @@ Both the frontend and the API run on Vercel. People sign in with Supabase Auth. 
 | Organizer | Events, volunteers with contact details, exports |
 | Admin | The same as an organizer, plus organizer approvals |
 
-Phone, email and age are encrypted in the database. Admins sign in with a second step from an authenticator app. Imports need confirmation that the people on the list agreed to share their details. Everyone can download or delete their own data.
+Names, contacts, age, availability, messages, notifications and access requests are encrypted in the database. The key stays in Supabase Vault. Admins sign in with a second step from an authenticator app. Imports need confirmation that the people on the list agreed to share their details. Everyone can download or delete their own data.
 
 ## Project layout
 

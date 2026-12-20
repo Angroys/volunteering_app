@@ -927,7 +927,7 @@ def test_own_notice_cannot_be_turned_into_an_invite(world, user):
     _db("insert into public.notifications(volunteer_id, kind, title) values (%s, 'cancelled', 'x')", (fid,))
     claims = _claims("Fox", "volunteer")
     for change in (f"kind = 'invite', shift_id = '{s}'", "muted = false", "title = 'y'"):
-        with psycopg.connect(DB) as c, pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with psycopg.connect(DB) as c, pytest.raises((psycopg.errors.InsufficientPrivilege, psycopg.errors.FeatureNotSupported)):
             _as(c, claims, f"update public.notifications set {change} where volunteer_id = %s returning id", (fid,))
     with psycopg.connect(DB) as c:
         assert len(_as(c, claims, "update public.notifications set read_at = now() where volunteer_id = %s returning id", (fid,))) == 1
@@ -952,7 +952,7 @@ def test_corrected_address_kills_the_old_link(world, user):
         sheet = [("files", ("v.csv", f"Nume Prenume,Email,Telefon\nCorect Ana,{mail}-{TAG}@example.com,069444555\n".encode(), "text/csv"))]
         return api.post("/organizer/import", headers=org, files=sheet, data=form).json()["invited"]
     link = lambda token: _db("""update public.account_invites set token_hash = encode(extensions.digest(%s, 'sha256'), 'hex'), sent_at = now()
-        where volunteer_id = (select id from public.volunteers where dedupe_key = 'phone:+37369444555')""", (token,))  # noqa: E731
+        where volunteer_id = (select id from public.volunteers where dedupe_key = app_blind('phone:+37369444555'))""", (token,))  # noqa: E731
     assert imp("typo") == 1
     link("old-link")
     assert imp("typo") == 0 and api.get("/public/invites/old-link").status_code == 200  # same address, link stays
@@ -1131,3 +1131,33 @@ def test_file_over_the_limit(world):
     r = api.post("/organizer/import/preview", headers=world["org"],
                  files=[("files", ("v.csv", b"a" * (20 * 1024 * 1024 + 1), "text/csv"))])
     assert r.status_code == 413 and r.json()["detail"] == "each file must be 20 MB or smaller"
+
+
+def test_personal_data_is_stored_encrypted(world, user):
+    """Nothing readable in the tables or the audit log, and the tables keep their rules."""
+    org, day = world["org"], str((world["now"] + timedelta(days=58)).date())
+    ev = api.post("/organizer/events", headers=org, json={"name": f"Seal {TAG}", "starts_on": day, "ends_on": day}).json()
+    sheet = [("files", ("v.csv", f"Nume Prenume,Email,Telefon,Disponibilitate\nZyxwvut Qqara,zyxwvut-{TAG}@example.com,069444777,sambata 10:00-12:00\n".encode(), "text/csv"))]
+    for _ in range(2):  # the second time finds the same person again
+        assert api.post("/organizer/import", headers=org, files=sheet, data={"event_id": ev["id"], "consent": "true"}).status_code == 200
+    seen = [v for v in api.get("/organizer/volunteers", headers=org).json()["volunteers"] if "Zyxwvut" in f"{v['first_name']} {v['last_name']}"]
+    assert len(seen) == 1 and seen[0]["phone_e164"] == "+37369444777" and seen[0]["availability_raw"]
+    h, me = user("Sealyn")
+    vid = me["self"]["id"]
+    _db("insert into public.messages(sender_id, recipient_id, body) values (%s, %s, 'zyxwvut secret')", (vid, world["coord_id"]))
+    _db("insert into public.notifications(volunteer_id, kind, title, body) values (%s, 'cancelled', 'zyxwvut title', 'zyxwvut body')", (vid,))
+    _db("""insert into public.access_requests(user_id, role, full_name, email, organization)
+           select auth_user_id, 'coordinator', 'zyxwvut', 'zyxwvut@example.com', 'zyxwvut' from public.volunteers where id = %s""", (vid,))
+    with psycopg.connect(DB) as c:
+        for t in ("sealed.volunteers", "sealed.messages", "sealed.notifications", "sealed.access_requests", "public.audit_log"):
+            for word in ("zyxwvut", "69444777", "Sealyn"):
+                assert c.execute(f"select count(*) from {t} t where t::text ilike %s", (f"%{word}%",)).fetchone()[0] == 0, (t, word)
+        assert c.execute("select email from public.access_requests where full_name = 'zyxwvut'").fetchone() == ("zyxwvut@example.com",)
+    claims = _claims("Sealyn", "volunteer")
+    with psycopg.connect(DB) as c:
+        for t in ("public.volunteers", "sealed.volunteers"):
+            assert [r[0] for r in _as(c, claims, f"select id::text from {t}", ())] == [vid]
+        assert _as(c, claims, "update public.volunteers set first_name = 'x' where id = %s returning id", (vid,)) == []
+    for role_sql in ("select app_blind('a')", "select app_pii_key()"):
+        with psycopg.connect(DB) as c, pytest.raises(psycopg.errors.InsufficientPrivilege):
+            _as(c, claims, role_sql, ())

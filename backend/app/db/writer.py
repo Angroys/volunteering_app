@@ -80,35 +80,34 @@ def write_adapter_result(
 
 def _upsert_volunteers(cur, result: AdapterResult, *, purpose: str, retention: datetime) -> int:
     sql = """
-    insert into public.volunteers(
-      dedupe_key, first_name, last_name,
-      phone_e164_enc, phone_raw,
+    insert into sealed.volunteers(
+      dedupe_key, first_name_enc, last_name_enc,
+      phone_e164_enc, phone_raw_enc,
       email_enc, age_enc,
-      availability, availability_raw,
+      availability_enc, availability_raw_enc,
       source_files,
       consent_given_at, purpose, retention_until
     ) values (
-      %(dedupe_key)s, %(first_name)s, %(last_name)s,
-      app_pii_encrypt(%(phone_e164)s), %(phone_raw)s,
+      %(dedupe_key)s, app_seal(%(first_name)s), app_seal(%(last_name)s),
+      app_pii_encrypt(%(phone_e164)s), app_seal(%(phone_raw)s),
       app_pii_encrypt(%(email)s), app_pii_encrypt(%(age)s),
-      %(availability)s, %(availability_raw)s,
+      app_seal(nullif(%(availability)s, '[]'::jsonb)::text), app_seal(%(availability_raw)s),
       %(source_files)s,
       now(), %(purpose)s, %(retention)s
     )
     on conflict (dedupe_key) do update set
-      first_name = coalesce(excluded.first_name, public.volunteers.first_name),
-      last_name  = coalesce(excluded.last_name,  public.volunteers.last_name),
-      phone_e164_enc = coalesce(excluded.phone_e164_enc, public.volunteers.phone_e164_enc),
-      phone_raw = coalesce(excluded.phone_raw, public.volunteers.phone_raw),
-      email_enc = coalesce(excluded.email_enc, public.volunteers.email_enc),
-      age_enc   = coalesce(excluded.age_enc,   public.volunteers.age_enc),
-      -- an unreadable cell must not wipe times an organizer fixed by hand
-      availability = case when excluded.availability = '[]'::jsonb
-                          then public.volunteers.availability else excluded.availability end,
-      availability_raw = coalesce(excluded.availability_raw, public.volunteers.availability_raw),
-      source_files = (select array_agg(distinct x) from unnest(public.volunteers.source_files || excluded.source_files) x),
+      first_name_enc = coalesce(excluded.first_name_enc, sealed.volunteers.first_name_enc),
+      last_name_enc  = coalesce(excluded.last_name_enc,  sealed.volunteers.last_name_enc),
+      phone_e164_enc = coalesce(excluded.phone_e164_enc, sealed.volunteers.phone_e164_enc),
+      phone_raw_enc = coalesce(excluded.phone_raw_enc, sealed.volunteers.phone_raw_enc),
+      email_enc = coalesce(excluded.email_enc, sealed.volunteers.email_enc),
+      age_enc   = coalesce(excluded.age_enc,   sealed.volunteers.age_enc),
+      -- empty availability is null here, so an unreadable cell doesn't wipe times an organizer fixed by hand
+      availability_enc = coalesce(excluded.availability_enc, sealed.volunteers.availability_enc),
+      availability_raw_enc = coalesce(excluded.availability_raw_enc, sealed.volunteers.availability_raw_enc),
+      source_files = (select array_agg(distinct x) from unnest(sealed.volunteers.source_files || excluded.source_files) x),
       purpose = excluded.purpose,
-      retention_until = greatest(public.volunteers.retention_until, excluded.retention_until)
+      retention_until = greatest(sealed.volunteers.retention_until, excluded.retention_until)
     """
     n = 0
     for v in result.volunteers:
@@ -173,7 +172,7 @@ def _upsert_assignments(cur, result: AdapterResult) -> int:
     insert into public.assignments(shift_id, volunteer_id)
     select s.id, v.id
       from public.shifts s
-      join public.volunteers v on v.dedupe_key = %(volunteer_key)s
+      join sealed.volunteers v on v.dedupe_key = app_blind(%(volunteer_key)s)
      where s.dedupe_key = %(shift_key)s
        and (s.max_headcount is null or s.max_headcount >
             (select count(*) from public.assignments a where a.shift_id = s.id and a.split_with is null))
