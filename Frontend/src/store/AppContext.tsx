@@ -265,8 +265,8 @@ function buildView(d: Data, activeEventId: string | null, coordinatorEventId: st
   }));
 
   // Coordinator: the shift running now, else the next one, else the last one.
-  // An admin can look at a whole event this way. The server still decides what they may do.
-  const coordinatorEvent = me.role === 'admin' ? events.find((e) => e.id === coordinatorEventId) ?? null : null;
+  // Organizers and admins can look at a whole event this way. The server still decides what they may do.
+  const coordinatorEvent = me.role === 'admin' || me.role === 'organizer' ? events.find((e) => e.id === coordinatorEventId) ?? null : null;
   const ownLed = shifts.filter((s) => s.coordinatorId === me.id).sort(byStart);
   const myLed = coordinatorEvent ? [...coordinatorEvent.shifts].sort(byStart) : ownLed;
   const currentShift = myLed.find((s) => !s.ended) ?? myLed[myLed.length - 1] ?? null;
@@ -570,7 +570,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // lang: dates and placeholders in the view are translated text
   const view = useMemo(() => (data ? buildView(data, activeEventId, coordinatorEventId) : EMPTY), [data, activeEventId, coordinatorEventId, lang]);
   useEffect(() => {
-    if (data && coordinatorEventId && !view.coordinatorEvent) setCoordinatorEvent(null); // deleted, or not an admin
+    if (data && coordinatorEventId && !view.coordinatorEvent) setCoordinatorEvent(null); // deleted, or not an organizer
   }, [data, view, coordinatorEventId, setCoordinatorEvent]);
   const team = useCallback((shiftId: string) => view.roster.filter((r) => r.shiftId === shiftId), [view]);
 

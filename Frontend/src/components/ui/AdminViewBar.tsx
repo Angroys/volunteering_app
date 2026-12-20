@@ -19,7 +19,11 @@ const Pick: React.FC<React.SelectHTMLAttributes<HTMLSelectElement> & { label: st
   </label>
 );
 
-/** Which event the coordinator pages are about. Only admins get to choose. */
+/** Admins see it everywhere outside /admin, organizers once they leave their own pages. */
+export const showsViewBar = (mine: UserRole, shown: UserRole): shown is ViewRole =>
+  shown !== 'admin' && (mine === 'admin' || (mine === 'organizer' && shown !== 'organizer'));
+
+/** Which event the coordinator pages are about. Organizers and admins get to choose. */
 const CoordinatorEventPick: React.FC = () => {
   const navigate = useNavigate();
   const { events, ownLed, coordinatorEvent, setCoordinatorEvent } = useApp();
@@ -35,11 +39,11 @@ const CoordinatorEventPick: React.FC = () => {
   );
 };
 
-/** For admins outside /admin: whose pages these are, and a way to the others. */
+/** Whose pages these are, and a way to the others. */
 export const AdminViewBar: React.FC<{ role: ViewRole; sidebar?: boolean }> = ({ role, sidebar = false }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { coordinatorEvent, setCoordinatorEvent } = useApp();
+  const { me, coordinatorEvent, setCoordinatorEvent } = useApp();
 
   // Going between the organizer and coordinator pages keeps the event on screen.
   const open = (next: ViewRole) => {
@@ -56,7 +60,7 @@ export const AdminViewBar: React.FC<{ role: ViewRole; sidebar?: boolean }> = ({ 
         ? 'mb-4 flex flex-col gap-2.5 rounded-[18px] bg-[#E3F5CE] p-3'
         : 'admin-strip sticky top-0 z-40 flex items-end gap-2 bg-[#E3F5CE] px-5 pb-2 md:hidden'}
     >
-      {!sidebar && (
+      {!sidebar && me.role === 'admin' && (
         <button type="button" onClick={() => navigate('/admin')}
           className="flex h-[34px] shrink-0 items-center gap-1 rounded-full bg-[#00543B] pl-2 pr-3 text-[13px] font-bold text-white cursor-pointer">
           <Icon name="arrow_back" size={17} /> {tr('Admin')}

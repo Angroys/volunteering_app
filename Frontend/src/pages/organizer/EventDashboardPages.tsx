@@ -135,7 +135,7 @@ export const EventDashboardPage: React.FC = () => {
             <Button size="sm" variant="danger" className="leading-tight" onClick={() => setDeleting(true)}>{tr('Delete event')}</Button>
           </div>
 
-          {me.role === 'admin' && (
+          {(me.role === 'admin' || me.role === 'organizer') && (
             <Button size="sm" variant="outline" className="mt-2.5" onClick={() => { setCoordinatorEvent(ev.id); navigate('/coordinator'); }}>
               {tr('Switch to coordinator')}
             </Button>

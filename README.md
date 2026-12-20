@@ -146,7 +146,7 @@ npm install
 npm run dev
 ```
 
-The frontend is at [http://localhost:5173](http://localhost:5173). In development it proxies `/api` to [http://localhost:8089](http://localhost:8089).
+In development the frontend runs on port 5173 and passes `/api` on to the API on port 8089.
 
 To preview an import without writing to the database:
 

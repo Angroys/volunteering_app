@@ -18,12 +18,18 @@ const SWITCH: Record<UserRole, string> = {
 const SwitchView: React.FC = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { me } = useApp();
+  const { me, activeEvent, coordinatorEvent, ownLed, setCoordinatorEvent } = useApp();
   if (me.role === 'volunteer') return null;
+  const views: UserRole[] = ['volunteer', 'coordinator', 'organizer', 'admin'];
+  const open = (r: UserRole) => {
+    // Someone who runs no shift sees the event they were working on.
+    if (r === 'coordinator' && !coordinatorEvent && !ownLed.length && activeEvent) setCoordinatorEvent(activeEvent.id);
+    navigate(HOME[r]);
+  };
   return (
     <>
-      {(['volunteer', me.role] as const).filter((r) => !pathname.startsWith(`/${r}/`)).map((r) => (
-        <Button key={r} variant="outline" onClick={() => navigate(HOME[r])}>{tr(SWITCH[r])}</Button>
+      {views.slice(0, views.indexOf(me.role) + 1).filter((r) => !pathname.startsWith(`/${r}/`)).map((r) => (
+        <Button key={r} variant="outline" onClick={() => open(r)}>{tr(SWITCH[r])}</Button>
       ))}
     </>
   );

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { AdminViewBar } from './AdminViewBar';
+import { AdminViewBar, showsViewBar } from './AdminViewBar';
 import { useApp } from '../../store/AppContext';
 import { initials } from '../../lib/format';
 import { tr, trLanguage } from '../../i18n/tr';
@@ -129,7 +129,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
         </span>
       </div>
 
-      {me.role === 'admin' && role !== 'admin' && <AdminViewBar role={role} sidebar />}
+      {showsViewBar(me.role, role) && <AdminViewBar role={role} sidebar />}
 
       {/* Navigation Links */}
       <nav className="flex flex-1 flex-col gap-1 overflow-y-auto no-scrollbar pr-0.5">

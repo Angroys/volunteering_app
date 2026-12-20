@@ -45,7 +45,7 @@ export const CoordinatorHomePage: React.FC = () => {
         <main className="px-5 md:mx-auto md:max-w-[680px] md:py-8">
           {coordinatorEvent ? (
             <Empty title={tr('No shifts yet')}>{tr('This event has no shifts yet.')}</Empty>
-          ) : me.role === 'admin' ? (
+          ) : me.role === 'admin' || me.role === 'organizer' ? (
             <Empty title={tr('Choose an event')}>{tr('Pick it next to “Viewing as” to see its shifts as a coordinator.')}</Empty>
           ) : (
             <Empty title={tr('No shifts assigned to you yet')}>{tr('An organizer picks the coordinator of each shift.')}</Empty>
