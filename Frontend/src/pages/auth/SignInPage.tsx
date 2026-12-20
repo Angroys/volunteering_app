@@ -33,7 +33,7 @@ const MfaStep: React.FC = () => {
       // Half-finished setups block a new one.
       for (const f of data.all) await supabase.auth.mfa.unenroll({ factorId: f.id });
       if (cancelled) return;
-      const enrolled = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Relay ${Date.now()}` });
+      const enrolled = await supabase.auth.mfa.enroll({ factorType: 'totp', issuer: 'Relay', friendlyName: `Relay ${Date.now()}` });
       if (cancelled) return;
       if (enrolled.error) return setError(enrolled.error.message);
       setFactorId(enrolled.data.id);
