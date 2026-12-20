@@ -70,7 +70,6 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
     }
   };
 
-  const hasBottomNav = role === 'coordinator' && context === 'shift';
 
   if (isDesktop) {
     return (
@@ -126,7 +125,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
   if (step === 'checked-in' && result) {
     return (
-      <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
+      <PageTransition className="flex flex-col pb-8">
         <TopBar title={tr('Check in')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5 pt-4">
           <div className="mb-5 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
@@ -173,7 +172,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
   if (step === 'checked-out' && result) {
     return (
-      <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
+      <PageTransition className="flex flex-col pb-8">
         <TopBar title={tr('Check out')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5 pt-4">
           <div className="mb-5 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
@@ -224,7 +223,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
   if (step === 'duplicate' && result) {
     return (
-      <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
+      <PageTransition className="flex flex-col pb-8">
         <TopBar title={tr('Scan result')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5 pt-4">
           <div className="mb-5 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[#FEF2F2] text-[#B91C1C]">
@@ -270,7 +269,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
 
   if (step === 'help') {
     return (
-      <PageTransition className={`flex flex-col ${hasBottomNav ? 'pb-28' : 'pb-8'}`}>
+      <PageTransition className="flex flex-col pb-8">
         <TopBar title={tr('Scan help')} onBack={() => setStep('scan')} />
         <main className="flex flex-1 flex-col px-5">
           <h1 className="font-display text-[36px] leading-none text-[#102D24]">
@@ -311,7 +310,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
   }
 
   return (
-    <PageTransition className={role === 'coordinator' && context === 'shift' ? 'pb-28' : 'pb-10'}>
+    <PageTransition className="pb-10">
       <TopBar title={tr('Scan QR pass')} onBack={() => navigate(backRoute)} />
 
       <main className="px-5">

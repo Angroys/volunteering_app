@@ -316,15 +316,16 @@ export const OrganizerProfilePage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[880px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">{tr('PROFILE')}</h1>
+        <h1 className="font-display max-md:hidden text-[36px] leading-none text-[#102D24]">{tr('PROFILE')}</h1>
         <div className="mt-4 flex items-center gap-4">
           <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#00543B] text-[19px] font-bold text-white">
             {initials(me.name)}
           </div>
           <div className="min-w-0 break-words">
             <p className="text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">{me.name}</p>
-            <p className="text-[14px] font-medium text-[#52665D]">
-              {tr('Organizer · {0}', me.email)}
+            <p className="text-[14px] font-medium text-[#52665D]">{tr('Organizer')}</p>
+            <p title={me.email} className="truncate text-[14px] font-medium text-[#52665D]">
+              {me.email}
             </p>
           </div>
         </div>

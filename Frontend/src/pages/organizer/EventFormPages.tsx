@@ -12,6 +12,14 @@ import { findAddress, hasGoogleMaps, streetAt, type LatLng } from '../../lib/map
 import { useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
 
+const MAX_PHOTOS = 8;
+
+const sendPhoto = async (file: File) => {
+  const form = new FormData();
+  form.append('file', await fetch(await readAndCompressImage(file)).then((r) => r.blob()), 'photo.jpg');
+  return (await api<{ path: string }>('/organizer/images', { form })).path;
+};
+
 /** Creates an event, or edits the one in the URL. */
 export const EventFormPage: React.FC = () => {
   const navigate = useNavigate();
@@ -27,7 +35,7 @@ export const EventFormPage: React.FC = () => {
     setDraft(null);
     if (ev) {
       setDraft({
-        id: ev.id, title: ev.title, desc: ev.description, starts: ev.startDate, ends: ev.endDate, photo: ev.photo,
+        id: ev.id, title: ev.title, desc: ev.description, starts: ev.startDate, ends: ev.endDate, photo: ev.photo, photos: ev.photos,
         adultsOnly: ev.minAge !== null, street: ev.street, landmark: ev.landmark, x: ev.mapPin.x, y: ev.mapPin.y, lat: ev.lat, lng: ev.lng,
       });
     }
@@ -38,11 +46,21 @@ export const EventFormPage: React.FC = () => {
     e.target.value = '';
     if (!file) return;
     setBusy(true);
+    await act(async () => setDraft({ photo: await sendPhoto(file) }));
+    setBusy(false);
+  };
+
+  const addPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(0, MAX_PHOTOS - draft.photos.length);
+    e.target.value = '';
+    if (!files.length) return;
+    setBusy(true);
     await act(async () => {
-      const small = await fetch(await readAndCompressImage(file)).then((r) => r.blob());
-      const form = new FormData();
-      form.append('file', small, 'photo.jpg');
-      setDraft({ photo: (await api<{ path: string }>('/organizer/images', { form })).path });
+      let photos = draft.photos;
+      for (const file of files) {
+        photos = [...photos, await sendPhoto(file)];
+        setDraft({ photos }); // one that fails doesn't lose the ones before it
+      }
     });
     setBusy(false);
   };
@@ -56,7 +74,7 @@ export const EventFormPage: React.FC = () => {
         method: editId ? 'PUT' : 'POST',
         body: {
           name: draft.title, description: draft.desc, starts_on: draft.starts, ends_on: draft.ends,
-          street: draft.street || null, landmark: draft.landmark || null, image: draft.photo,
+          street: draft.street || null, landmark: draft.landmark || null, image: draft.photo, photos: draft.photos,
           min_age: draft.adultsOnly ? 18 : null, map_x: draft.x, map_y: draft.y, lat: draft.lat, lng: draft.lng,
         },
       });
@@ -92,6 +110,36 @@ export const EventFormPage: React.FC = () => {
             {tr('Upload photo')}
             <input type="file" accept="image/*" className="sr-only" onChange={upload} disabled={busy} />
           </label>
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-baseline justify-between">
+            <p className="text-[13px] font-semibold text-[#102D24]">{tr('More photos')}</p>
+            <p className="text-[12px] font-medium text-[#52665D]">{draft.photos.length} / {MAX_PHOTOS}</p>
+          </div>
+          <div className="grid grid-cols-4 gap-2 md:grid-cols-8">
+            {draft.photos.map((p, i) => (
+              <div key={p} className="relative aspect-square">
+                <img src={imageUrl(p)} alt={tr('Event photo {0}', i + 1)} className="h-full w-full rounded-[14px] object-cover" />
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={tr('Remove photo {0}', i + 1)}
+                  onClick={() => setDraft({ photos: draft.photos.filter((x) => x !== p) })}
+                  className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#102D24] shadow-sm cursor-pointer"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+            ))}
+            {draft.photos.length < MAX_PHOTOS && (
+              <label className={`flex aspect-square flex-col items-center justify-center rounded-[14px] border border-dashed border-[#9DB8A4] bg-[#F3F8F0] text-[11px] font-bold text-[#00543B] cursor-pointer ${busy ? 'opacity-50' : ''}`}>
+                <Icon name="add" size={22} />
+                {tr('Add')}
+                <input type="file" accept="image/*" multiple className="sr-only" aria-label={tr('Add photos')} onChange={addPhotos} disabled={busy} />
+              </label>
+            )}
+          </div>
         </div>
 
         <Input label={tr('Event name')} value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} required />

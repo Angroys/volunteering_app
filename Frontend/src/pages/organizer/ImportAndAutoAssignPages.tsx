@@ -55,6 +55,7 @@ export const VolunteersListPage: React.FC = () => {
   return (
     <PageTransition className="pb-28 md:pb-12">
       <BrandHeader
+        title={tr('VOLUNTEERS')}
         right={
           <span className="text-[14px] font-bold tracking-[-0.02em] text-[#102D24]">
             {tr('Organizer')}
@@ -64,7 +65,7 @@ export const VolunteersListPage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[980px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <h1 className="font-display text-[34px] leading-none text-[#102D24]">
+        <h1 className="font-display max-md:hidden text-[34px] leading-none text-[#102D24]">
           {tr('VOLUNTEERS')}
         </h1>
 

@@ -61,10 +61,10 @@ export const MyEventsPage: React.FC = () => {
 
   return (
     <PageTransition className="pb-28 md:pb-12">
-      <BrandHeader />
+      <BrandHeader title={tr('MY EVENTS')} right={<span className="text-[14px] font-semibold text-[#52665D]">{tr('Upcoming')}</span>} />
 
       <main className="px-5 md:mx-auto md:max-w-[1080px] md:px-8 md:py-8">
-        <div className="mb-3 flex items-baseline justify-between md:mb-6">
+        <div className="mb-6 hidden items-baseline justify-between md:flex">
           <h1 className="font-display text-[36px] leading-none text-[#102D24] md:text-[40px]">
             {tr('MY EVENTS')}
           </h1>
@@ -87,8 +87,13 @@ export const MyEventsPage: React.FC = () => {
               </Empty>
             )}
             {primary && <div className="overflow-hidden rounded-[24px] border border-[#DDE8DF] bg-white p-3.5 md:p-5">
-              <div className="h-[126px] w-full overflow-hidden rounded-[18px] md:h-[200px]">
+              <div className="relative h-[107px] w-full overflow-hidden rounded-[18px] md:h-[200px]">
                 <img src={ev.image} alt={ev.title} className="h-full w-full object-cover object-top" />
+                {primary.confirmed && (
+                  <span className="absolute right-2.5 top-2.5 flex h-[34px] items-center rounded-full bg-[#E3F5CE] px-3 text-[12px] font-bold text-[#00543B] shadow-sm md:hidden">
+                    {tr('Confirmed ✓')}
+                  </span>
+                )}
               </div>
               <h2 className="mt-3 text-[21px] font-bold tracking-[-0.02em] text-[#102D24] md:text-[24px]">
                 {ev.title}
@@ -116,8 +121,13 @@ export const MyEventsPage: React.FC = () => {
                 >
                   {tr('Show QR pass')}
                 </Button>
+                <Button size="md" variant="outline" className="md:hidden"
+                  onClick={() => navigate(`/volunteer/event/${primary.shift.eventId}?shift=${primary.shift.id}`)}>
+                  {tr('View details')}
+                </Button>
                 <Button
                   size="md"
+                  className={primary.confirmed ? 'max-md:hidden' : 'max-md:col-span-2'}
                   variant={primary.confirmed ? 'lime' : 'outline'}
                   onClick={handleConfirm}
                 >

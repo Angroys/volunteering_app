@@ -250,7 +250,7 @@ export const ShiftOverviewPage: React.FC = () => {
             {tr('{0} registered', shift.registered)}
           </span>
           <span className="text-[14px] font-bold text-[#00543B]">
-            {need > 0 ? tr('{0} more needed', need) : tr('Covered')}
+            {shift.ended ? tr('Finished') : need > 0 ? tr('{0} more needed', need) : tr('Covered')}
           </span>
         </div>
         <CapacityBar

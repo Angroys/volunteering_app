@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
@@ -109,6 +109,23 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role }) => {
   const { t } = useI18n();
   const items = navConfigs[role];
 
+  // Out of the way while reading down, back on the first move up.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    setHidden(false);
+    let last = window.scrollY;
+    const onScroll = () => {
+      // iPhones bounce past both ends, which must not count as scrolling.
+      const y = Math.min(Math.max(window.scrollY, 0), document.documentElement.scrollHeight - window.innerHeight);
+      if (y < 24) setHidden(false);
+      else if (Math.abs(y - last) < 6) return;
+      else setHidden(y > last);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [pathname]);
+
   const getActiveIndex = () => {
     // Check non-home tabs first so nested routes match accurately
     for (let i = items.length - 1; i >= 0; i--) {
@@ -124,7 +141,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role }) => {
   const activeIdx = getActiveIndex();
 
   return (
-    <div className="pointer-events-none fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 px-[15px] pt-3 safe-pb md:hidden">
+    <div onFocus={() => setHidden(false)}
+      className={`pointer-events-none fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 px-[15px] pt-3 safe-pb transition-transform duration-[250ms] ease-out md:hidden ${hidden ? 'translate-y-full' : 'translate-y-0'}`}>
       <div className="pointer-events-auto relative flex h-[68px] w-full items-center rounded-[34px] bg-[#E3F5CE] p-[6px] shadow-[0_10px_30px_-10px_rgba(16,45,36,0.22)]">
         {items.map((item, idx) => {
           const isActive = idx === activeIdx;

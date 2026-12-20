@@ -53,6 +53,8 @@ export interface EventItem {
   image: string;
   /** As stored, for the edit form. */
   photo: string;
+  /** More photos, as stored. */
+  photos: string[];
   registered: number;
   min: number;
   max: number;

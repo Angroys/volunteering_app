@@ -21,8 +21,9 @@ export const EventDashboardPage: React.FC = () => {
   // The pages linked from here work on this event.
   useEffect(() => setActiveEvent(ev.id), [ev.id, setActiveEvent]);
 
-  const checkedInCount = countOnSite(roster.filter((r) => ev.shifts.some((s) => s.id === r.shiftId)));
-  const short = ev.totalShifts - ev.shiftsCovered;
+  const team = roster.filter((r) => ev.shifts.some((s) => s.id === r.shiftId));
+  const checkedInCount = countOnSite(team);
+  const short = ev.shifts.filter((s) => !s.ended && s.registered < s.min).length;
   const [deleting, setDeleting] = React.useState(false);
   const unpublish = () =>
     act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'DELETE' }), tr('Back to draft. Volunteers can’t see it now.'));
@@ -36,12 +37,12 @@ export const EventDashboardPage: React.FC = () => {
   };
 
   const rows = [
-    { icon: 'schedule', label: tr('Shifts'), meta: short ? tr('{0} short', short) : `${ev.totalShifts}`, to: '/organizer/shifts' },
+    { icon: 'schedule', label: tr('Shifts'), meta: short ? tr('{0} [shift needs|shifts need] people', short) : `${ev.totalShifts}`, to: '/organizer/shifts' },
     {
       icon: 'how_to_reg', label: tr('Requests to join'),
       meta: `${joinRequests.filter((j) => j.shift.eventId === id).length}`, to: '/organizer/access-requests',
     },
-    { icon: 'groups', label: tr('Volunteers'), meta: `${ev.registered}`, to: '/organizer/volunteers' },
+    { icon: 'groups', label: tr('Volunteers'), meta: tr('{0} on this event', new Set(team.map((r) => r.id)).size), to: '/organizer/volunteers' },
     { icon: 'auto_awesome', label: tr('Auto-assign volunteers'), meta: '', to: ev.shifts.length ? '/organizer/auto-assign' : '/organizer/shifts' },
     {
       icon: 'badge',
@@ -54,7 +55,7 @@ export const EventDashboardPage: React.FC = () => {
   ];
 
   return (
-    <PageTransition className="pb-32 md:pb-12">
+    <PageTransition className="pb-10 md:pb-12">
       <TopBar
         title={tr('Event dashboard')}
         onBack={() => navigate('/organizer')}
@@ -104,7 +105,7 @@ export const EventDashboardPage: React.FC = () => {
             </div>
             <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
               <p className="font-display text-[30px] leading-none text-[#102D24]">{ev.missing}</p>
-              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('Unfilled spots')}</p>
+              <p className="mt-1 text-[12px] font-medium text-[#52665D]">{tr('People needed')}</p>
             </div>
           </div>
 

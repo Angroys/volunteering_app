@@ -32,7 +32,7 @@ export const QrPassPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title={tr('My Events')} onBack={() => navigate('/volunteer/my-events')} />
+      <TopBar title={tr('QR pass')} onBack={() => navigate('/volunteer/my-events')} />
 
       <main className="flex flex-1 flex-col items-center px-5 pt-4 text-center md:mx-auto md:my-4 md:w-full md:max-w-[520px] md:flex-none md:rounded-[32px] md:border md:border-[#DDE8DF] md:bg-white md:p-10">
         <h1 className="font-display text-[48px] leading-none text-[#102D24]">

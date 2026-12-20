@@ -122,24 +122,20 @@ const getBottomNavRole = (
   if (
     pathname === '/volunteer' ||
     pathname === '/volunteer/my-events' ||
-    pathname === '/volunteer/profile' ||
-    /^\/volunteer\/event\/[^/]+$/.test(pathname)
+    pathname === '/volunteer/profile'
   ) {
     return 'volunteer';
   }
   if (
     pathname === '/organizer' ||
     pathname === '/organizer/volunteers' ||
-    pathname === '/organizer/profile' ||
-    /^\/organizer\/event\/[^/]+$/.test(pathname)
+    pathname === '/organizer/profile'
   ) {
     return 'organizer';
   }
   if (
     pathname === '/coordinator' ||
-    pathname === '/coordinator/scan' ||
-    pathname === '/coordinator/profile' ||
-    pathname === '/coordinator/assigned-shift'
+    pathname === '/coordinator/profile'
   ) {
     return 'coordinator';
   }

@@ -52,6 +52,11 @@ html[lang="ru"] .font-display {
   letter-spacing: 0.01em;
 }
 
+/* Accents and tails (Й, Ă, Ț) touched the line next to them. */
+html:is([lang="ru"], [lang="ro"]) .font-display:not(.font-logo) {
+  line-height: 1.2;
+}
+
 /* The name looks the same in every language; only Cyrillic text needs Oswald. */
 html[lang="ru"] .font-logo {
   font-family: "Anton", "Oswald", Impact, sans-serif;

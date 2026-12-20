@@ -32,7 +32,7 @@ interface ApiShift {
 }
 interface ApiEvent {
   id: string; slug: string; name: string; description: string | null; starts_at: string; ends_at: string;
-  city: string; street: string | null; landmark: string | null; address: string | null; image: string | null;
+  city: string; street: string | null; landmark: string | null; address: string | null; image: string | null; photos?: string[];
   min_age: number | null; map_x: number; map_y: number; lat: number | null; lng: number | null; published_at: string | null; shifts: ApiShift[];
 }
 interface ApiAssignment {
@@ -168,10 +168,11 @@ function toEvent(e: ApiEvent): EventItem {
     description: e.description || '',
     image: imageUrl(e.image || DEFAULT_PHOTO),
     photo: e.image || DEFAULT_PHOTO,
+    photos: e.photos ?? [],
     registered: sum((s) => s.registered),
     min: sum((s) => s.min),
     max: sum((s) => s.max),
-    missing: sum((s) => Math.max(0, s.min - s.registered)),
+    missing: sum((s) => (s.ended ? 0 : Math.max(0, s.min - s.registered))),
     minAge: e.min_age,
     ageRestriction: e.min_age ? `${e.min_age}+` : undefined,
     shiftsCovered: shifts.filter((s) => s.registered >= s.min).length,
@@ -343,13 +344,13 @@ export type Status = 'loading' | 'signed-out' | 'mfa' | 'error' | 'ready';
 export interface EventDraft {
   /** The event being edited; empty for a new one. */
   id: string;
-  title: string; desc: string; starts: string; ends: string; adultsOnly: boolean; photo: string;
+  title: string; desc: string; starts: string; ends: string; adultsOnly: boolean; photo: string; photos: string[];
   street: string; landmark: string; x: number; y: number; lat: number | null; lng: number | null;
 }
 const newDraft = (): EventDraft => ({
   id: '',
   title: '', desc: '', starts: isoDay(), ends: isoDay(), adultsOnly: false,
-  photo: DEFAULT_PHOTO, street: '', landmark: '', x: 46, y: 52, lat: null, lng: null,
+  photo: DEFAULT_PHOTO, photos: [], street: '', landmark: '', x: 46, y: 52, lat: null, lng: null,
 });
 
 /** The switches on each role's settings page, and the topic the server knows them by. */

@@ -18,6 +18,7 @@ import { tr } from '../../i18n/tr';
 export const shiftLine = (s: ShiftItem) => `${s.role}  ·  ${s.date}  ·  ${s.startTime} – ${s.endTime}`;
 
 export const coverage = (s: ShiftItem) => {
+  if (s.ended) return { text: tr('Finished'), tone: 'checked-out' as const };
   const need = s.min - s.registered;
   if (need > 0) return { text: tr('Need {0}', need), tone: 'error' as const };
   return s.full ? { text: tr('Full'), tone: 'restricted' as const } : { text: tr('Covered'), tone: 'confirmed' as const };

@@ -1,5 +1,14 @@
 /** English text: [Russian, Romanian]. For texts that aren't in translations.ts. */
 export const PHRASES: Record<string, [string, string]> = {
+  "More photos": ["Ещё фото", "Mai multe poze"],
+  "Add photos": ["Добавить фото", "Adaugă poze"],
+  "Event photo {0}": ["Фото события {0}", "Poza evenimentului {0}"],
+  "Remove photo {0}": ["Убрать фото {0}", "Șterge poza {0}"],
+  "Photo": ["Фото", "Poză"],
+  "QR pass": ["QR-пропуск", "Permis QR"],
+  "{0} [shift needs|shifts need] people": ["Неполных смен: {0}", "Ture incomplete: {0}"],
+  "{0} on this event": ["На этом событии: {0}", "La acest eveniment: {0}"],
+  "People needed": ["Не хватает людей", "Oameni lipsă"],
   "the plan has changed, check it again": ["План изменился, проверьте его ещё раз", "Planul s-a schimbat, verifică-l din nou"],
   "WHO GOES WHERE": ["КТО КУДА ИДЁТ", "CINE UNDE MERGE"],
   "Skipped, no available times set: {0}": ["Пропущены, не указали свободное время: {0}", "Omiși, nu au indicat orele libere: {0}"],
@@ -458,7 +467,6 @@ export const PHRASES: Record<string, [string, string]> = {
   "Remove {0} {1}": ["Удалить: {0} {1}", "Șterge: {0} {1}"],
   "Add time": ["Добавить время", "Adaugă interval"],
   "COULDN’T LOAD": ["НЕ УДАЛОСЬ ЗАГРУЗИТЬ", "NU S-A PUTUT ÎNCĂRCA"],
-  "{0} short": ["Не хватает: {0}", "Lipsesc: {0}"],
   "{0} waiting": ["Ожидают: {0}", "În așteptare: {0}"],
   "None": ["Нет", "Niciuna"],
   "Live": ["Опубликовано", "Publicat"],

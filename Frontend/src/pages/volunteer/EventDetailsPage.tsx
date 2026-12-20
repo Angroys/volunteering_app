@@ -1,22 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { TopBar } from '../../components/ui/TopBar';
+import { TopBar, useBack } from '../../components/ui/TopBar';
 import { ChisinauMap } from '../../components/ui/ChisinauMap';
 import { CapacityBar } from '../../components/ui/CapacityBar';
 import { Button } from '../../components/ui/Button';
-import { PageTransition } from '../../components/ui/Overlays';
+import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { Empty } from '../../components/ui/Empty';
 import type { ShiftItem } from '../../data/types';
 import { LeaveSheet } from '../shared/account';
 import { useApp } from '../../store/AppContext';
-import { api } from '../../lib/api';
+import { api, imageUrl } from '../../lib/api';
 import { mapsLink } from '../../lib/maps';
 import { tr } from '../../i18n/tr';
 
 export const EventDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const back = useBack('/volunteer');
   const { events, myShifts, me, myRequests, friends, act } = useApp();
+  const [photo, setPhoto] = useState('');
   const [leaving, setLeaving] = useState<ShiftItem | null>(null);
 
   const [params, setParams] = useSearchParams();
@@ -24,9 +26,19 @@ export const EventDetailsPage: React.FC = () => {
   const mine = (s: ShiftItem) => myShifts.some((m) => m.shift.id === s.id);
   const shift =
     ev.shifts.find((s) => s.id === params.get('shift')) ??
-    ev.shifts.find(mine) ??
+    ev.shifts.find((s) => mine(s) && !s.ended) ??
     ev.shifts.find((s) => !s.ended && !s.full) ??
+    ev.shifts.find(mine) ??
     ev.shifts[0];
+  const selected = useRef<HTMLButtonElement>(null);
+  // Moves only the row of shifts: scrollIntoView could move the page too.
+  useEffect(() => {
+    const row = selected.current?.parentElement;
+    if (!selected.current || !row) return;
+    const a = selected.current.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    row.scrollBy({ left: a.left + a.width / 2 - (b.left + b.width / 2), behavior: 'smooth' });
+  }, [shift?.id]);
   const isRegistered = !!shift && mine(shift);
   const upcoming = !!shift?.startsAt && new Date(shift.startsAt) > new Date();
   const tooYoung = ev.minAge !== null && me.age !== null && me.age < ev.minAge;
@@ -37,8 +49,8 @@ export const EventDetailsPage: React.FC = () => {
   const moreNeeded = shift ? Math.max(0, shift.min - shift.registered) : 0;
 
   return (
-    <PageTransition className="pb-28 md:pb-12">
-      <TopBar title={tr('Event details')} onBack={() => navigate('/volunteer')} />
+    <PageTransition className="pb-10 md:pb-12">
+      <TopBar title={tr('Event details')} onBack={back} />
 
       <main className="px-5 md:mx-auto md:max-w-[1080px] md:px-8">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
@@ -63,6 +75,16 @@ export const EventDetailsPage: React.FC = () => {
               <p className="mt-3 text-[14px] leading-relaxed font-medium text-[#52665D] md:text-[15px]">{ev.description}</p>
             )}
 
+            {ev.photos.length > 0 && (
+              <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                {ev.photos.map((p, i) => (
+                  <button key={p} type="button" onClick={() => setPhoto(p)} className="h-[84px] w-[112px] shrink-0 overflow-hidden rounded-[16px] cursor-pointer md:h-[110px] md:w-[148px]">
+                    <img src={imageUrl(p)} alt={tr('Event photo {0}', i + 1)} loading="lazy" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+
             {ev.shifts.length > 1 && (
               <div className="mt-5">
                 <h3 className="font-display mb-2 text-[21px] leading-none text-[#102D24]">{tr('PICK A SHIFT')}</h3>
@@ -70,6 +92,7 @@ export const EventDetailsPage: React.FC = () => {
                   {ev.shifts.map((s) => (
                     <button
                       key={s.id}
+                      ref={s.id === shift.id ? selected : undefined}
                       type="button"
                       aria-pressed={s.id === shift.id}
                       onClick={() => setParams({ shift: s.id }, { replace: true })}
@@ -212,6 +235,9 @@ export const EventDetailsPage: React.FC = () => {
           </div>
         </div>
       </main>
+      <BottomSheet open={!!photo} onClose={() => setPhoto('')} title={tr('Photo')}>
+        {photo && <img src={imageUrl(photo)} alt={tr('Photo')} className="max-h-[66dvh] w-full rounded-[18px] object-contain" />}
+      </BottomSheet>
       <LeaveSheet shift={leaving} onClose={() => setLeaving(null)} />
     </PageTransition>
   );

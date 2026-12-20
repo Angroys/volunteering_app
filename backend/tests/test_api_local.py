@@ -486,6 +486,21 @@ def test_event_photo(world):
     assert r.content == png and r.headers["content-type"] == "image/png"
 
 
+def test_event_gallery(world):
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 50
+    two = [api.post("/organizer/images", headers=world["org"], files={"file": ("a.png", png, "image/png")}).json()["path"]
+           for _ in range(2)]
+    body = {"name": "Gallery", "starts_on": "2027-05-01", "ends_on": "2027-05-01"}
+    ev = api.post("/organizer/events", headers=world["org"], json=body | {"photos": two}).json()["id"]
+    shown = lambda: next(e for e in api.get("/schedule", headers=world["org"]).json()["events"] if e["id"] == ev)["photos"]  # noqa: E731
+    put = lambda **x: api.put(f"/organizer/events/{ev}", headers=world["org"], json=body | x).status_code  # noqa: E731
+    assert shown() == two
+    assert put() == 200 and shown() == two  # an app from before photos doesn't erase them
+    assert put(photos=two[:1]) == 200 and shown() == two[:1]
+    assert put(photos=two * 5) == 422 and put(photos=["https://example.com/a.png"]) == 422
+    assert put(photos=[]) == 200 and shown() == []
+
+
 def test_export_and_delete_account(world, user):
     ev, day = _event(world, "Bye")
     sid = _shift(world, ev, day, "Tents", "09:00", "10:00")

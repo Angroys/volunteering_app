@@ -653,6 +653,8 @@ class EventIn(BaseModel):
     street: str | None = None
     landmark: str | None = None
     image: str | None = Field(None, pattern=r"^/(public/)?images/[\w.-]+$")
+    # None, from an app opened before photos were added, leaves them as they are.
+    photos: list[Annotated[str, Field(pattern=r"^/public/images/[\w.-]+$")]] | None = Field(None, max_length=8)
     min_age: int | None = None
     map_x: float = Field(46, ge=0, le=100)
     map_y: float = Field(52, ge=0, le=100)
@@ -707,10 +709,10 @@ def create_event(body: EventIn, c: Organizer) -> dict[str, Any]:
         _name_is_free(conn, args["name"])
         return conn.execute(f"""
             insert into public.events(slug, name, description, starts_at, ends_at, street, landmark,
-                                      address, image, min_age, map_x, map_y, lat, lng, owner_user_id)
+                                      address, image, photos, min_age, map_x, map_y, lat, lng, owner_user_id)
             values (%(slug)s, %(name)s, %(description)s, %(starts_at)s::timestamp at time zone '{TZ}',
                     %(ends_at)s::timestamp at time zone '{TZ}', %(street)s, %(landmark)s,
-                    %(address)s, %(image)s, %(min_age)s, %(map_x)s, %(map_y)s, %(lat)s, %(lng)s, auth.uid())
+                    %(address)s, %(image)s, coalesce(%(photos)s::text[], '{{}}'), %(min_age)s, %(map_x)s, %(map_y)s, %(lat)s, %(lng)s, auth.uid())
             returning id, slug""", args).fetchone()
 
 
@@ -724,6 +726,7 @@ def update_event(event_id: UUID, body: EventIn, c: Organizer) -> dict[str, Any]:
                    starts_at = %(starts_at)s::timestamp at time zone '{TZ}',
                    ends_at = %(ends_at)s::timestamp at time zone '{TZ}',
                    street = %(street)s, landmark = %(landmark)s, address = %(address)s, image = %(image)s,
+                   photos = coalesce(%(photos)s::text[], photos),
                    min_age = %(min_age)s, map_x = %(map_x)s, map_y = %(map_y)s,
                    lat = %(lat)s, lng = %(lng)s
              where id = %(id)s returning id, slug""", args).fetchone()

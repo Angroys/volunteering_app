@@ -24,7 +24,7 @@ export const VolunteerProfilePage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[960px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+        <h1 className="font-display max-md:hidden text-[36px] leading-none text-[#102D24]">
           {tr('PROFILE')}
         </h1>
 
@@ -36,7 +36,8 @@ export const VolunteerProfilePage: React.FC = () => {
             <p className="text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">
               {me.name}
             </p>
-            <p className="text-[14px] font-medium text-[#52665D]">
+            <p className="text-[14px] font-medium text-[#52665D]">{tr('Volunteer')}</p>
+            <p title={me.email} className="truncate text-[14px] font-medium text-[#52665D]">
               {me.email}
             </p>
             <p className="mt-0.5 text-[12px] font-semibold text-[#00543B]">

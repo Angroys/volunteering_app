@@ -6,6 +6,12 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
 
+/** To the page this was opened from, or to a fixed one when it was opened from a link. */
+export const useBack = (fallback: string) => {
+  const navigate = useNavigate();
+  return () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(fallback));
+};
+
 interface TopBarProps {
   title: string;
   onBack?: () => void;
@@ -58,6 +64,7 @@ export const ProfileHeader: React.FC<{ role: 'volunteer' | 'organizer' | 'coordi
   const { me, notifications } = useApp();
   return (
     <BrandHeader
+      title={tr('PROFILE')}
       right={
         <>
           <button type="button" aria-label={tr('Inbox')} onClick={() => navigate(`/${role}/notifications`)} className={round}>
@@ -74,6 +81,8 @@ export const ProfileHeader: React.FC<{ role: 'volunteer' | 'organizer' | 'coordi
 };
 
 interface BrandHeaderProps {
+  /** Shown in place of the logo, which belongs to the home pages. */
+  title?: string;
   right?: React.ReactNode;
   showDot?: boolean;
   onLogoClick?: () => void;
@@ -81,6 +90,7 @@ interface BrandHeaderProps {
 }
 
 export const BrandHeader: React.FC<BrandHeaderProps> = ({
+  title,
   right,
   showDot = false,
   onLogoClick,
@@ -93,7 +103,7 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
         : 'md:hidden'
     }`}
   >
-    <button
+    {title ? <h1 className="font-display min-w-0 truncate text-[34px] leading-none text-[#102D24]">{title}</h1> : <button
       type="button"
       onClick={onLogoClick}
       className="inline-flex items-baseline gap-1 cursor-pointer"
@@ -102,7 +112,7 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
         RELAY
       </span>
       {showDot && <span className="h-[7px] w-[7px] rounded-full bg-[#00543B]" />}
-    </button>
-    <div className="flex items-center gap-2">{right}</div>
+    </button>}
+    <div className="flex shrink-0 items-center gap-2">{right}</div>
   </header>
 );
