@@ -1,289 +1,116 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
-import { Input, Toggle } from '../../components/ui/Input';
+import { Input } from '../../components/ui/Input';
 import { ChisinauMap } from '../../components/ui/ChisinauMap';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
-import { useApp } from '../../store/AppContext';
+import { api, imageUrl } from '../../lib/api';
 import { readAndCompressImage } from '../../utils/notifications';
+import { useApp } from '../../store/AppContext';
 
-const PRESET_PHOTOS = [
-  { label: 'Valea Morilor', url: '/images/valea-morilor.png' },
-  { label: 'Food drive', url: '/images/food-drive.png' },
-];
-
-const calcDuration = (start: string, end: string): string => {
-  const [sh, sm] = start.split(':').map(Number);
-  const [eh, em] = end.split(':').map(Number);
-  if ([sh, sm, eh, em].some(Number.isNaN)) return '4 h';
-  const diffMin = Math.max(30, eh * 60 + em - (sh * 60 + sm));
-  const h = Math.floor(diffMin / 60);
-  const m = diffMin % 60;
-  return m === 0 ? `${h} h` : `${h} h ${m} m`;
-};
-
+/** Creates an event, or edits the one in the URL. */
 export const EventFormPage: React.FC = () => {
-  const { id } = useParams();
   const navigate = useNavigate();
-  const {
-    events,
-    draftLocation,
-    setDraftLocation,
-    draftEventForm,
-    setDraftEventForm,
-    resetDraftEventForm,
-    addEvent,
-    updateEvent,
-    setActiveEventId,
-    showToast,
-  } = useApp();
+  // The draft survives the trip to the meeting point page.
+  const { draft, setDraft, setActiveEvent, act, events } = useApp();
+  const { id: editId = '' } = useParams();
+  const [busy, setBusy] = useState(false);
 
-  const isEdit = Boolean(id);
-  const existing = isEdit ? events.find((e) => e.id === id) : undefined;
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-
-  // Hydrate draft form when switching into edit mode
+  // Start from the saved event, unless we're coming back from the map with changes.
   useEffect(() => {
-    if (isEdit && existing && draftEventForm.editingId !== existing.id) {
-      const [startTime = '08:00', endTime = '12:00'] = existing.timeRange
-        .split('–')
-        .map((t) => t.trim());
-      setDraftEventForm({
-        editingId: existing.id,
-        title: existing.title,
-        desc: existing.taskDescription,
-        starts: existing.dateShort,
-        ends: existing.dateShort,
-        startTime,
-        endTime,
-        ageReq: existing.ageRestriction === '18+' ? '18+' : 'All ages',
-        photo: existing.image,
-        published: existing.published,
+    if (draft.id === editId) return;
+    const ev = events.find((e) => e.id === editId);
+    setDraft(null);
+    if (ev) {
+      setDraft({
+        id: ev.id, title: ev.title, desc: ev.description, starts: ev.startDate, ends: ev.endDate, photo: ev.photo,
+        adultsOnly: ev.minAge !== null, street: ev.street, landmark: ev.landmark, x: ev.mapPin.x, y: ev.mapPin.y,
       });
-      setDraftLocation({
-        street: existing.street,
-        landmark: existing.landmark,
-        x: existing.mapPin.x,
-        y: existing.mapPin.y,
-      });
-    } else if (!isEdit && draftEventForm.editingId) {
-      resetDraftEventForm();
     }
-  }, [isEdit, existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [draft.id, editId, events, setDraft]);
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setUploading(true);
-    try {
-      const dataUrl = await readAndCompressImage(file, 960);
-      setDraftEventForm({ photo: dataUrl });
-      showToast('Cover photo uploaded');
-    } catch {
-      showToast('Could not read image file');
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draftEventForm.title.trim()) {
-      showToast('Please enter an event name');
-      return;
-    }
-
-    const timeRange = `${draftEventForm.startTime} – ${draftEventForm.endTime}`;
-    const duration = calcDuration(draftEventForm.startTime, draftEventForm.endTime);
-
-    if (isEdit && existing) {
-      updateEvent({
-        ...existing,
-        title: draftEventForm.title.trim(),
-        taskDescription: draftEventForm.desc.trim() || existing.taskDescription,
-        dateShort: draftEventForm.starts.slice(0, 12),
-        timeRange,
-        duration,
-        meetingPoint: `${draftLocation.landmark} · ${draftLocation.street}`,
-        street: draftLocation.street,
-        landmark: draftLocation.landmark,
-        mapPin: { ...existing.mapPin, x: draftLocation.x, y: draftLocation.y },
-        image: draftEventForm.photo,
-        ageRestriction: draftEventForm.ageReq === '18+' ? '18+' : undefined,
-        published: draftEventForm.published,
-      });
-      setActiveEventId(existing.id);
-      resetDraftEventForm();
-      showToast('Event updated!');
-      navigate(`/organizer/event/${existing.id}`);
-      return;
-    }
-
-    const newId = addEvent({
-      title: draftEventForm.title.trim(),
-      dateShort: draftEventForm.starts.slice(0, 6),
-      timeRange,
-      duration,
-      city: 'Chișinău',
-      meetingPoint: `${draftLocation.landmark} · ${draftLocation.street}`,
-      street: draftLocation.street,
-      landmark: draftLocation.landmark,
-      role: 'Logistics',
-      taskDescription: draftEventForm.desc.trim() || 'Event shift duties.',
-      image: draftEventForm.photo,
-      registered: 0,
-      min: 6,
-      max: 12,
-      ageRestriction: draftEventForm.ageReq === '18+' ? '18+' : undefined,
-      withFriends: true,
-      shiftsCovered: 0,
-      totalShifts: 1,
-      published: draftEventForm.published,
+    setBusy(true);
+    await act(async () => {
+      const small = await fetch(await readAndCompressImage(file)).then((r) => r.blob());
+      const form = new FormData();
+      form.append('file', small, 'photo.jpg');
+      setDraft({ photo: (await api<{ path: string }>('/organizer/images', { form })).path });
     });
-    resetDraftEventForm();
-    showToast(draftEventForm.published ? 'Event created & published!' : 'Event saved as draft');
-    navigate(`/organizer/event/${newId}`);
+    setBusy(false);
   };
 
-  if (isEdit && !existing) {
-    return (
-      <PageTransition className="pb-10">
-        <TopBar title="Edit event" onBack={() => navigate('/organizer')} />
-        <main className="px-5 md:mx-auto md:max-w-[600px]">
-          <div className="rounded-[24px] border border-[#DDE8DF] bg-[#F3F8F0] p-6 text-center">
-            <p className="font-display text-[26px] text-[#102D24]">EVENT NOT FOUND</p>
-            <Button variant="primary" size="md" className="mt-4" onClick={() => navigate('/organizer')}>
-              Back to events
-            </Button>
-          </div>
-        </main>
-      </PageTransition>
-    );
-  }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    let id = editId;
+    const ok = await act(async () => {
+      const created = await api<{ id: string }>(`/organizer/events${editId && `/${editId}`}`, {
+        method: editId ? 'PUT' : 'POST',
+        body: {
+          name: draft.title, description: draft.desc, starts_on: draft.starts, ends_on: draft.ends,
+          street: draft.street || null, landmark: draft.landmark || null, image: draft.photo,
+          min_age: draft.adultsOnly ? 18 : null, map_x: draft.x, map_y: draft.y,
+        },
+      });
+      id = created.id;
+    }, editId ? 'Event updated' : 'Event created!');
+    setBusy(false);
+    if (!ok) return;
+    setDraft(null);
+    setActiveEvent(id);
+    navigate(`/organizer/event/${id}`);
+  };
+  const place = [draft.landmark, draft.street].filter(Boolean).join(' · ');
 
   return (
     <PageTransition className="pb-10">
-      <TopBar
-        title={isEdit ? 'Edit event' : 'Create event'}
-        onBack={() => navigate(isEdit && existing ? `/organizer/event/${existing.id}` : '/organizer')}
-      />
+      <TopBar title={editId ? 'Edit event' : 'Create event'} onBack={() => navigate(editId ? `/organizer/event/${editId}` : '/organizer')} />
 
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-4 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8"
-      >
-        {/* Cover image + real file upload + presets */}
-        <div>
-          <span className="mb-1.5 block text-[13px] font-semibold text-[#102D24]">
-            Cover photo
-          </span>
-          <div className="relative h-[160px] w-full overflow-hidden rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0]">
-            <img
-              src={draftEventForm.photo}
-              alt="Event cover"
-              className="h-full w-full object-cover"
-            />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-              className="hidden"
-            />
-            <div className="absolute bottom-3 right-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex h-[36px] items-center gap-1.5 rounded-full bg-[#00543B] px-3.5 text-[12px] font-bold text-white shadow-sm cursor-pointer"
-              >
-                <Icon name="upload" size={16} />
-                {uploading ? 'Uploading…' : 'Upload photo'}
-              </button>
-            </div>
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold text-[#52665D]">Presets:</span>
-            {PRESET_PHOTOS.map((p) => (
-              <button
-                key={p.url}
-                type="button"
-                onClick={() => setDraftEventForm({ photo: p.url })}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer border transition-colors ${
-                  draftEventForm.photo === p.url
-                    ? 'border-[#00543B] bg-[#E3F5CE] text-[#00543B]'
-                    : 'border-[#DDE8DF] bg-white text-[#52665D]'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 px-5 md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
+        <div className="relative h-[112px] w-full overflow-hidden rounded-[20px]">
+          <img src={imageUrl(draft.photo)} alt="Event cover" className="h-full w-full object-cover" />
+          <button
+            type="button"
+            onClick={() =>
+              setDraft({
+                photo: draft.photo.includes('valea-morilor') ? '/images/food-drive.png' : '/images/valea-morilor.png',
+              })
+            }
+            className="absolute bottom-3 right-3 inline-flex h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer"
+          >
+            Change photo
+          </button>
+          <label className="absolute bottom-3 left-3 inline-flex h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer">
+            Upload photo
+            <input type="file" accept="image/*" className="sr-only" onChange={upload} disabled={busy} />
+          </label>
         </div>
 
-        <Input
-          label="Event name"
-          placeholder="e.g., Valea Morilor cleanup"
-          value={draftEventForm.title}
-          onChange={(e) => setDraftEventForm({ title: e.target.value })}
-          required
-        />
-        <Input
-          label="Description"
-          placeholder="Describe what volunteers will do"
-          value={draftEventForm.desc}
-          onChange={(e) => setDraftEventForm({ desc: e.target.value })}
-          required
-        />
+        <Input label="Event name" value={draft.title} onChange={(e) => setDraft({ title: e.target.value })} required />
+        <Input label="Description" value={draft.desc} onChange={(e) => setDraft({ desc: e.target.value })} required />
 
         <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Starts"
-            value={draftEventForm.starts}
-            onChange={(e) => setDraftEventForm({ starts: e.target.value })}
-          />
-          <Input
-            label="Ends"
-            value={draftEventForm.ends}
-            onChange={(e) => setDraftEventForm({ ends: e.target.value })}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Start time"
-            type="time"
-            value={draftEventForm.startTime}
-            onChange={(e) => setDraftEventForm({ startTime: e.target.value })}
-          />
-          <Input
-            label="End time"
-            type="time"
-            value={draftEventForm.endTime}
-            onChange={(e) => setDraftEventForm({ endTime: e.target.value })}
-          />
+          <Input label="Starts" type="date" value={draft.starts} onChange={(e) => setDraft({ starts: e.target.value, ends: e.target.value > draft.ends ? e.target.value : draft.ends })} required />
+          <Input label="Ends" type="date" min={draft.starts} value={draft.ends} onChange={(e) => setDraft({ ends: e.target.value })} required />
         </div>
 
         <button
           type="button"
-          onClick={() =>
-            navigate(
-              `/organizer/meeting-point?return=${encodeURIComponent(
-                isEdit && existing ? `/organizer/event/${existing.id}/edit` : '/organizer/create-event'
-              )}`
-            )
-          }
+          onClick={() => navigate('/organizer/meeting-point')}
           className="flex flex-col gap-1 text-left cursor-pointer"
         >
           <span className="text-[13px] font-semibold text-[#102D24]">Location</span>
           <div className="flex h-[52px] items-center justify-between rounded-[16px] border border-[#CDDCCF] bg-white px-4">
             <div>
-              <p className="text-[14px] font-semibold text-[#102D24]">Chișinău</p>
+              <p className="text-[14px] font-semibold text-[#102D24]">{place || 'Set the meeting point'}</p>
               <p className="text-[11px] font-medium text-[#52665D]">
-                {draftLocation.landmark} · {draftLocation.street}
+                Chișinău
               </p>
             </div>
             <Icon name="chevron_right" size={20} className="text-[#52665D]" />
@@ -293,80 +120,51 @@ export const EventFormPage: React.FC = () => {
         <div className="flex items-center justify-between rounded-[16px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-3">
           <div>
             <p className="text-[13px] font-semibold text-[#102D24]">Age requirement</p>
-            <p className="text-[12px] font-medium text-[#52665D]">
-              {draftEventForm.ageReq === '18+'
-                ? '18+ only — blocks underage signups & auto-assign'
-                : 'All ages welcome'}
-            </p>
+            <p className="text-[12px] font-medium text-[#52665D]">{draft.adultsOnly ? '18+' : 'All ages'}</p>
           </div>
           <Button
             type="button"
             size="sm"
             variant="outline"
             fullWidth={false}
-            onClick={() =>
-              setDraftEventForm({
-                ageReq: draftEventForm.ageReq === 'All ages' ? '18+' : 'All ages',
-              })
-            }
+            onClick={() => setDraft({ adultsOnly: !draft.adultsOnly })}
           >
-            {draftEventForm.ageReq}
+            Edit
           </Button>
         </div>
 
-        <div className="flex items-center justify-between rounded-[16px] border border-[#DDE8DF] bg-[#E3F5CE]/55 px-4 py-3">
-          <div>
-            <p className="text-[13px] font-semibold text-[#102D24]">Publish event</p>
-            <p className="text-[12px] font-medium text-[#52665D]">
-              {draftEventForm.published
-                ? 'Visible to volunteers — they can view & join'
-                : 'Draft only — hidden from volunteers'}
-            </p>
-          </div>
-          <Toggle
-            checked={draftEventForm.published}
-            onChange={(val) => setDraftEventForm({ published: val })}
-            label="Publish event"
-          />
-        </div>
-
-        <Button type="submit" variant="primary" className="mt-3">
-          {isEdit ? 'Save changes' : draftEventForm.published ? 'Create & publish' : 'Save draft event'}
+        <Button type="submit" variant="primary" className="mt-3" disabled={busy}>
+          {editId ? 'Save changes' : 'Create event'}
         </Button>
       </form>
     </PageTransition>
   );
 };
 
-// Backwards-compatible alias for existing imports
-export const CreateEventPage = EventFormPage;
-
 export const MeetingPointPage: React.FC = () => {
   const navigate = useNavigate();
-  const { draftLocation, setDraftLocation, showToast } = useApp();
-  const [street, setStreet] = useState(draftLocation.street);
-  const [landmark, setLandmark] = useState(draftLocation.landmark);
-  const [pin, setPin] = useState({ x: draftLocation.x, y: draftLocation.y });
+  const { draft, setDraft } = useApp();
+  const [street, setStreet] = useState(draft.street);
+  const [landmark, setLandmark] = useState(draft.landmark);
+  const [pin, setPin] = useState({ x: draft.x, y: draft.y });
 
-  const returnTo =
-    new URLSearchParams(window.location.search).get('return') || '/organizer/create-event';
+  const back = draft.id ? `/organizer/event/${draft.id}/edit` : '/organizer/create-event';
 
   const handleSave = () => {
-    setDraftLocation({ street, landmark, x: pin.x, y: pin.y });
-    showToast('Meeting point updated');
-    navigate(returnTo);
+    setDraft({ street: street.trim(), landmark: landmark.trim(), x: pin.x, y: pin.y });
+    navigate(back);
   };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Meeting point" onBack={() => navigate(returnTo)} />
+      <TopBar title="Meeting point" onBack={() => navigate(back)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[780px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           SET LOCATION
         </h1>
         <p className="mt-1.5 text-[14px] font-medium text-[#52665D]">
-          Chișinău meeting point
+          {draft.title || 'New event'}, Chișinău
         </p>
 
         <div className="mt-4">

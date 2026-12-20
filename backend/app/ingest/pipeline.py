@@ -61,15 +61,15 @@ def ingest(
     return result
 
 
-def ingest_many(paths: list[str | Path]) -> AdapterResult:
-    """Ingest N files and merge into one AdapterResult."""
+def ingest_many(paths: list[str | Path | tuple[str, bytes]]) -> AdapterResult:
+    """Ingest N files (paths, or (name, bytes) uploads) and merge into one AdapterResult."""
     from app.ingest.models import AdapterResult
     merged = AdapterResult(event="merged", source_file="multi")
     all_vols = []
     seen_shift_keys: set[str] = set()
     per_source: dict[str, dict] = {}
     for p in paths:
-        r = ingest(path=p)
+        r = ingest(data=p[1], source_file=p[0]) if isinstance(p, tuple) else ingest(path=p)
         merged.warnings.extend(r.warnings)
         all_vols.extend(r.volunteers)
         for s in r.shifts:

@@ -2,163 +2,78 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { Icon } from '../../components/ui/Icon';
-import { AuthLayout } from './AuthLayout';
+import { supabase } from '../../lib/supabase';
 import { useApp } from '../../store/AppContext';
+import { AuthLayout } from './AuthLayout';
 
+/**
+ * Signed out: asks for an email and sends a link back here. The link signs the
+ * person in, and signed in this page sets the new password.
+ */
 export const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
-  const { resetPassword, showToast } = useApp();
-  const [step, setStep] = useState<'email' | 'reset' | 'done'>('email');
-  const [email, setEmail] = useState('volunteer@example.com');
-  const [generatedCode, setGeneratedCode] = useState('');
-  const [code, setCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState('');
+  const { status, showToast } = useApp();
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [password, setPassword] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get('error_description') ? 'That link has expired. Ask for a new one.' : '');
 
-  const handleSendCode = (e: React.FormEvent) => {
-    e.preventDefault();
-    const demoCode = String(Math.floor(100000 + Math.random() * 900000));
-    setGeneratedCode(demoCode);
-    setCode('');
-    setError('');
-    setStep('reset');
-    showToast(`Reset code sent (demo): ${demoCode}`);
-  };
+  if (status === 'loading') return null;
+  const signedIn = status !== 'signed-out';
 
-  const handleReset = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (code.trim() !== generatedCode) {
-      setError('Invalid verification code. Check the code shown in the toast.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
+    if (signedIn && password !== repeat) return setError('The passwords don’t match.');
+    setBusy(true);
     setError('');
-    resetPassword(email, newPassword);
-    showToast('Password updated successfully!');
-    setStep('done');
+    const { error } = signedIn
+      ? await supabase.auth.updateUser({ password })
+      : await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/forgot-password` });
+    setBusy(false);
+    if (error) return setError(error.message);
+    if (!signedIn) return setSentTo(email.trim());
+    showToast('Password changed');
+    navigate('/login');
   };
 
   return (
     <AuthLayout onLogoClick={() => navigate('/login')}>
-      <div className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0">
-        {step === 'email' && (
-          <form onSubmit={handleSendCode} className="flex flex-1 flex-col">
-            <h1 className="font-display mb-3 text-[36px] leading-[1.05] text-[#102D24]">
-              RESET PASSWORD
-            </h1>
-            <p className="mb-6 text-[14px] leading-relaxed font-medium text-[#52665D]">
-              Enter your account email and we’ll send a 6-digit verification code.
-            </p>
-            <Input
-              label="Email address"
-              icon="mail"
-              type="email"
-              authBorder
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <div className="mt-auto flex flex-col gap-2 pt-8">
-              <Button type="submit" variant="primary" size="lg">
-                Send reset code
-              </Button>
-              <button
-                type="button"
-                onClick={() => navigate('/login')}
-                className="h-[46px] w-full text-[14px] font-bold text-[#102D24] underline underline-offset-4 cursor-pointer"
-              >
-                Back to sign in
-              </button>
-            </div>
-          </form>
-        )}
-
-        {step === 'reset' && (
-          <form onSubmit={handleReset} className="flex flex-1 flex-col">
-            <h1 className="font-display mb-3 text-[36px] leading-[1.05] text-[#102D24]">
-              NEW PASSWORD
-            </h1>
-            <p className="mb-4 text-[13px] font-medium text-[#52665D]">
-              Code sent to <strong className="text-[#102D24]">{email}</strong>.
-            </p>
-            <div className="mb-4 rounded-[16px] bg-[#E3F5CE] px-4 py-2.5 text-[12px] font-bold text-[#00543B]">
-              Demo code: {generatedCode}
-            </div>
-            <div className="flex flex-col gap-3.5">
-              <Input
-                label="Verification code"
-                icon="pin"
-                placeholder="6-digit code"
-                authBorder
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                required
-              />
-              <Input
-                label="New password"
-                icon="lock"
-                type="password"
-                placeholder="At least 6 characters"
-                authBorder
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-              />
-              <Input
-                label="Confirm new password"
-                icon="lock"
-                type="password"
-                placeholder="Repeat new password"
-                authBorder
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                error={error || undefined}
-                required
-              />
-            </div>
-            <div className="mt-auto flex flex-col gap-2 pt-7">
-              <Button type="submit" variant="primary" size="lg">
-                Update password
-              </Button>
-              <button
-                type="button"
-                onClick={() => setStep('email')}
-                className="h-[44px] w-full text-[14px] font-bold text-[#52665D] cursor-pointer"
-              >
-                Use a different email
-              </button>
-            </div>
-          </form>
-        )}
-
-        {step === 'done' && (
-          <div className="flex flex-1 flex-col pt-4">
-            <div className="mb-5 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
-              <Icon name="check_circle" size={30} filled />
-            </div>
-            <h1 className="font-display mb-3 text-[36px] leading-[1.05] text-[#102D24]">
-              PASSWORD UPDATED
-            </h1>
-            <p className="text-[14px] leading-relaxed font-medium text-[#52665D]">
-              Your password for <strong className="text-[#102D24]">{email}</strong> has been reset. You can now sign in.
-            </p>
-            <div className="mt-auto pt-8">
-              <Button variant="primary" size="lg" onClick={() => navigate('/login')}>
-                Back to sign in
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
+      <form onSubmit={handleSubmit} className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0">
+        <h1 className="font-display mb-3 text-[36px] leading-[1.05] text-[#102D24]">
+          {signedIn ? 'NEW PASSWORD' : 'RESET PASSWORD'}
+        </h1>
+        <p className="mb-6 text-[14px] leading-relaxed font-medium text-[#52665D]">
+          {signedIn ? 'Choose the password you’ll sign in with from now on.'
+            : sentTo ? `If ${sentTo} has an account, a reset link is on its way. Open it on this device.`
+            : 'Type your account email and we’ll send you a link.'}
+        </p>
+        <div className="flex flex-col gap-3.5">
+          {signedIn ? (
+            <>
+              <Input label="New password" icon="lock" type="password" autoComplete="new-password" authBorder
+                value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <Input label="Repeat new password" icon="lock" type="password" autoComplete="new-password" authBorder
+                value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+            </>
+          ) : !sentTo && (
+            <Input label="Email address" icon="mail" type="email" autoComplete="email" authBorder
+              value={email} onChange={(e) => setEmail(e.target.value)} required />
+          )}
+        </div>
+        {error && <p role="alert" className="mt-3 text-[13px] font-semibold text-[#B91C1C]">{error}</p>}
+        <div className="mt-auto flex flex-col gap-2 pt-8">
+          {(signedIn || !sentTo) && (
+            <Button type="submit" size="lg" disabled={busy}>{signedIn ? 'Change password' : 'Send reset link'}</Button>
+          )}
+          <button type="button" onClick={() => navigate('/login')}
+            className="h-[46px] w-full text-[14px] font-bold text-[#102D24] underline underline-offset-4 cursor-pointer">
+            {signedIn ? 'Back to Relay' : 'Back to sign in'}
+          </button>
+        </div>
+      </form>
     </AuthLayout>
   );
 };

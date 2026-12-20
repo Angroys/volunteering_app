@@ -1,17 +1,34 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { BrandHeader, TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
-import { Input, Toggle } from '../../components/ui/Input';
+import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
-import { AVAILABILITY_REVIEWS, AvailabilitySlot } from '../../data/mockData';
+import { AvailabilityEditor } from '../../components/ui/Availability';
+import { Empty } from '../../components/ui/Empty';
+import type { VolunteerRecord } from '../../data/types';
+import { api } from '../../lib/api';
+import { DAYS, fmtMinutes, type Slot } from '../../lib/format';
+import { shiftLine } from '../shared/staff';
 import { useApp } from '../../store/AppContext';
-import { formatAvailabilitySlots } from '../../utils/notifications';
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+interface ImportSummary {
+  volunteers: number;
+  shifts: number;
+  assignments: number;
+  to_review: number;
+  merge_conflicts: number;
+  warnings: string[];
+}
+
+const filesForm = (files: File[]) => {
+  const form = new FormData();
+  files.forEach((f) => form.append('files', f));
+  return form;
+};
 
 export const VolunteersListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,18 +36,15 @@ export const VolunteersListPage: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'available' | 'review'>('all');
   const [query, setQuery] = useState('');
 
-  const filtered = volunteers.filter((v) => {
-    const matchesQuery =
-      v.name.toLowerCase().includes(query.toLowerCase()) ||
-      v.preferredRole.toLowerCase().includes(query.toLowerCase());
-    if (!matchesQuery) return false;
-    const hasAvail = (v.availabilitySlots?.length ?? 0) > 0;
-    if (filter === 'available') return hasAvail;
-    if (filter === 'review') return !hasAvail;
-    return true;
-  });
+  const upcoming = (v: VolunteerRecord) => v.shifts.filter((s) => !s.ended);
+  const filtered = volunteers.filter(
+    (v) => v.name.toLowerCase().includes(query.toLowerCase()) && (filter === 'all' || !upcoming(v).length)
+  );
 
-  const needsReviewCount = volunteers.filter((v) => (v.availabilitySlots?.length ?? 0) === 0).length;
+  const handleFilter = (next: 'all' | 'available' | 'review') => {
+    if (next === 'review') navigate('/organizer/import/review');
+    else setFilter(next);
+  };
 
   return (
     <PageTransition className="pb-28 md:pb-12">
@@ -44,82 +58,58 @@ export const VolunteersListPage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[980px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-              VOLUNTEERS
-            </h1>
-            <span className="text-[13px] font-bold text-[#52665D]">
-              {volunteers.length} total
-              {needsReviewCount > 0 ? ` · ${needsReviewCount} missing availability` : ''}
-            </span>
-          </div>
+        <h1 className="font-display text-[34px] leading-none text-[#102D24]">
+          VOLUNTEERS
+        </h1>
 
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or role"
-            className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name"
+          className="mt-4 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
+        />
+
+        <div className="mt-3">
+          <SegmentedControl
+            layoutId="org-volunteers-filter"
+            value={filter}
+            onChange={handleFilter}
+            activeColor="white"
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'available', label: 'No shift' },
+              { value: 'review', label: 'Review' },
+            ]}
           />
+        </div>
 
-          <div className="mt-3">
-            <SegmentedControl
-              layoutId="org-volunteers-filter"
-              value={filter}
-              onChange={setFilter}
-              activeColor="white"
-              options={[
-                { value: 'all', label: `All (${volunteers.length})` },
-                { value: 'available', label: 'With times' },
-                { value: 'review', label: `Needs review (${needsReviewCount})` },
-              ]}
-            />
-          </div>
+        <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+          {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody here.</p>}
+          {filtered.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => navigate(`/organizer/volunteer/${v.id}`)}
+              className="flex items-center justify-between py-3.5 text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-[15px] font-bold text-[#102D24]">{v.name}</p>
+                <p className="text-[12px] font-medium text-[#52665D]">
+                  {upcoming(v)[0] ? shiftLine(upcoming(v)[0]) : v.availability}
+                </p>
+              </div>
+              <StatusBadge tone={v.needsReview ? 'error' : upcoming(v).length ? 'confirmed' : 'pending'}>
+                {v.needsReview ? 'Review' : upcoming(v).length ? 'Assigned' : 'No shift'}
+              </StatusBadge>
+            </button>
+          ))}
+        </div>
 
-          {filtered.length === 0 ? (
-            <div className="mt-5 rounded-[18px] bg-[#F3F8F0] p-6 text-center">
-              <p className="text-[14px] font-semibold text-[#52665D]">
-                No volunteers match this filter.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-              {filtered.map((v) => {
-                const hasAvail = (v.availabilitySlots?.length ?? 0) > 0;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => navigate(`/organizer/volunteer/${v.id}`)}
-                    className="flex items-center justify-between gap-3 py-3.5 text-left cursor-pointer"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-bold text-[#102D24]">
-                        {v.name}{' '}
-                        <span className="text-[12px] font-medium text-[#52665D]">
-                          · Age {v.age}
-                        </span>
-                      </p>
-                      <p className="truncate text-[12px] font-medium text-[#52665D]">
-                        {v.preferredRole} · {formatAvailabilitySlots(v.availabilitySlots)}
-                      </p>
-                    </div>
-                    <StatusBadge tone={hasAvail ? 'confirmed' : 'error'}>
-                      {hasAvail ? v.status : 'No times'}
-                    </StatusBadge>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="mt-5 grid grid-cols-2 gap-2.5">
-            <Button variant="primary" size="md" onClick={() => navigate('/organizer/import')}>
-              Import CSV
-            </Button>
-            <Button variant="outline" size="md" onClick={() => navigate('/organizer/auto-assign')}>
-              Auto-assign
-            </Button>
-          </div>
+        <div className="mt-5">
+          <Button variant="primary" onClick={() => navigate('/organizer/import')}>
+            Import CSV
+          </Button>
+        </div>
         </div>
       </main>
     </PageTransition>
@@ -129,77 +119,31 @@ export const VolunteersListPage: React.FC = () => {
 export const VolunteerDetailsPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { volunteers, updateVolunteerAvailability, showToast } = useApp();
-  const v = volunteers.find((item) => item.id === id) ?? volunteers[0];
-
-  const [editOpen, setEditOpen] = useState(false);
-  const [slots, setSlots] = useState<AvailabilitySlot[]>(v?.availabilitySlots ?? []);
-  const [newDay, setNewDay] = useState('Sat');
-  const [newFrom, setNewFrom] = useState('08:00');
-  const [newUntil, setNewUntil] = useState('12:00');
-
-  if (!v) return null;
-
-  const openEditor = () => {
-    setSlots(v.availabilitySlots ?? []);
-    setEditOpen(true);
-  };
-
-  const addSlot = () => {
-    if (newFrom >= newUntil) {
-      showToast('End time must be after start time');
-      return;
-    }
-    setSlots((prev) => [
-      ...prev,
-      { id: `slot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, day: newDay, from: newFrom, until: newUntil },
-    ]);
-  };
-
-  const saveSlots = () => {
-    updateVolunteerAvailability(v.id, slots);
-    setEditOpen(false);
-  };
-
-  const hasAvail = (v.availabilitySlots?.length ?? 0) > 0;
+  const { volunteers, act } = useApp();
+  const [slots, setSlots] = useState<Slot[] | null>(null);
+  const v = volunteers.find((item) => item.id === id)!;
+  const next = v.shifts.filter((s) => !s.ended);
 
   const rows = [
     { label: 'Phone', value: v.phone },
     { label: 'Email', value: v.email },
-    { label: 'Age', value: v.age < 18 ? `${v.age} (restricted from 18+)` : String(v.age) },
-    { label: 'Availability', value: formatAvailabilitySlots(v.availabilitySlots) },
-    { label: 'Preferred role', value: v.preferredRole },
-    { label: 'Current assignment', value: v.assignedShift ?? 'Not assigned yet' },
-    { label: 'Hours worked', value: v.hoursWorked },
+    { label: 'Age', value: v.age },
+    { label: 'Availability', value: v.availability },
+    { label: 'Current assignment', value: next.map(shiftLine).join(', ') || 'None' },
+    { label: 'Hours worked', value: fmtMinutes(v.minutes) },
   ];
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Volunteer details" onBack={() => navigate('/organizer/volunteers')} />
+      <TopBar title="Volunteer details" />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-              {v.name.toUpperCase()}
-            </h1>
-            <p className="mt-1.5 text-[14px] font-semibold text-[#00543B]">
-              {v.status}  ·  {v.role}
-            </p>
-          </div>
-          <Button variant="lime" size="sm" fullWidth={false} onClick={openEditor}>
-            Edit availability
-          </Button>
-        </div>
-
-        {!hasAvail && (
-          <div className="mt-4 flex items-center gap-2.5 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3">
-            <Icon name="warning" size={20} className="shrink-0 text-[#B42318]" />
-            <p className="text-[13px] font-medium text-[#7F1D1D]">
-              No availability saved. Auto-assign will skip {v.shortName} until times are added.
-            </p>
-          </div>
-        )}
+        <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+          {v.name.toUpperCase()}
+        </h1>
+        <p className="mt-1.5 text-[14px] font-semibold text-[#00543B]">
+          {next.length ? `Assigned  ·  ${next[0].role}` : 'No upcoming shift'}
+        </p>
 
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {rows.map((r) => (
@@ -210,136 +154,80 @@ export const VolunteerDetailsPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="mt-auto grid grid-cols-2 gap-2.5 pt-8">
-          <Button variant="primary" size="md" onClick={() => navigate('/organizer/shifts')}>
+        <div className="mt-auto pt-8">
+          <Button variant="primary" onClick={() => navigate('/organizer/shifts')}>
             Assign to shift
           </Button>
-          <Button variant="outline" size="md" onClick={openEditor}>
-            Edit times
-          </Button>
+          <Button variant="outline" className="mt-2.5" onClick={() => setSlots(v.slots)}>Edit availability</Button>
         </div>
       </main>
-
-      <BottomSheet
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title="EDIT AVAILABILITY"
-      >
-        <p className="text-[13px] font-medium text-[#52665D]">
-          Set when <strong>{v.name}</strong> is available so auto-assign can match them to shifts.
-        </p>
-
-        <div className="mt-4 flex flex-col gap-2">
-          {slots.length === 0 ? (
-            <p className="rounded-[14px] bg-[#F3F8F0] px-3 py-2.5 text-[12px] font-medium text-[#52665D]">
-              No slots yet. Add one below.
-            </p>
-          ) : (
-            slots.map((s, idx) => (
-              <div
-                key={`${s.day}-${s.from}-${idx}`}
-                className="flex items-center justify-between rounded-[14px] border border-[#DDE8DF] bg-[#F3F8F0] px-3.5 py-2.5"
-              >
-                <span className="text-[14px] font-bold text-[#102D24]">
-                  {s.day} · {s.from} – {s.until}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSlots((prev) => prev.filter((_, i) => i !== idx))}
-                  className="text-[12px] font-bold text-[#B42318] cursor-pointer"
-                >
-                  Remove
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <select
-            value={newDay}
-            onChange={(e) => setNewDay(e.target.value)}
-            className="h-[44px] rounded-[12px] border border-[#CDDCCF] bg-white px-2 text-[13px] font-semibold text-[#102D24]"
-          >
-            {DAYS.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-          <input
-            type="time"
-            value={newFrom}
-            onChange={(e) => setNewFrom(e.target.value)}
-            className="h-[44px] rounded-[12px] border border-[#CDDCCF] bg-white px-2 text-[13px] font-semibold text-[#102D24]"
-          />
-          <input
-            type="time"
-            value={newUntil}
-            onChange={(e) => setNewUntil(e.target.value)}
-            className="h-[44px] rounded-[12px] border border-[#CDDCCF] bg-white px-2 text-[13px] font-semibold text-[#102D24]"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={addSlot}
-          className="mt-2 h-[40px] w-full rounded-full border border-[#00543B] text-[13px] font-bold text-[#00543B] cursor-pointer"
-        >
-          + Add time slot
-        </button>
-
-        <div className="mt-5 flex flex-col gap-2">
-          <Button variant="primary" size="md" onClick={saveSlots}>
-            Save availability
-          </Button>
-          <Button variant="outline" size="md" onClick={() => setEditOpen(false)}>
-            Cancel
-          </Button>
-        </div>
+      <BottomSheet open={!!slots} onClose={() => setSlots(null)} title="AVAILABILITY">
+        <AvailabilityEditor slots={slots ?? []} onChange={setSlots} />
+        <Button variant="primary" className="mt-4" onClick={async () => {
+          const ok = await act(() => api(`/organizer/volunteers/${v.id}/availability`, { method: 'PUT', body: slots }), 'Availability updated');
+          if (ok) setSlots(null);
+        }}>
+          Save availability
+        </Button>
       </BottomSheet>
     </PageTransition>
   );
 };
 
+const card =
+  'flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2';
+
 export const ImportCsvPage: React.FC = () => {
   const navigate = useNavigate();
+  const { activeEvent, importFiles, setImportFiles } = useApp();
 
   return (
     <PageTransition className="flex flex-col pb-8">
       <TopBar title="Import CSV" onBack={() => navigate('/organizer/volunteers')} />
 
-      <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
+      <main className={card}>
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           IMPORT CSV
         </h1>
         <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-          Upload your files for Valea Morilor cleanup.
+          Upload your files for {activeEvent!.title}. Volunteers and shifts can be in one file or several.
         </p>
 
         <div className="mt-6 flex flex-col gap-3">
-          {[
-            { label: 'VOLUNTEERS', file: 'voluntari.csv', meta: '150 entries' },
-            { label: 'SHIFTS', file: 'ture.csv', meta: '14 shifts' },
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => navigate('/organizer/import/preview')}
-              className="flex items-center justify-between rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-4 text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
-                  <Icon name="description" size={20} />
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold tracking-wide text-[#52665D]">
-                    {item.label}
-                  </p>
-                  <p className="text-[15px] font-bold text-[#102D24]">{item.file}</p>
-                  <p className="text-[12px] font-medium text-[#52665D]">{item.meta}</p>
-                </div>
+          {importFiles.map((f) => (
+            <div key={f.name} className="flex items-center gap-3 rounded-[20px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
+              <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
+                <Icon name="description" size={20} />
               </div>
-              <span className="text-[13px] font-bold text-[#00543B]">Change</span>
-            </button>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-bold text-[#102D24]">{f.name}</p>
+                <p className="text-[12px] font-medium text-[#52665D]">{Math.ceil(f.size / 1024)} KB</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportFiles(importFiles.filter((x) => x !== f))}
+                className="text-[13px] font-bold text-[#00543B] cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
           ))}
+          <label className="flex items-center justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed border-[#00543B] p-5 text-[14px] font-bold text-[#00543B] cursor-pointer focus-within:border-solid">
+            <Icon name="upload_file" size={20} />
+            {importFiles.length ? 'Add another file' : 'Choose CSV or Excel files'}
+            <input
+              type="file"
+              multiple
+              accept=".csv,.tsv,.xlsx"
+              className="sr-only"
+              onChange={(e) => {
+                const picked = [...(e.target.files ?? [])];
+                // Picking the same name again replaces the file.
+                setImportFiles([...importFiles.filter((f) => !picked.some((p) => p.name === f.name)), ...picked]);
+                e.target.value = '';
+              }}
+            />
+          </label>
         </div>
 
         <div className="mt-6 rounded-[18px] bg-[#E3F5CE] p-4">
@@ -350,7 +238,7 @@ export const ImportCsvPage: React.FC = () => {
         </div>
 
         <div className="mt-auto pt-8">
-          <Button variant="primary" onClick={() => navigate('/organizer/import/preview')}>
+          <Button variant="primary" disabled={!importFiles.length} onClick={() => navigate('/organizer/import/preview')}>
             Review import
           </Button>
         </div>
@@ -361,79 +249,110 @@ export const ImportCsvPage: React.FC = () => {
 
 export const ImportPreviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { showToast } = useApp();
+  const { activeEvent, importFiles, setImportFiles, act } = useApp();
+  const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [error, setError] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!importFiles.length) return;
+    let cancelled = false;
+    api<ImportSummary>('/organizer/import/preview', { form: filesForm(importFiles) })
+      .then((r) => { if (!cancelled) setSummary(r); })
+      .catch((e: Error) => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, [importFiles]);
+
+  if (!importFiles.length) return <Navigate to="/organizer/import" replace />;
+
+  const handleImport = async () => {
+    setBusy(true);
+    const form = filesForm(importFiles);
+    form.append('event_id', activeEvent!.id);
+    form.append('consent', 'true');
+    const ok = await act(
+      () => api('/organizer/import', { form }),
+      `${summary!.volunteers} volunteers and ${summary!.shifts} shifts imported`
+    );
+    setBusy(false);
+    if (!ok) return;
+    navigate(summary!.to_review ? '/organizer/import/review' : '/organizer/shifts');
+    setImportFiles([]);
+  };
 
   return (
     <PageTransition className="flex flex-col pb-8">
       <TopBar title="Import preview" onBack={() => navigate('/organizer/import')} />
 
-      <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
+      <main className={card}>
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           IMPORT RESULTS
         </h1>
+        <p className="mt-2 text-[14px] font-medium text-[#52665D]">
+          {error || (summary ? `Nothing is saved yet. These go into ${activeEvent!.title}.` : 'Reading your files…')}
+        </p>
 
-        <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
-          <div>
-            <p className="font-display text-[30px] leading-none text-[#102D24]">150</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Rows read</p>
-          </div>
-          <div>
-            <p className="font-display text-[30px] leading-none text-[#00543B]">137</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Unique</p>
-          </div>
-          <div>
-            <p className="font-display text-[30px] leading-none text-[#102D24]">13</p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Merged</p>
-          </div>
-        </div>
+        {summary && (
+          <>
+            <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
+              {[
+                { label: 'Volunteers', value: summary.volunteers },
+                { label: 'Shifts', value: summary.shifts },
+                { label: 'Assignments', value: summary.assignments },
+              ].map((x) => (
+                <div key={x.label}>
+                  <p className="font-display text-[30px] leading-none text-[#102D24]">{x.value}</p>
+                  <p className="mt-1 text-[12px] font-medium text-[#52665D]">{x.label}</p>
+                </div>
+              ))}
+            </div>
 
-        <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          <div className="flex items-center justify-between py-4">
-            <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Shifts</p>
-              <p className="text-[13px] font-medium text-[#52665D]">
-                Start, end, role and capacity
-              </p>
+            <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+              <div className="flex items-center justify-between gap-3 py-4">
+                <div>
+                  <p className="text-[15px] font-bold text-[#102D24]">Availability</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">Unclear times to check after the import</p>
+                </div>
+                <StatusBadge tone={summary.to_review ? 'error' : 'confirmed'}>{summary.to_review} to review</StatusBadge>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-4">
+                <div>
+                  <p className="text-[15px] font-bold text-[#102D24]">Merged sign-ups</p>
+                  <p className="text-[13px] font-medium text-[#52665D]">The same person with different details</p>
+                </div>
+                <StatusBadge tone="pending">{summary.merge_conflicts} with differences</StatusBadge>
+              </div>
             </div>
-            <span className="text-[13px] font-bold text-[#00543B]">14 loaded</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('/organizer/import/review')}
-            className="flex items-center justify-between py-4 text-left cursor-pointer"
-          >
-            <div>
-              <p className="text-[15px] font-bold text-[#102D24]">Availability</p>
-              <p className="text-[13px] font-medium text-[#52665D]">
-                Check unclear time ranges
-              </p>
-            </div>
-            <div className="flex items-center gap-1">
-              <StatusBadge tone="error">4 to review</StatusBadge>
-              <Icon name="chevron_right" size={18} className="text-[#102D24]" />
-            </div>
-          </button>
-        </div>
 
-        <div className="mt-5 rounded-[18px] bg-[#E3F5CE] p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[#00543B]">
-            Merged sign-up
-          </p>
-          <p className="mt-1 text-[15px] font-bold text-[#102D24]">Ana Moraru</p>
-          <p className="text-[13px] font-medium text-[#52665D]">
-            2 entries matched by email. Saturday 08:00 – 16:00 · Logistics
-          </p>
-        </div>
+            {summary.warnings.length > 0 && (
+              <details className="mt-5 rounded-[18px] bg-[#F3F8F0] p-4">
+                <summary className="text-[14px] font-bold text-[#102D24] cursor-pointer">Notes from the import</summary>
+                <ul className="mt-2 flex flex-col gap-1 text-[13px] font-medium text-[#52665D]">
+                  {summary.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                </ul>
+              </details>
+            )}
+
+            <label className="mt-5 flex items-start gap-3 text-[13px] font-medium text-[#52665D] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#00543B]"
+              />
+              <span>The people in these files agreed to share their details for this event.</span>
+            </label>
+          </>
+        )}
 
         <div className="mt-auto pt-8">
           <Button
             variant="primary"
-            onClick={() => {
-              showToast('137 volunteers & 14 shifts imported');
-              navigate('/organizer/shifts');
-            }}
+            disabled={!consent || busy || !summary || !(summary.volunteers || summary.shifts)}
+            onClick={handleImport}
           >
-            Confirm import
+            {busy ? 'Importing…' : 'Confirm import'}
           </Button>
         </div>
       </main>
@@ -443,92 +362,94 @@ export const ImportPreviewPage: React.FC = () => {
 
 export const ReviewAvailabilityPage: React.FC = () => {
   const navigate = useNavigate();
-  const { showToast } = useApp();
-  const [idx, setIdx] = useState(0);
-  const current = AVAILABILITY_REVIEWS[idx % AVAILABILITY_REVIEWS.length];
-  const [day, setDay] = useState(current.defaultDay);
-  const [from, setFrom] = useState(current.defaultFrom);
-  const [until, setUntil] = useState(current.defaultUntil);
-
-  const nextOrBack = (msg: string) => {
-    showToast(msg);
-    if (idx < AVAILABILITY_REVIEWS.length - 1) {
-      const next = AVAILABILITY_REVIEWS[idx + 1];
-      setIdx(idx + 1);
-      setDay(next.defaultDay);
-      setFrom(next.defaultFrom);
-      setUntil(next.defaultUntil);
-    } else {
-      navigate('/organizer/import/preview');
-    }
-  };
+  const { volunteers } = useApp();
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const left = volunteers.filter((v) => v.needsReview && !skipped.includes(v.id));
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Review availability" onBack={() => navigate('/organizer/import/preview')} />
-
-      <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
+      <TopBar title="Review availability" onBack={() => navigate('/organizer/volunteers')} />
+      <main className={card}>
         <div className="flex items-baseline justify-between">
           <h1 className="font-display text-[34px] leading-none text-[#102D24]">
             AVAILABILITY
           </h1>
-          <span className="text-[14px] font-bold text-[#00543B]">
-            {idx + 1} of {AVAILABILITY_REVIEWS.length}
-          </span>
+          <span className="text-[14px] font-bold text-[#00543B]">{left.length} left</span>
         </div>
-
-        <p className="mt-3 text-[20px] font-bold text-[#102D24]">{current.name}</p>
-
-        <div className="mt-3 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[#52665D]">
-            Original CSV entry
-          </p>
-          <p className="mt-1 text-[16px] font-bold text-[#102D24]">“{current.raw}”</p>
-          <p className="mt-1 text-[13px] font-medium text-[#B91C1C]">
-            {current.note} — confirm before assigning a shift.
-          </p>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-3.5">
-          <Input label="Day" value={day} onChange={(e) => setDay(e.target.value)} />
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <Input label="Until" value={until} onChange={(e) => setUntil(e.target.value)} />
+        {left[0] ? (
+          <AvailabilityForm key={left[0].id} person={left[0]} onSkip={() => setSkipped([...skipped, left[0].id])} />
+        ) : (
+          <div className="mt-6 flex flex-col gap-4">
+            <Empty icon="check_circle" title={skipped.length ? 'The rest can wait' : 'All times are clear'} />
+            <Button variant="primary" onClick={() => navigate('/organizer/volunteers')}>Back to volunteers</Button>
           </div>
-        </div>
-
-        <p className="mt-5 text-[12px] font-medium text-[#52665D]">
-          Other entries: sâmbătă 8-12 → Sat, 08:00 – 12:00
-        </p>
-
-        <div className="mt-auto flex flex-col gap-2.5 pt-8">
-          <Button variant="primary" onClick={() => nextOrBack('Availability updated')}>
-            Save changes
-          </Button>
-          <Button variant="outline" onClick={() => nextOrBack('Skipped for now')}>
-            Skip for now
-          </Button>
-        </div>
+        )}
       </main>
     </PageTransition>
   );
 };
 
+const AvailabilityForm: React.FC<{ person: VolunteerRecord; onSkip: () => void }> = ({ person, onSkip }) => {
+  const { act, showToast } = useApp();
+  const [day, setDay] = useState('-1');
+  const [from, setFrom] = useState('');
+  const [until, setUntil] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (until <= from) return showToast('“Until” must be after “From”');
+    setBusy(true);
+    await act(
+      () => api(`/organizer/volunteers/${person.id}/availability`, {
+        method: 'PUT', body: [{ weekday: Number(day), start: from, end: until }],
+      }),
+      'Availability updated'
+    );
+    setBusy(false);
+  };
+
+  return (
+    <form onSubmit={handleSave} className="flex flex-1 flex-col">
+      <p className="mt-3 text-[20px] font-bold text-[#102D24]">{person.name}</p>
+      <div className="mt-3 rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-[#52665D]">
+          What they wrote
+        </p>
+        <p className="mt-1 text-[16px] font-bold text-[#102D24]">“{person.availabilityRaw}”</p>
+      </div>
+
+      <div className="mt-5 flex flex-col gap-3.5">
+        <Select label="Day" value={day} onChange={(e) => setDay(e.target.value)}>
+          <option value="-1">Any day</option>
+          {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+        </Select>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="From" type="time" required value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input label="Until" type="time" required value={until} onChange={(e) => setUntil(e.target.value)} />
+        </div>
+      </div>
+
+      <div className="mt-auto flex flex-col gap-2.5 pt-8">
+        <Button type="submit" variant="primary" disabled={busy}>Save changes</Button>
+        <Button type="button" variant="outline" onClick={onSkip}>Skip for now</Button>
+      </div>
+    </form>
+  );
+};
+
 export const AutoAssignPage: React.FC = () => {
   const navigate = useNavigate();
-  const { events, activeEventId, setActiveEventId, volunteers, autoAssignRules, setAutoAssignRules } =
-    useApp();
 
-  const activeEvent = events.find((e) => e.id === activeEventId) ?? events[0];
-  const missingCount = volunteers.filter((v) => (v.availabilitySlots?.length ?? 0) === 0).length;
+  const { activeEvent } = useApp();
 
-  const ruleDefs: { key: keyof typeof autoAssignRules; title: string; desc: string }[] = [
-    { key: 'fullAvailability', title: 'Full availability', desc: 'Only assign people who can stay throughout.' },
-    { key: 'minimumFirst', title: 'Minimum coverage first', desc: 'Fill gaps before adding extra volunteers.' },
-    { key: 'respectCapacity', title: 'Respect capacity', desc: 'Stop when the shift reaches its limit.' },
-    { key: 'noOverlap', title: 'No overlapping shifts', desc: 'Keep simultaneous assignments separate.' },
-    { key: 'preferredRoles', title: 'Preferred roles', desc: 'Prioritize volunteers’ first choices.' },
-    { key: 'consecutiveConsent', title: 'Consecutive shifts', desc: 'Ask before extending a shift.' },
+  // What assign_volunteers() in the database does, in its order.
+  const rules = [
+    { title: 'Full availability', desc: 'Only people who are free for the whole shift.' },
+    { title: 'Earliest shifts first', desc: 'Shifts are filled in the order they start.' },
+    { title: 'Respect capacity', desc: 'Stops at the maximum, or at the minimum when there is no limit.' },
+    { title: 'No overlapping shifts', desc: 'Nobody gets two shifts at the same time.' },
+    { title: 'Share the work', desc: 'People with fewer shifts are picked first.' },
   ];
 
   return (
@@ -539,54 +460,19 @@ export const AutoAssignPage: React.FC = () => {
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           AUTO-ASSIGN
         </h1>
-
-        <label className="mt-4 flex flex-col gap-1">
-          <span className="text-[12px] font-bold uppercase tracking-wide text-[#52665D]">
-            Target event
-          </span>
-          <select
-            value={activeEvent?.id ?? ''}
-            onChange={(e) => setActiveEventId(e.target.value)}
-            className="h-[48px] rounded-[16px] border border-[#CDDCCF] bg-white px-3.5 text-[14px] font-bold text-[#102D24]"
-          >
-            {events.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.title} ({ev.ageRestriction ?? 'All ages'}{!ev.published ? ' · Draft' : ''})
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {missingCount > 0 && (
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-[16px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3">
-            <p className="text-[12px] font-medium text-[#7F1D1D]">
-              <strong>{missingCount}</strong> volunteer{missingCount > 1 ? 's have' : ' has'} no saved availability and will be skipped.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/organizer/volunteers')}
-              className="shrink-0 text-[12px] font-bold text-[#B42318] underline cursor-pointer"
-            >
-              Fix
-            </button>
-          </div>
-        )}
+        <p className="mt-1 text-[14px] font-medium text-[#52665D]">{activeEvent!.title}</p>
 
         <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
           ASSIGNMENT RULES
         </h2>
         <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-          {ruleDefs.map((r) => (
-            <div key={r.key} className="flex items-center justify-between gap-3 py-3.5">
+          {rules.map((r) => (
+            <div key={r.title} className="flex items-start gap-3 py-3.5">
+              <Icon name="check_circle" size={20} className="mt-0.5 shrink-0 text-[#00543B]" filled />
               <div>
                 <p className="text-[15px] font-bold text-[#102D24]">{r.title}</p>
                 <p className="text-[13px] font-medium text-[#52665D]">{r.desc}</p>
               </div>
-              <Toggle
-                checked={autoAssignRules[r.key]}
-                onChange={(val) => setAutoAssignRules({ [r.key]: val })}
-                label={r.title}
-              />
             </div>
           ))}
         </div>
@@ -603,13 +489,31 @@ export const AutoAssignPage: React.FC = () => {
 
 export const AssignmentPreviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { events, activeEventId, computeAutoAssignPlan, applyAutoAssignPlan } = useApp();
+  const { activeEvent, act } = useApp();
+  const ev = activeEvent!;
+  const [plan, setPlan] = useState<{ shift_id: string }[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const activeEvent = events.find((e) => e.id === activeEventId) ?? events[0];
-  const plan = useMemo(
-    () => computeAutoAssignPlan(activeEvent?.id ?? 'valea-morilor'),
-    [activeEvent?.id, computeAutoAssignPlan]
-  );
+  useEffect(() => {
+    let cancelled = false;
+    api<{ assigned: { shift_id: string }[] }>('/organizer/assign', { body: { event: ev.title, dry_run: true } })
+      .then((r) => { if (!cancelled) setPlan(r.assigned); })
+      .catch((e: Error) => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, [ev.title]);
+
+  const after = ev.shifts.map((s) => ({
+    ...s, registered: s.registered + (plan ?? []).filter((a) => a.shift_id === s.id).length,
+  }));
+  const short = after.filter((s) => s.registered < s.min);
+
+  const handleConfirm = async () => {
+    setBusy(true);
+    const ok = await act(() => api('/organizer/assign', { body: { event: ev.title } }), 'Volunteers assigned and notified');
+    setBusy(false);
+    if (ok) navigate('/organizer/shifts');
+  };
 
   return (
     <PageTransition className="flex flex-col pb-8">
@@ -619,120 +523,61 @@ export const AssignmentPreviewPage: React.FC = () => {
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">
           REVIEW PLAN
         </h1>
-        <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-          {activeEvent?.title} {activeEvent?.ageRestriction ? `· ${activeEvent.ageRestriction} enforced` : ''}
-        </p>
 
-        <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
-          <div>
-            <p className="font-display text-[30px] leading-none text-[#00543B]">
-              {plan.assignments.length}
-            </p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Proposed</p>
-          </div>
-          <div>
-            <p className="font-display text-[30px] leading-none text-[#B42318]">
-              {plan.shortShifts.length}
-            </p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Below min</p>
-          </div>
-          <div>
-            <p className="font-display text-[30px] leading-none text-[#102D24]">
-              {plan.skipped.length}
-            </p>
-            <p className="mt-1 text-[12px] font-medium text-[#52665D]">Skipped</p>
-          </div>
-        </div>
-
-        {/* Proposed matches */}
-        <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-          PROPOSED MATCHES ({plan.assignments.length})
-        </h2>
-        {plan.assignments.length === 0 ? (
-          <p className="rounded-[16px] bg-[#F3F8F0] p-4 text-[13px] font-medium text-[#52665D]">
-            No new matches found with the current availability and rules.
-          </p>
-        ) : (
-          <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            {plan.assignments.map((item, i) => (
-              <div key={`${item.shiftId}-${item.volunteerId}-${i}`} className="flex items-center justify-between py-3.5">
-                <div>
-                  <p className="text-[15px] font-bold text-[#102D24]">
-                    {item.volunteerName} → {item.shiftLabel}
-                  </p>
-                  <p className="text-[12px] font-medium text-[#52665D]">{item.reason}</p>
-                </div>
-                <StatusBadge tone="confirmed">Match</StatusBadge>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Skipped volunteers */}
-        {plan.skipped.length > 0 && (
+        {!plan && <p className="mt-4 text-[14px] font-medium text-[#52665D]">{error || 'Working out the plan…'}</p>}
+        {plan && (
           <>
-            <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-              SKIPPED VOLUNTEERS ({plan.skipped.length})
-            </h2>
-            <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-              {plan.skipped.map((s) => (
-                <div key={s.volunteerId} className="flex items-center justify-between gap-2 py-3.5">
-                  <div>
-                    <p className="text-[15px] font-bold text-[#102D24]">{s.volunteerName}</p>
-                    <p className="text-[12px] font-medium text-[#B42318]">{s.reason}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/organizer/volunteer/${s.volunteerId}`)}
-                    className="shrink-0 rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[12px] font-bold text-[#00543B] cursor-pointer"
-                  >
-                    Edit availability
-                  </button>
+            <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
+              {[
+                { label: 'New assignments', value: plan.length },
+                { label: 'Shifts', value: after.length },
+                { label: 'Covered', value: after.length - short.length },
+              ].map((x) => (
+                <div key={x.label}>
+                  <p className="font-display text-[30px] leading-none text-[#102D24]">{x.value}</p>
+                  <p className="mt-1 text-[12px] font-medium text-[#52665D]">{x.label}</p>
                 </div>
               ))}
             </div>
-          </>
-        )}
 
-        {/* Short shifts */}
-        {plan.shortShifts.length > 0 && (
-          <>
-            <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-              NEEDS ATTENTION
-            </h2>
-            <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-              {plan.shortShifts.map((sh) => (
-                <button
-                  key={sh.shiftId}
-                  type="button"
-                  onClick={() => navigate(`/organizer/shift/${sh.shiftId}`)}
-                  className="flex items-center justify-between py-4 text-left cursor-pointer"
-                >
-                  <div>
-                    <p className="text-[15px] font-bold text-[#102D24]">{sh.role}</p>
-                    <p className="text-[13px] font-medium text-[#52665D]">
-                      {sh.time}  ·  {sh.registered} / {sh.max}
-                    </p>
-                  </div>
-                  <StatusBadge tone="error">Need {Math.max(0, sh.min - sh.registered)}</StatusBadge>
-                </button>
-              ))}
-            </div>
+            {short.length > 0 && (
+              <>
+                <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
+                  STILL BELOW MINIMUM
+                </h2>
+                <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+                  {short.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => navigate(`/organizer/shift/${s.id}`)}
+                      className="flex items-center justify-between py-4 text-left cursor-pointer"
+                    >
+                      <div>
+                        <p className="text-[15px] font-bold text-[#102D24]">{s.role}</p>
+                        <p className="text-[13px] font-medium text-[#52665D]">
+                          {s.date}, {s.startTime} – {s.endTime}  ·  {s.registered} of {s.min}
+                        </p>
+                      </div>
+                      <StatusBadge tone="error">Need {s.min - s.registered}</StatusBadge>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
 
         <div className="mt-auto pt-8">
+          <p className="mb-3 text-center text-[12px] font-medium text-[#52665D]">
+            Everyone who gets a shift is notified.
+          </p>
           <Button
             variant="primary"
-            disabled={plan.assignments.length === 0}
-            onClick={() => {
-              applyAutoAssignPlan(plan);
-              navigate('/organizer/shifts');
-            }}
+            disabled={!plan?.length || busy}
+            onClick={handleConfirm}
           >
-            {plan.assignments.length > 0
-              ? `Confirm ${plan.assignments.length} assignment${plan.assignments.length > 1 ? 's' : ''}`
-              : 'Nothing to apply'}
+            {plan?.length === 0 ? 'Nobody else fits' : 'Confirm assignments'}
           </Button>
         </div>
       </main>

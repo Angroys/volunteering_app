@@ -5,23 +5,20 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { AuthLayout } from './AuthLayout';
-import { useApp } from '../../store/AppContext';
+import { DAYS } from '../../lib/format';
+import { supabase } from '../../lib/supabase';
 
 type SignupRole = 'volunteer' | 'organizer' | 'coordinator';
 
 const ROLE_DESC: Record<SignupRole, string> = {
-  volunteer: 'Find events, join shifts and share your availability for auto-assign.',
+  volunteer: 'Find events, join shifts and track your hours.',
   organizer: 'Create events and assign volunteers. A platform admin must approve your request.',
-  coordinator: 'Check in volunteers and manage your shifts. A lead organizer must approve your request.',
+  coordinator: 'Check in volunteers and manage your shifts. An organizer must approve your request.',
 };
-
-const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-const ROLES = ['Logistics', 'Registration', 'Distribution', 'Info point', 'Site support', 'Any role'];
 
 export const SignUpPage: React.FC = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { submitRoleSignup, showToast } = useApp();
   const initialRole = (params.get('role') as SignupRole) || 'volunteer';
   const [role, setRole] = useState<SignupRole>(
     ['volunteer', 'organizer', 'coordinator'].includes(initialRole) ? initialRole : 'volunteer'
@@ -30,64 +27,53 @@ export const SignUpPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [organization, setOrganization] = useState('');
-  const [age, setAge] = useState('20');
-  const [preferredRole, setPreferredRole] = useState('Logistics');
-  const [selectedDays, setSelectedDays] = useState<string[]>(['Sat', 'Sun']);
-  const [fromTime, setFromTime] = useState('08:00');
-  const [untilTime, setUntilTime] = useState('16:00');
+  const [age, setAge] = useState('');
+  const [days, setDays] = useState<number[]>([]);
+  const [from, setFrom] = useState('08:00');
+  const [until, setUntil] = useState('16:00');
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   const needsApproval = role !== 'volunteer';
 
-  const toggleDay = (d: string) => {
-    setSelectedDays((prev) =>
-      prev.includes(d) ? prev.filter((item) => item !== d) : [...prev, d]
-    );
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const availabilitySlots =
-      role === 'volunteer'
-        ? selectedDays.map((day) => ({
-            id: `av-${day}-${Date.now()}`,
-            day,
-            from: fromTime,
-            until: untilTime,
-          }))
-        : [];
-
-    submitRoleSignup({
-      role,
-      name: fullName.trim(),
+    if (!needsApproval && days.length && until <= from) return setError('“Free until” must be after “Free from”.');
+    setBusy(true);
+    setError('');
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      age: Number(age) || 18,
-      organization: organization.trim(),
-      preferredRole,
-      availabilitySlots,
+      options: {
+        emailRedirectTo: `${window.location.origin}/login`,
+        // The server reads these on first sign-in. A requested role only files
+        // a request; it never grants anything.
+        data: {
+          full_name: fullName.trim(),
+          consent: String(consent),
+          ...(needsApproval ? { requested_role: role, organization: organization.trim() } : {
+            age,
+            availability: days.map((weekday) => ({ weekday, start: from, end: until })),
+          }),
+        },
+      },
     });
-
-    if (needsApproval) {
-      showToast(
-        role === 'organizer'
-          ? 'Organizer request sent to Platform Admin!'
-          : 'Coordinator request sent to Lead Organizer!'
-      );
-      navigate(`/pending-approval?role=${role}`);
-    } else {
-      showToast('Account & availability saved — welcome to Relay!');
-      navigate('/volunteer');
-    }
+    setBusy(false);
+    if (error) setError(error.message);
+    else navigate(data.session ? '/login' : `/login?confirm=${encodeURIComponent(email.trim())}`);
   };
 
   return (
     <AuthLayout onLogoClick={() => navigate('/login')}>
       <form onSubmit={handleSubmit} className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0">
-        <h1 className="font-display mb-5 text-[36px] leading-[1.05] text-[#102D24]">
+        <h1 className="font-display mb-6 text-[38px] leading-[1.05] text-[#102D24]">
           CREATE ACCOUNT
         </h1>
 
-        <p className="mb-2 text-[14px] font-semibold text-[#102D24]">Choose your role</p>
+        <p className="mb-2.5 text-[14px] font-semibold text-[#102D24]">
+          Choose your role
+        </p>
         <SegmentedControl
           layoutId="signup-role-switch"
           value={role}
@@ -99,11 +85,11 @@ export const SignUpPage: React.FC = () => {
           ]}
         />
 
-        <p className="mt-2.5 mb-4 text-[13px] leading-snug font-medium text-[#52665D]">
+        <p className="mt-3 mb-5 text-[13px] leading-snug font-medium text-[#52665D]">
           {ROLE_DESC[role]}
         </p>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3.5">
           <Input
             label="Full name"
             placeholder="First and last name"
@@ -130,11 +116,9 @@ export const SignUpPage: React.FC = () => {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-
           <AnimatePresence initial={false}>
-            {needsApproval ? (
+            {needsApproval && (
               <motion.div
-                key="org"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
@@ -150,105 +134,57 @@ export const SignUpPage: React.FC = () => {
                   required={needsApproval}
                 />
               </motion.div>
-            ) : (
-              <motion.div
-                key="vol-extra"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.2 }}
-                className="flex flex-col gap-3 overflow-hidden pt-1"
-              >
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    label="Age"
-                    type="number"
-                    min={14}
-                    max={99}
-                    authBorder
-                    value={age}
-                    onChange={(e) => setAge(e.target.value)}
-                    required
-                  />
-                  <div className="flex flex-col gap-[6px]">
-                    <label className="text-[13px] font-semibold text-[#102D24]">
-                      Preferred role
-                    </label>
-                    <select
-                      value={preferredRole}
-                      onChange={(e) => setPreferredRole(e.target.value)}
-                      className="h-[52px] rounded-[16px] border border-[#849BB5] bg-white px-3 text-[14px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-3.5">
-                  <p className="text-[12px] font-bold uppercase tracking-wide text-[#00543B]">
-                    Your availability (for auto-assign)
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {DAYS.map((day) => {
-                      const active = selectedDays.includes(day);
-                      return (
-                        <button
-                          key={day}
-                          type="button"
-                          onClick={() => toggleDay(day)}
-                          className={`h-[32px] rounded-full px-3 text-[12px] font-bold transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#00543B] text-white'
-                              : 'bg-white text-[#52665D] border border-[#DDE8DF]'
-                          }`}
-                        >
-                          {day}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#52665D]">
-                        From
-                      </label>
-                      <input
-                        type="time"
-                        value={fromTime}
-                        onChange={(e) => setFromTime(e.target.value)}
-                        className="h-[40px] w-full rounded-[12px] border border-[#CDDCCF] bg-white px-3 text-[13px] font-medium text-[#102D24]"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#52665D]">
-                        Until
-                      </label>
-                      <input
-                        type="time"
-                        value={untilTime}
-                        onChange={(e) => setUntilTime(e.target.value)}
-                        className="h-[40px] w-full rounded-[12px] border border-[#CDDCCF] bg-white px-3 text-[13px] font-medium text-[#102D24]"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
             )}
           </AnimatePresence>
+          {!needsApproval && (
+            <>
+              <Input label="Age" type="number" min={10} max={99} placeholder="Some events have an age limit" authBorder
+                value={age} onChange={(e) => setAge(e.target.value)} />
+              <div className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-3.5">
+                <p className="text-[13px] font-semibold text-[#102D24]">When are you free? (optional)</p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {DAYS.map((d, i) => {
+                    const on = days.includes(i);
+                    return (
+                      <button key={d} type="button" aria-pressed={on} aria-label={d}
+                        onClick={() => setDays(on ? days.filter((x) => x !== i) : [...days, i])}
+                        className={`h-[32px] rounded-full px-3 text-[12px] font-bold cursor-pointer ${on ? 'bg-[#00543B] text-white' : 'bg-white text-[#52665D] border border-[#DDE8DF]'}`}>
+                        {d.slice(0, 3)}
+                      </button>
+                    );
+                  })}
+                </div>
+                {days.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    <Input label="Free from" type="time" required value={from} onChange={(e) => setFrom(e.target.value)} />
+                    <Input label="Free until" type="time" required value={until} onChange={(e) => setUntil(e.target.value)} />
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
-        <div className="mt-auto flex flex-col gap-2 pt-6">
-          <Button type="submit" variant="primary" size="lg">
+        <label className="mt-4 flex items-start gap-3 text-[13px] font-medium text-[#52665D] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            required
+            className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#00543B]"
+          />
+          <span>I agree that Relay stores my name and contact details so event teams can organize shifts.</span>
+        </label>
+        {error && <p role="alert" className="mt-3 text-[13px] font-semibold text-[#B91C1C]">{error}</p>}
+
+        <div className="mt-auto flex flex-col gap-2 pt-8">
+          <Button type="submit" variant="primary" size="lg" disabled={busy}>
             {needsApproval ? 'Request access' : 'Create account'}
           </Button>
           <button
             type="button"
             onClick={() => navigate('/login')}
-            className="h-[44px] w-full text-[15px] font-bold tracking-[-0.02em] text-[#102D24] underline underline-offset-4 cursor-pointer"
+            className="h-[48px] w-full text-[15px] font-bold tracking-[-0.02em] text-[#102D24] underline underline-offset-4 cursor-pointer"
           >
             Already registered? Sign in
           </button>

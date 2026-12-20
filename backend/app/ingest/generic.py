@@ -77,7 +77,9 @@ def adapt(rows: list[list[str]], source_file: str) -> AdapterResult:
     }
 
     # if nothing recognisable, bail with a warning
-    if not picks or "name" not in picks:
+    # A schedule sheet has no people column, only times plus a task or room.
+    shifts_only = "name" not in picks and "time_range" in picks and ("task" in picks or "room" in picks)
+    if "name" not in picks and not shifts_only:
         result.warnings.append(Warning_(
             "no_mapping",
             "no column mapped to 'name'; file needs manual mapping",
@@ -99,7 +101,7 @@ def adapt(rows: list[list[str]], source_file: str) -> AdapterResult:
         try:
             raw_name = _get(row, picks, "name")
             name_pf = parse_name(raw_name)
-            if name_pf.warning:
+            if name_pf.warning and not shifts_only:
                 result.warnings.append(_attach(name_pf.warning, source_file, i, "name"))
             last, first = name_pf.value or (None, None)
 
@@ -182,10 +184,10 @@ def adapt(rows: list[list[str]], source_file: str) -> AdapterResult:
                     ))
 
             # "clean" row = mapped fields all parsed without warnings
-            row_warnings = [w for w in (name_pf.warning, phone_pf.warning,
+            row_warnings = [w for w in (None if shifts_only else name_pf.warning, phone_pf.warning,
                                         time_pf.warning, hc_pf.warning,
                                         avail_pf.warning) if w is not None]
-            if (v.last_name or v.first_name) and not row_warnings:
+            if (v.last_name or v.first_name or shifts_only) and not row_warnings:
                 clean_rows += 1
 
         except Exception as exc:  # pragma: no cover

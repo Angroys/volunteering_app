@@ -27,8 +27,8 @@ Four roles, hierarchy `admin > organizer > coordinator > volunteer`.
 
 - **volunteer** — default on signup. An `auth.users` insert trigger
   stamps the role on every new user.
-- **coordinator** — granted by an admin through the CLI.
-- **organizer** — reserved for event owners the admin designates.
+- **coordinator** — requested at sign-up, approved by an organizer; or the CLI.
+- **organizer** — requested at sign-up, approved by an admin; or the CLI.
 - **admin** — only reachable from the CLI; requires email verification
   and TOTP MFA on sign-in (enforced in `app.auth.jwt_verify`).
 
@@ -49,8 +49,8 @@ python -m app.auth.promote_cli revoke alice@example.com
 
 - `volunteers`
   - organizer: full access
-  - coordinator: can read volunteers assigned to their shifts (phone only)
-  - self: read + update own row
+  - coordinator: no table access; uses `volunteers_coordinator` for their own team
+  - self: read own row
 - `shifts`
   - any signed-in user: read
   - organizer: full write
@@ -63,7 +63,7 @@ python -m app.auth.promote_cli revoke alice@example.com
 ## Views (what the API serves)
 
 - `volunteers_organizer` — full plaintext
-- `volunteers_coordinator` — phone shown only for own shifts; no email/age
+- `volunteers_coordinator` — own team only; name, phone, availability; no email/age
 - `volunteers_self` — self-serve
 - `schedule_public` — first-name + last-initial only
 

@@ -120,8 +120,8 @@ into the three Supabase tables. PII fields (phone, email, age) go through
 ciphertext keyed from Supabase Vault. See `../supabase/README.md`.
 
 Auth: `app.auth.verify_jwt(token)` validates a Supabase session JWT (HS256
-locally, JWKS in prod) and returns the caller's role. Writers pass the JWT
-through to `write_adapter_result(..., actor_jwt=...)` so the audit log
+locally, JWKS in prod) and returns the caller's role. Writers pass its
+claims to `write_adapter_result(..., actor_claims=...)` so the audit log
 records who did what.
 
 ## Layout

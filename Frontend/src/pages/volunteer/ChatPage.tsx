@@ -3,83 +3,59 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { TopBar } from '../../components/ui/TopBar';
 import { Icon } from '../../components/ui/Icon';
+import { Empty } from '../../components/ui/Empty';
 import { PageTransition } from '../../components/ui/Overlays';
+import { api } from '../../lib/api';
+import { initials } from '../../lib/format';
 import { useApp } from '../../store/AppContext';
-import { getInitials } from '../../utils/notifications';
+
+/** The coordinators of my shifts. They are who a volunteer can write to. */
+export const useContacts = () => {
+  const { myShifts, me } = useApp();
+  const byId = new Map<string, { id: string; name: string; sub: string }>();
+  for (const { shift } of myShifts) {
+    if (shift.coordinatorId && shift.coordinatorId !== me.id) {
+      byId.set(shift.coordinatorId, { id: shift.coordinatorId, name: shift.coordinator, sub: `Coordinator  ·  ${shift.role}` });
+    }
+  }
+  return [...byId.values()];
+};
 
 export const ChatPage: React.FC = () => {
-  const { thread = 'coordinator' } = useParams();
+  const { thread } = useParams();
   const navigate = useNavigate();
-  const { messages, sendMessage, notifications, markNotificationRead, profiles } = useApp();
+  const { messages, act } = useApp();
+  const threads = useContacts();
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
-  const isLia = thread === 'lia';
-  const canonicalKey = isLia ? 'lia' : 'artiom';
-  const coordName = profiles.coordinator.name;
-  const coordShort = coordName.split(' ')[0] + (coordName.split(' ')[1] ? ` ${coordName.split(' ')[1][0]}.` : '');
-
-  const contact = isLia
-    ? {
-        header: 'Shift partner',
-        initials: 'LD',
-        name: 'Lia D.',
-        sub: 'Volunteer  ·  Split shift',
-        meta: 'Sat, 19 Dec  ·  Shared spot',
-      }
-    : {
-        header: 'Coordinator',
-        initials: getInitials(coordName),
-        name: coordShort,
-        sub: 'Coordinator  ·  Logistics (shared 1:1 thread)',
-        meta: 'Sat, 19 Dec  ·  Logistics',
-      };
-
-  const threadMessages = messages[canonicalKey] ?? [];
+  const contact = threads.find((t) => t.id === thread) ?? threads[0];
+  const threadMessages = contact ? messages[contact.id] ?? [] : [];
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [threadMessages.length, canonicalKey]);
+  }, [threadMessages.length]);
 
-  // Mark matching message notifications as read when opening the thread
-  useEffect(() => {
-    const targetPath = isLia ? '/volunteer/chat/lia' : '/volunteer/chat/coordinator';
-    notifications
-      .filter((n) => n.audience === 'volunteer' && !n.read && (n.to === targetPath || (!isLia && n.to === '/volunteer/chat/irina')))
-      .forEach((n) => markNotificationRead(n.id));
-  }, [canonicalKey, isLia, notifications, markNotificationRead]);
-
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim()) return;
-    sendMessage(canonicalKey, text.trim(), 'volunteer');
+    const body = text.trim();
+    if (!body) return;
     setText('');
+    if (!(await act(() => api('/me/messages', { body: { to: contact.id, body } })))) setText(body);
   };
 
-  const threads = [
-    {
-      id: 'coordinator',
-      key: 'artiom',
-      initials: getInitials(coordName),
-      name: coordShort,
-      sub: 'Coordinator  ·  Logistics',
-    },
-    {
-      id: 'lia',
-      key: 'lia',
-      initials: 'LD',
-      name: 'Lia D.',
-      sub: 'Volunteer  ·  Split shift',
-    },
-  ];
-
-  const hasUnreadFor = (tId: string) =>
-    notifications.some(
-      (n) =>
-        n.audience === 'volunteer' &&
-        !n.read &&
-        (n.to === `/volunteer/chat/${tId}` || (tId === 'coordinator' && n.to === '/volunteer/chat/irina'))
+  if (!contact) {
+    return (
+      <PageTransition className="flex flex-col pb-8">
+        <TopBar title="Messages" onBack={() => navigate('/volunteer/my-events')} />
+        <main className="px-5 md:mx-auto md:w-full md:max-w-[680px]">
+          <Empty icon="chat_bubble" title="Nobody to message yet">
+            Once your shift has a coordinator, you can write to them here.
+          </Empty>
+        </main>
+      </PageTransition>
     );
+  }
 
   return (
     <PageTransition className="flex h-[100dvh] flex-col md:p-6 md:h-[100dvh]">
@@ -100,9 +76,8 @@ export const ChatPage: React.FC = () => {
           </div>
           <div className="flex flex-col gap-2">
             {threads.map((t) => {
-              const active = (isLia ? 'lia' : 'coordinator') === t.id;
-              const lastMsg = (messages[t.key] ?? []).slice(-1)[0];
-              const unread = hasUnreadFor(t.id);
+              const active = contact.id === t.id;
+              const lastMsg = (messages[t.id] ?? []).slice(-1)[0];
               return (
                 <button
                   key={t.id}
@@ -112,23 +87,13 @@ export const ChatPage: React.FC = () => {
                     active ? 'bg-white border border-[#DDE8DF] shadow-xs' : 'hover:bg-white/60'
                   }`}
                 >
-                  <div className="relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[13px] font-bold text-white">
-                    {t.initials}
-                    {unread && (
-                      <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#B42318]" />
-                    )}
+                  <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[13px] font-bold text-white">
+                    {initials(t.name)}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-[14px] font-bold text-[#102D24]">{t.name}</p>
-                      {lastMsg && (
-                        <span className="shrink-0 text-[10px] font-semibold text-[#52665D]">
-                          {lastMsg.time}
-                        </span>
-                      )}
-                    </div>
+                    <p className="truncate text-[14px] font-bold text-[#102D24]">{t.name}</p>
                     <p className="truncate text-[12px] font-medium text-[#52665D]">
-                      {lastMsg ? `${lastMsg.senderRole === 'volunteer' ? 'You: ' : ''}${lastMsg.text}` : t.sub}
+                      {lastMsg?.text ?? t.sub}
                     </p>
                   </div>
                 </button>
@@ -140,37 +105,29 @@ export const ChatPage: React.FC = () => {
         {/* Active Chat Thread */}
         <div className="flex flex-1 min-h-0 flex-col md:col-span-8">
           <div className="md:hidden">
-            <TopBar title={contact.header} />
+            <TopBar title="Coordinator" />
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-b border-[#DDE8DF] px-5 pb-4 pt-1 md:py-4">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[15px] font-bold text-white">
-                {contact.initials}
-              </div>
-              <div>
-                <p className="text-[19px] font-bold tracking-[-0.02em] text-[#102D24]">
-                  {contact.name}
-                </p>
-                <p className="text-[13px] font-medium text-[#52665D]">{contact.sub}</p>
-              </div>
+          <div className="flex items-center gap-3.5 border-b border-[#DDE8DF] px-5 pb-4 pt-1 md:py-4">
+            <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[15px] font-bold text-white">
+              {initials(contact.name)}
             </div>
-            {!isLia && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#E3F5CE] px-3 py-1 text-[11px] font-bold text-[#00543B]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#00543B]" />
-                Live thread
-              </span>
-            )}
+            <div>
+              <p className="text-[19px] font-bold tracking-[-0.02em] text-[#102D24]">
+                {contact.name}
+              </p>
+              <p className="text-[13px] font-medium text-[#52665D]">{contact.sub}</p>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto px-5 py-4">
             <p className="mb-5 text-center text-[12px] font-semibold text-[#52665D]">
-              {contact.meta}
+              {contact.sub}
             </p>
 
             <div className="flex flex-col gap-3">
               {threadMessages.map((msg) => {
-                const isMe = msg.senderRole === 'volunteer';
+                const isMe = msg.sender === 'me';
                 return (
                   <motion.div
                     key={msg.id}
@@ -191,7 +148,7 @@ export const ChatPage: React.FC = () => {
                         isMe ? 'text-[#E3F5CE]' : 'text-[#52665D]'
                       }`}
                     >
-                      {isMe ? `You · ${msg.time}` : `${msg.senderName} · ${msg.time}`}
+                      {isMe ? `You · ${msg.time}` : `${contact.name} · ${msg.time}`}
                     </p>
                   </motion.div>
                 );
@@ -201,28 +158,19 @@ export const ChatPage: React.FC = () => {
           </div>
 
           <div className="border-t border-[#DDE8DF] bg-white px-5 pb-5 pt-3 safe-pb">
-            <div className="mb-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => navigate('/volunteer/split-shift')}
-                className="inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
-              >
-                Split shift
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/volunteer/swap-shift')}
-                className="inline-flex h-[36px] items-center rounded-full bg-[#F3F8F0] border border-[#DDE8DF] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
-              >
-                Swap shift
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/volunteer/my-events')}
+              className="mb-3 inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
+            >
+              Open my events
+            </button>
 
             <form onSubmit={handleSend} className="flex items-center gap-2.5">
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={isLia ? 'Write to Lia…' : `Message ${coordShort}…`}
+                placeholder="Write a message…"
                 className="h-[50px] flex-1 rounded-full border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
               />
               <motion.button

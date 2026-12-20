@@ -85,3 +85,19 @@ export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label }) => (
     />
   </button>
 );
+
+interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+  label: string;
+}
+
+export const Select: React.FC<SelectProps> = ({ label, children, ...props }) => (
+  <label className="flex w-full flex-col gap-[6px]">
+    <span className="text-[13px] font-semibold text-[#102D24]">{label}</span>
+    <select
+      className="h-[52px] w-full rounded-[16px] border border-[#CDDCCF] bg-white px-4 text-[15px] font-medium text-[#102D24] outline-none focus:border-2 focus:border-[#00543B]"
+      {...props}
+    >
+      {children}
+    </select>
+  </label>
+);

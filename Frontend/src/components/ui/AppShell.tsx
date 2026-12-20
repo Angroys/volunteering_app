@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { DesktopSidebar, type ShellRole } from './DesktopSidebar';
+import { useApp } from '../../store/AppContext';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -16,7 +17,8 @@ const getShellRole = (pathname: string): ShellRole | null => {
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const { pathname } = useLocation();
-  const shellRole = getShellRole(pathname);
+  const { status } = useApp();
+  const shellRole = status === 'ready' ? getShellRole(pathname) : null;
 
   if (!shellRole) {
     // Auth & Public Guest Schedule: mobile column on <768px, full-bleed canvas on md+

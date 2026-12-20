@@ -1,160 +1,143 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
-import { AuthLayout } from './AuthLayout';
+import { HOME } from '../../data/types';
+import { api } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
 import { useApp } from '../../store/AppContext';
+import { AuthLayout } from './AuthLayout';
 
-type DemoRole = 'volunteer' | 'organizer' | 'coordinator';
+const ErrorText: React.FC<{ children: string }> = ({ children }) =>
+  children ? <p role="alert" className="mt-3 text-[13px] font-semibold text-[#B91C1C]">{children}</p> : null;
 
-const ROLE_META: Record<DemoRole, { email: string; tagline: string; home: string }> = {
-  volunteer: {
-    email: 'volunteer@example.com',
-    tagline: 'Find events, join shifts and track your hours.',
-    home: '/volunteer',
-  },
-  organizer: {
-    email: 'organizer@example.com',
-    tagline: 'Create events and assign volunteers.',
-    home: '/organizer',
-  },
-  coordinator: {
-    email: 'coordinator@example.com',
-    tagline: 'Check in volunteers and manage your shifts.',
-    home: '/coordinator',
-  },
+const linkClass =
+  'h-[50px] w-full text-[15px] font-bold tracking-[-0.02em] text-[#102D24] underline underline-offset-4 cursor-pointer';
+
+/** Admins need an authenticator code. The first time, they set one up here. */
+const MfaStep: React.FC = () => {
+  const { refresh, signOut } = useApp();
+  const [factorId, setFactorId] = useState('');
+  const [setup, setSetup] = useState<{ qr: string; secret: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase.auth.mfa.listFactors();
+      if (cancelled) return;
+      if (error) return setError(error.message);
+      if (data.totp[0]) return setFactorId(data.totp[0].id);
+      // Half-finished setups block a new one.
+      for (const f of data.all) await supabase.auth.mfa.unenroll({ factorId: f.id });
+      if (cancelled) return;
+      const enrolled = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Relay ${Date.now()}` });
+      if (cancelled) return;
+      if (enrolled.error) return setError(enrolled.error.message);
+      setFactorId(enrolled.data.id);
+      setSetup({ qr: enrolled.data.totp.qr_code, secret: enrolled.data.totp.secret });
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
+    if (error) setError(error.message);
+    else await refresh();
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0">
+      <h1 className="font-display mb-3 text-[38px] leading-[1.05] text-[#102D24]">ADMIN CODE</h1>
+      <p className="mb-5 text-[14px] font-medium text-[#52665D]">
+        {setup ? 'Scan this with your authenticator app, then type the code it shows.' : 'Type the code from your authenticator app.'}
+      </p>
+      {setup && (
+        <div className="mb-5">
+          <img src={setup.qr} alt="Authenticator setup code" className="h-[180px] w-[180px]" />
+          <p className="mt-2 break-all text-[12px] font-medium text-[#52665D]">{setup.secret}</p>
+        </div>
+      )}
+      <Input label="6-digit code" inputMode="numeric" autoComplete="one-time-code" authBorder value={code}
+        onChange={(e) => setCode(e.target.value)} required />
+      <ErrorText>{error}</ErrorText>
+      <div className="mt-auto flex flex-col gap-2 pt-10">
+        <Button type="submit" disabled={!factorId}>Continue</Button>
+        <button type="button" onClick={signOut} className={linkClass}>Sign out</button>
+      </div>
+    </form>
+  );
 };
 
 export const SignInPage: React.FC = () => {
   const navigate = useNavigate();
-  const { setCurrentRole, accountPasswords, showToast } = useApp();
-  const [role, setRole] = useState<DemoRole>('volunteer');
-  const [email, setEmail] = useState(ROLE_META.volunteer.email);
-  const [password, setPassword] = useState('demo1234');
+  const [params] = useSearchParams();
+  const confirmEmail = params.get('confirm');
+  const { status, me } = useApp();
+  const [email, setEmail] = useState(confirmEmail ?? '');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [publicSlug, setPublicSlug] = useState<string | null>(null);
 
-  const handleRoleChange = (next: DemoRole) => {
-    setRole(next);
-    setEmail(ROLE_META[next].email);
-    setError('');
-  };
+  useEffect(() => {
+    api<{ events: { slug: string; last_shift: string | null }[] }>('/public/events')
+      .then(({ events }) => {
+        const next = events.find((e) => e.last_shift && new Date(e.last_shift) > new Date()) ?? events[events.length - 1];
+        setPublicSlug(next?.slug ?? null);
+      })
+      .catch(() => {});
+  }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  if (status === 'ready') {
+    const waiting = me.role === 'volunteer' && me.accessRequest?.status === 'pending';
+    return <Navigate to={waiting ? '/pending-approval' : HOME[me.role]} replace />;
+  }
+  if (status === 'mfa') return <AuthLayout><MfaStep /></AuthLayout>;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const expected = accountPasswords[email.toLowerCase()];
-    if (expected && password !== expected && password !== '••••••••••') {
-      setError('Incorrect password. Try resetting your password.');
-      return;
-    }
+    setBusy(true);
     setError('');
-    setCurrentRole(role);
-    showToast(`Signed in as ${role}`);
-    navigate(ROLE_META[role].home);
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (error) setError(error.message);
   };
 
   return (
     <AuthLayout>
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0"
-      >
-        <h1 className="font-display mb-7 text-[38px] leading-[1.05] text-[#102D24]">
-          SIGN IN
-        </h1>
-
-        <p className="mb-2.5 text-[14px] font-semibold text-[#102D24]">
-          Choose a demo role
+      <form onSubmit={handleSubmit} className="flex flex-1 flex-col px-5 pb-8 pt-2 md:p-0">
+        <h1 className="font-display mb-3 text-[38px] leading-[1.05] text-[#102D24]">SIGN IN</h1>
+        <p className="mb-7 text-[14px] font-medium text-[#52665D]">
+          {confirmEmail
+            ? `We sent a link to ${confirmEmail}. Open it to confirm your email, then sign in.`
+            : 'Find events, join shifts and track your hours.'}
         </p>
-        <SegmentedControl
-          layoutId="auth-role-switch"
-          value={role}
-          onChange={handleRoleChange}
-          options={[
-            { value: 'volunteer', label: 'Volunteer' },
-            { value: 'organizer', label: 'Organizer' },
-            { value: 'coordinator', label: 'Coordinator' },
-          ]}
-        />
-
-        <AnimatePresence mode="wait">
-          <motion.p
-            key={role}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18 }}
-            className="mt-3 mb-7 text-[14px] font-medium text-[#52665D]"
-          >
-            {ROLE_META[role].tagline}
-          </motion.p>
-        </AnimatePresence>
 
         <div className="flex flex-col gap-4">
-          <Input
-            label="Email address"
-            icon="mail"
-            type="email"
-            authBorder
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <Input
-            label="Password"
-            icon="lock"
-            type="password"
-            authBorder
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            error={error || undefined}
-            required
-          />
-          <div className="-mt-1 flex justify-end">
-            <button
-              type="button"
-              onClick={() => navigate('/forgot-password')}
-              className="text-[13px] font-bold text-[#00543B] hover:underline cursor-pointer"
-            >
-              Forgot password?
-            </button>
-          </div>
+          <Input label="Email address" icon="mail" type="email" autoComplete="email" authBorder value={email}
+            onChange={(e) => setEmail(e.target.value)} required />
+          <Input label="Password" icon="lock" type="password" autoComplete="current-password" authBorder value={password}
+            onChange={(e) => setPassword(e.target.value)} required />
         </div>
+        <button type="button" onClick={() => navigate('/forgot-password')}
+          className="mt-3 self-end text-[13px] font-bold text-[#00543B] hover:underline cursor-pointer">
+          Forgot password?
+        </button>
+        <ErrorText>{error}</ErrorText>
 
         <div className="mt-auto flex flex-col gap-2 pt-10">
-          <Button type="submit" variant="primary" size="lg">
-            Sign in
-          </Button>
-          <button
-            type="button"
-            onClick={() => navigate(`/signup?role=${role}`)}
-            className="h-[50px] w-full text-[15px] font-bold tracking-[-0.02em] text-[#102D24] underline underline-offset-4 cursor-pointer"
-          >
-            Create an account
-          </button>
-
-          {/* Clean subtle utility links for the remaining final-page roles/public view */}
-          <div className="mt-3 flex items-center justify-center gap-4 border-t border-[#DDE8DF] pt-4 text-[12px] font-semibold text-[#52665D]">
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentRole('admin');
-                navigate('/admin');
-              }}
-              className="hover:text-[#00543B] cursor-pointer"
-            >
-              Platform Admin
-            </button>
-            <span className="h-3 w-px bg-[#DDE8DF]" />
-            <button
-              type="button"
-              onClick={() => navigate('/s/valea-morilor')}
-              className="hover:text-[#00543B] cursor-pointer"
-            >
-              Public Schedule
-            </button>
-          </div>
+          <Button type="submit" variant="primary" size="lg" disabled={busy}>Sign in</Button>
+          <button type="button" onClick={() => navigate('/signup')} className={linkClass}>Create an account</button>
+          {publicSlug && (
+            <div className="mt-3 flex justify-center border-t border-[#DDE8DF] pt-4 text-[12px] font-semibold text-[#52665D]">
+              <button type="button" onClick={() => navigate(`/s/${publicSlug}`)} className="hover:text-[#00543B] cursor-pointer">
+                Public Schedule
+              </button>
+            </div>
+          )}
         </div>
       </form>
     </AuthLayout>

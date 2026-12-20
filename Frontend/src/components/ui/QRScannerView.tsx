@@ -1,43 +1,92 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import jsQR from 'jsqr';
 import { Icon } from './Icon';
 
 interface QRScannerViewProps {
-  onScan: () => void;
-  label?: string;
+  /** Called once per pass. Scanning pauses until it settles. */
+  onScan: (text: string) => Promise<void>;
+  label: string;
 }
 
-export const QRScannerView: React.FC<QRScannerViewProps> = ({
-  onScan,
-  label = 'Tap viewfinder to simulate scan',
-}) => {
+export const QRScannerView: React.FC<QRScannerViewProps> = ({ onScan, label }) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  const onScanRef = useRef(onScan);
+  onScanRef.current = onScan;
   const [torch, setTorch] = useState(false);
   const [locking, setLocking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const handleTap = () => {
-    if (locking) return;
-    setLocking(true);
-    setTimeout(() => {
-      setLocking(false);
-      onScan();
-    }, 360);
+  useEffect(() => {
+    let stopped = false;
+    let busy = false;
+    let stream: MediaStream | null = null;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+
+    const read = async () => {
+      const video = videoRef.current;
+      if (busy || !video || video.readyState < 2) return;
+      const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = video.videoWidth * scale;
+      canvas.height = video.videoHeight * scale;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const code = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+      if (!code?.data) return;
+      busy = true;
+      setLocking(true);
+      await onScanRef.current(code.data);
+      // After a rejected pass, give the person time to move it away.
+      setTimeout(() => {
+        busy = false;
+        if (!stopped) setLocking(false);
+      }, 2000);
+    };
+
+    (async () => {
+      if (!navigator.mediaDevices) {
+        setProblem('The camera needs HTTPS. Open the app over a secure link.');
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 } },
+        });
+        if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
+        trackRef.current = stream.getVideoTracks()[0];
+        videoRef.current!.srcObject = stream;
+        await videoRef.current!.play();
+      } catch {
+        if (!stopped) setProblem('Allow camera access, then try again.');
+      }
+    })();
+
+    const timer = setInterval(read, 150);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  const toggleTorch = async () => {
+    try {
+      await trackRef.current?.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] });
+      setTorch(!torch);
+    } catch {
+      // this camera has no light
+    }
   };
 
   return (
-    <motion.div
-      whileTap={{ scale: 0.985 }}
-      onClick={handleTap}
-      className="relative h-[340px] w-full overflow-hidden rounded-[26px] bg-[#102D24] cursor-pointer select-none"
-    >
-      {/* Dimmed camera feed simulation using real event photo */}
-      <img
-        src="/images/valea-morilor.png"
-        alt="Camera preview"
-        className={`h-full w-full object-cover transition-all duration-300 ${
-          torch ? 'brightness-110 saturate-110 blur-[1px]' : 'brightness-50 blur-[2px]'
-        }`}
-      />
-      <div className="pointer-events-none absolute inset-0 bg-[#102D24]/30" />
+    <div className="relative h-[340px] w-full overflow-hidden rounded-[26px] bg-[#102D24] select-none">
+      <video ref={videoRef} muted playsInline className="h-full w-full object-cover" />
+      {problem && (
+        <p className="absolute inset-x-8 top-1/2 z-10 -translate-y-1/2 rounded-[16px] bg-white p-4 text-center text-[14px] font-bold text-[#B91C1C]">
+          {problem}
+        </p>
+      )}
 
       {/* Center Reticle */}
       <motion.div
@@ -86,10 +135,7 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({
       <motion.button
         type="button"
         whileTap={{ scale: 0.9 }}
-        onClick={(e) => {
-          e.stopPropagation();
-          setTorch((prev) => !prev);
-        }}
+        onClick={toggleTorch}
         aria-label="Toggle flashlight"
         className={`absolute bottom-4 left-1/2 flex h-[48px] w-[48px] -translate-x-1/2 items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
           torch
@@ -99,6 +145,6 @@ export const QRScannerView: React.FC<QRScannerViewProps> = ({
       >
         <Icon name={torch ? 'flashlight_on' : 'flashlight_off'} size={22} />
       </motion.button>
-    </motion.div>
+    </div>
   );
 };

@@ -1,84 +1,51 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
-import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
+import { api } from '../../lib/api';
+import type { CoordinatorRecord, ShiftItem } from '../../data/types';
+import { shiftBody } from './ShiftPages';
+import { ConfirmSheet } from '../../components/ui/ConfirmSheet';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
-import { useApp } from '../../store/AppContext';
+import { countOnSite, useApp } from '../../store/AppContext';
 
 export const EventDashboardPage: React.FC = () => {
-  const { id } = useParams();
   const navigate = useNavigate();
-  const {
-    events,
-    activeEventId,
-    setActiveEventId,
-    shifts,
-    volunteers,
-    coordinators,
-    setSchedulePublished,
-    toggleEventPublished,
-    deleteEvent,
-    showToast,
-  } = useApp();
+  const { id } = useParams();
+  const { events, roster, setActiveEvent, act } = useApp();
+  const ev = events.find((e) => e.id === id)!;
 
-  const [deleteSheet, setDeleteSheet] = useState(false);
+  // The pages linked from here work on this event.
+  useEffect(() => setActiveEvent(ev.id), [ev.id, setActiveEvent]);
 
-  const event = events.find((e) => e.id === id) ?? events.find((e) => e.id === activeEventId) ?? events[0];
-
-  useEffect(() => {
-    if (event && event.id !== activeEventId) {
-      setActiveEventId(event.id);
-    }
-  }, [event?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (!event) {
-    return (
-      <PageTransition className="pb-12">
-        <TopBar title="Event dashboard" onBack={() => navigate('/organizer')} />
-        <main className="px-5 md:mx-auto md:max-w-[640px]">
-          <div className="rounded-[24px] border border-[#DDE8DF] bg-[#F3F8F0] p-8 text-center">
-            <p className="font-display text-[26px] text-[#102D24]">EVENT NOT FOUND</p>
-            <Button variant="primary" size="md" className="mt-4" onClick={() => navigate('/organizer')}>
-              Back to events
-            </Button>
-          </div>
-        </main>
-      </PageTransition>
-    );
-  }
-
-  const eventShifts = shifts.filter((s) => s.eventId === event.id);
-  const shortShifts = eventShifts.filter((s) => s.registered < s.min).length;
-  const totalRegistered = eventShifts.reduce((acc, s) => acc + s.registered, 0);
-  const unfilledSpots = eventShifts.reduce((acc, s) => acc + Math.max(0, s.min - s.registered), 0);
-  const checkedInCount = volunteers.filter((v) => v.status === 'Present').length;
+  const checkedInCount = countOnSite(roster.filter((r) => ev.shifts.some((s) => s.id === r.shiftId)));
+  const short = ev.totalShifts - ev.shiftsCovered;
+  const [deleting, setDeleting] = React.useState(false);
+  const unpublish = () =>
+    act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'DELETE' }), 'Back to draft. Volunteers can’t see it now.');
+  const remove = async () => {
+    if (await act(() => api(`/organizer/events/${ev.id}`, { method: 'DELETE' }), 'Event deleted')) navigate('/organizer');
+  };
+  const publish = async () => {
+    if (ev.published) return navigate('/organizer/schedule/published');
+    const ok = await act(() => api(`/organizer/events/${ev.id}/publish`, { method: 'POST' }), 'Schedule published!');
+    if (ok) navigate('/organizer/schedule/published');
+  };
 
   const rows = [
-    {
-      icon: 'schedule',
-      label: 'Shifts',
-      meta: shortShifts > 0 ? `${shortShifts} short` : `${eventShifts.length} ok`,
-      to: '/organizer/shifts',
-    },
-    { icon: 'groups', label: 'Volunteers', meta: `${totalRegistered}`, to: '/organizer/volunteers' },
+    { icon: 'schedule', label: 'Shifts', meta: short ? `${short} short` : `${ev.totalShifts}`, to: '/organizer/shifts' },
+    { icon: 'groups', label: 'Volunteers', meta: `${ev.registered}`, to: '/organizer/volunteers' },
     {
       icon: 'badge',
       label: 'Coordinators',
-      meta: `${coordinators.filter((c) => c.assigned).length}`,
+      meta: `${new Set(ev.shifts.flatMap((s) => s.coordinatorId ?? [])).size}`,
       to: '/organizer/coordinators',
     },
-    { icon: 'fact_check', label: 'Attendance & hours', meta: 'Live', to: '/organizer/attendance' },
-    { icon: 'public', label: 'Public schedule', meta: event.published ? 'Live' : 'Hidden', to: '/organizer/schedule' },
+    { icon: 'fact_check', label: 'Attendance & hours', meta: '', to: '/organizer/attendance' },
+    { icon: 'public', label: 'Public schedule', meta: ev.published ? 'Live' : 'Preview', to: '/organizer/schedule' },
   ];
-
-  const handleDelete = () => {
-    deleteEvent(event.id);
-    setDeleteSheet(false);
-    navigate('/organizer');
-  };
 
   return (
     <PageTransition className="pb-32 md:pb-12">
@@ -91,87 +58,35 @@ export const EventDashboardPage: React.FC = () => {
             size="sm"
             fullWidth={false}
             className="hidden md:inline-flex"
-            onClick={() => {
-              setSchedulePublished(true);
-              showToast('Schedule published!');
-              navigate('/organizer/schedule/published');
-            }}
+            onClick={publish}
           >
-            Publish schedule
+            {ev.published ? 'Share schedule' : 'Publish schedule'}
           </Button>
         }
       />
 
       <main className="px-5 md:mx-auto md:max-w-[1040px] md:px-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
-          <div className="relative h-[132px] w-full overflow-hidden rounded-[22px] md:h-[210px]">
+          <div className="h-[112px] w-full overflow-hidden rounded-[22px] md:h-[210px]">
             <img
-              src={event.image}
-              alt={event.title}
+              src={ev.image}
+              alt={ev.title}
               className="h-full w-full object-cover object-top"
             />
-            <div className="absolute left-3 top-3 flex gap-2">
-              <StatusBadge tone={event.published ? 'confirmed' : 'pending'}>
-                {event.published ? 'Published' : 'Draft (hidden)'}
-              </StatusBadge>
-              {event.ageRestriction && (
-                <StatusBadge tone="restricted">{event.ageRestriction}</StatusBadge>
-              )}
-            </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-start justify-between gap-3 md:mt-4">
-            <div>
-              <h1 className="text-[23px] font-bold tracking-[-0.02em] text-[#102D24] md:text-[28px]">
-                {event.title}
-              </h1>
-              <p className="text-[14px] font-medium text-[#52665D]">
-                {event.dateShort}  ·  {event.timeRange}  ·  {event.city}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                fullWidth={false}
-                onClick={() => navigate(`/organizer/event/${event.id}/edit`)}
-              >
-                <Icon name="edit" size={16} className="mr-1" />
-                Edit
-              </Button>
-              <Button
-                variant={event.published ? 'secondary' : 'lime'}
-                size="sm"
-                fullWidth={false}
-                onClick={() => toggleEventPublished(event.id)}
-              >
-                {event.published ? 'Unpublish' : 'Publish event'}
-              </Button>
-              <button
-                type="button"
-                onClick={() => setDeleteSheet(true)}
-                className="inline-flex h-[38px] items-center gap-1 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-3.5 text-[13px] font-bold text-[#B42318] cursor-pointer"
-              >
-                <Icon name="delete" size={16} />
-                Delete
-              </button>
-            </div>
-          </div>
-
-          {!event.published && (
-            <div className="mt-3 flex items-center gap-2.5 rounded-[16px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-2.5">
-              <Icon name="visibility_off" size={18} className="shrink-0 text-[#52665D]" />
-              <p className="text-[12px] font-medium text-[#52665D]">
-                This event is a <strong>draft</strong>. Volunteers cannot see or join it until you publish it.
-              </p>
-            </div>
-          )}
+          <h1 className="mt-3 text-[23px] font-bold tracking-[-0.02em] text-[#102D24] md:mt-4 md:text-[28px]">
+            {ev.title}
+          </h1>
+          <p className="text-[14px] font-medium text-[#52665D]">
+            {ev.dateShort}  ·  {ev.city}
+          </p>
 
           {/* Key Stats */}
           <div className="mt-4 grid grid-cols-3 gap-3 border-t border-b border-[#DDE8DF] py-3 md:mt-5 md:gap-4 md:border-none md:py-0">
             <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
               <p className="font-display text-[30px] leading-none text-[#102D24]">
-                {totalRegistered}
+                {ev.registered}
               </p>
               <p className="mt-1 text-[12px] font-medium text-[#52665D]">Registered</p>
             </div>
@@ -182,9 +97,7 @@ export const EventDashboardPage: React.FC = () => {
               <p className="mt-1 text-[12px] font-medium text-[#52665D]">Checked in</p>
             </div>
             <div className="md:rounded-[20px] md:bg-[#F3F8F0] md:p-4">
-              <p className="font-display text-[30px] leading-none text-[#102D24]">
-                {unfilledSpots}
-              </p>
+              <p className="font-display text-[30px] leading-none text-[#102D24]">{ev.missing}</p>
               <p className="mt-1 text-[12px] font-medium text-[#52665D]">Unfilled spots</p>
             </div>
           </div>
@@ -211,135 +124,144 @@ export const EventDashboardPage: React.FC = () => {
             ))}
           </div>
 
+          <div className={`mt-4 grid gap-2.5 ${ev.published ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <Button size="sm" variant="outline" onClick={() => navigate(`/organizer/event/${ev.id}/edit`)}>Edit event</Button>
+            {ev.published && <Button size="sm" variant="outline" onClick={unpublish}>Unpublish</Button>}
+            <Button size="sm" variant="danger" onClick={() => setDeleting(true)}>Delete event</Button>
+          </div>
+
           <div className="mt-4 pb-2 md:hidden">
             <Button
               variant="primary"
-              onClick={() => {
-                setSchedulePublished(true);
-                showToast('Schedule published!');
-                navigate('/organizer/schedule/published');
-              }}
+              onClick={publish}
             >
-              Publish schedule
+              {ev.published ? 'Share schedule' : 'Publish schedule'}
             </Button>
           </div>
         </div>
       </main>
-
-      <BottomSheet
-        open={deleteSheet}
-        onClose={() => setDeleteSheet(false)}
-        title="DELETE EVENT?"
-      >
-        <p className="text-[14px] font-medium text-[#52665D]">
-          Delete <strong>{event.title}</strong>? All {eventShifts.length} shifts and volunteer registrations for this event will be permanently removed.
-        </p>
-        <div className="mt-5 flex flex-col gap-2.5">
-          <button
-            type="button"
-            onClick={handleDelete}
-            className="h-[52px] w-full rounded-full bg-[#B42318] text-[15px] font-bold text-white cursor-pointer"
-          >
-            Yes, delete event
-          </button>
-          <Button variant="outline" size="md" onClick={() => setDeleteSheet(false)}>
-            Cancel
-          </Button>
-        </div>
-      </BottomSheet>
+      <ConfirmSheet open={deleting} onClose={() => setDeleting(false)} title="DELETE EVENT?" confirm="Delete event" keep="Keep event" onConfirm={remove}>
+        {ev.title} and its {ev.totalShifts} shifts are removed, and everyone on them is told. This can’t be undone.
+      </ConfirmSheet>
     </PageTransition>
   );
 };
 
 export const CoordinatorsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { coordinators, toggleCoordinatorAssigned, activeEventId, showToast } = useApp();
+  const { coordinators, activeEvent, eventHome, act } = useApp();
+  const ev = activeEvent!;
+  const [picking, setPicking] = React.useState<CoordinatorRecord | null>(null);
   const [query, setQuery] = React.useState('');
 
-  const assigned = coordinators.filter((c) => c.assigned);
+  const here = (c: CoordinatorRecord) => c.shifts.filter((s) => s.eventId === ev.id);
+  const assigned = coordinators.filter((c) => here(c).length);
   const available = coordinators.filter(
-    (c) => !c.assigned && c.name.toLowerCase().includes(query.toLowerCase())
+    (c) => !here(c).length && c.name.toLowerCase().includes(query.toLowerCase())
   );
+  const give = async (shift: ShiftItem) => {
+    const c = picking!;
+    const ok = await act(
+      () => api(`/organizer/shifts/${shift.id}`, { method: 'PUT', body: { ...shiftBody(shift), coordinator_id: c.id } }),
+      `${c.name} runs ${shift.role}`
+    );
+    if (ok) setPicking(null);
+  };
 
   return (
     <PageTransition className="flex flex-col pb-8">
-      <TopBar title="Coordinators" onBack={() => navigate(`/organizer/event/${activeEventId}`)} />
+      <TopBar title="Coordinators" onBack={() => navigate(eventHome)} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8 md:py-2">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-          <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-            COORDINATORS
-          </h1>
-          <p className="mt-1 text-[14px] font-medium text-[#52665D]">
-            Assign team leads to shifts
-          </p>
+        <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+          COORDINATORS
+        </h1>
+        <p className="mt-1 text-[14px] font-medium text-[#52665D]">
+          {ev.title}
+        </p>
 
-          <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
-            ASSIGNED
-          </h2>
-          <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            {assigned.map((c) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between py-4"
+        <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
+          ASSIGNED
+        </h2>
+        <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+          {assigned.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">Nobody yet.</p>}
+          {assigned.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setPicking(c)}
+              className="flex items-center justify-between py-4 text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-[16px] font-bold text-[#102D24]">{c.name}</p>
+                <p className="text-[13px] font-medium text-[#52665D]">{here(c).map((s) => `${s.role} ${s.startTime}`).join('  ·  ')}</p>
+              </div>
+              <Icon name="chevron_right" size={21} className="text-[#102D24]" />
+            </button>
+          ))}
+        </div>
+
+        <h2 className="font-display mb-2.5 mt-7 text-[17px] leading-none text-[#52665D]">
+          AVAILABLE
+        </h2>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search approved coordinators"
+          className="mb-3 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
+        />
+        <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+          {available.length === 0 && (
+            <p className="py-4 text-[13px] font-medium text-[#52665D]">
+              Nobody else. Approve coordinators under Profile → Access requests.
+            </p>
+          )}
+          {available.map((c) => (
+            <div key={c.id} className="flex items-center justify-between py-4">
+              <div>
+                <p className="text-[16px] font-bold text-[#102D24]">{c.name}</p>
+                <p className="text-[13px] font-medium text-[#52665D]">{c.shifts.length ? `${c.shifts.length} at other events` : 'No shifts yet'}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="lime"
+                fullWidth={false}
+                onClick={() => setPicking(c)}
               >
-                <div>
-                  <p className="text-[16px] font-bold text-[#102D24]">{c.name}</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">{c.assignment}</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  fullWidth={false}
-                  onClick={() => {
-                    toggleCoordinatorAssigned(c.id);
-                    showToast(`${c.name} unassigned`);
-                  }}
-                >
-                  Remove
-                </Button>
-              </div>
-            ))}
-          </div>
+                Assign
+              </Button>
+            </div>
+          ))}
+        </div>
 
-          <h2 className="font-display mb-2.5 mt-7 text-[17px] leading-none text-[#52665D]">
-            AVAILABLE
-          </h2>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search approved coordinators"
-            className="mb-3 h-[48px] w-full rounded-full border border-[#CDDCCF] px-4 text-[14px] font-medium outline-none focus:border-2 focus:border-[#00543B]"
-          />
-          <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            {available.map((c) => (
-              <div key={c.id} className="flex items-center justify-between py-4">
-                <div>
-                  <p className="text-[16px] font-bold text-[#102D24]">{c.name}</p>
-                  <p className="text-[13px] font-medium text-[#52665D]">{c.assignment}</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="lime"
-                  fullWidth={false}
-                  onClick={() => {
-                    toggleCoordinatorAssigned(c.id);
-                    showToast(`${c.name} assigned`);
-                  }}
-                >
-                  Assign
-                </Button>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-auto pt-8">
-            <Button variant="primary" onClick={() => navigate('/organizer/shifts')}>
-              Manage shifts
-            </Button>
-          </div>
+        <div className="mt-auto pt-8">
+          <Button variant="primary" onClick={() => navigate('/organizer/shifts')}>
+            Manage shifts
+          </Button>
+        </div>
         </div>
       </main>
+
+      <BottomSheet open={!!picking} onClose={() => setPicking(null)} title="PICK A SHIFT">
+        <div className="flex flex-col divide-y divide-[#DDE8DF]">
+          {ev.shifts.length === 0 && <p className="py-4 text-[14px] font-medium text-[#52665D]">This event has no shifts yet.</p>}
+          {ev.shifts.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              disabled={s.coordinatorId === picking?.id || !s.startsAt || !s.endsAt}
+              onClick={() => give(s)}
+              className="py-4 text-left cursor-pointer disabled:cursor-default disabled:opacity-50"
+            >
+              <p className="text-[15px] font-bold text-[#102D24]">{s.role}</p>
+              <p className="text-[13px] font-medium text-[#52665D]">
+                {s.date}  ·  {s.startTime} – {s.endTime}  ·  {s.coordinator || 'No coordinator'}
+              </p>
+            </button>
+          ))}
+        </div>
+      </BottomSheet>
     </PageTransition>
   );
 };

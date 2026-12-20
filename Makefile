@@ -1,4 +1,4 @@
-.PHONY: dev test migrate api ingest
+.PHONY: dev test migrate api web ingest
 
 VENV := backend/.venv/bin
 ENV_FILE := backend/.env
@@ -11,6 +11,10 @@ api:
 	$(VENV)/uvicorn app.api.main:app \
 	  --app-dir backend \
 	  --host 0.0.0.0 --port 8089 --reload
+
+web:
+	@test -f Frontend/.env.local || (echo "missing Frontend/.env.local — copy Frontend/.env.example" && exit 1)
+	cd Frontend && npm install && npm run dev
 
 test:
 	cd backend && .venv/bin/python -m pytest -q

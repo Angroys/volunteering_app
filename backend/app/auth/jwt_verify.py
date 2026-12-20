@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.request
 from dataclasses import dataclass
 from functools import lru_cache
@@ -25,8 +26,18 @@ class Caller:
     raw_claims: dict
 
 
-@lru_cache(maxsize=1)
-def _jwks() -> dict:
+def _signing_key(kid: str) -> dict:
+    """Supabase rotates keys, so an unknown one means a refetch, at most once a minute."""
+    minute = int(time.time() // 60)
+    for jwks in (_jwks(), _jwks(minute)):
+        for k in jwks["keys"]:
+            if k["kid"] == kid:
+                return k
+    raise PermissionError("jwt: unknown signing key")
+
+
+@lru_cache(maxsize=2)
+def _jwks(minute: int = 0) -> dict:
     url = os.environ["SUPABASE_JWKS_URL"]
     with urllib.request.urlopen(url, timeout=5) as resp:
         return json.loads(resp.read())
@@ -42,7 +53,6 @@ def verify_jwt(token: str) -> Caller:
             audience=audience,
         )
     else:
-        jwks = _jwks()
         header = jwt.get_unverified_header(token)
         kid, alg = header["kid"], header.get("alg", "ES256")
         algo_cls = {
@@ -51,7 +61,7 @@ def verify_jwt(token: str) -> Caller:
         }.get(alg)
         if algo_cls is None:
             raise PermissionError(f"jwt: unsupported alg {alg!r}")
-        jwk = next(k for k in jwks["keys"] if k["kid"] == kid)
+        jwk = _signing_key(kid)
         key = algo_cls.from_jwk(json.dumps(jwk))
         claims = jwt.decode(
             token, key,

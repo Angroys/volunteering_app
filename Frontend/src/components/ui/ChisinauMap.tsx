@@ -25,11 +25,7 @@ interface ChisinauMapProps {
 
 export const ChisinauMap: React.FC<ChisinauMapProps> = ({
   height = 231,
-  pins = [
-    { id: 'valea-morilor', label: 'Valea Morilor', icon: 'eco', color: '#00543B', x: 23, y: 38 },
-    { id: 'food-drive', label: 'Food drive', icon: 'shopping_cart', color: '#102D24', x: 78, y: 49 },
-    { id: 'evening-park', label: 'Evening park', icon: 'nightlight', color: '#52665D', x: 55, y: 24 },
-  ],
+  pins = [],
   selectedPinId,
   onSelectPin,
   showCityPill = true,

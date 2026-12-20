@@ -40,3 +40,20 @@ def test_merge_many_dedupes():
         if v.phone_e164:
             by_phone.setdefault(v.phone_e164, []).append(v)
     assert all(len(group) == 1 for group in by_phone.values())
+
+
+def test_availability_keeps_stated_hours():
+    from app.ingest.parsers import parse_availability
+
+    def slots(text):
+        return [(s.weekday, f"{s.start:%H:%M}", f"{s.end:%H:%M}") for s in parse_availability(text).value]
+
+    assert slots("sâmbătă 8-12") == [(5, "08:00", "12:00")]
+    assert slots("sambata 10:30 - 14, duminica 9-12") == [(5, "10:30", "14:00"), (6, "09:00", "12:00")]
+    assert slots("sambata si duminica 9-13") == [(5, "09:00", "13:00"), (6, "09:00", "13:00")]
+    assert slots("sambata, duminica 9-13") == [(5, "09:00", "13:00"), (6, "09:00", "13:00")]
+    assert slots("14-18") == [(-1, "14:00", "18:00")]
+    assert slots("sambata") == [(5, "08:00", "21:00")]
+    assert slots("sambata dimineata") == [(5, "08:00", "12:00")]
+    assert slots("sambata 19-20 dec") == [(5, "08:00", "21:00")]
+    assert slots("poate") == []

@@ -4,7 +4,9 @@ import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { BottomNav } from './components/ui/BottomNav';
 import { AppShell } from './components/ui/AppShell';
 import { Toast } from './components/ui/Overlays';
-import { AppProvider, useApp } from './store/AppContext';
+import { Button } from './components/ui/Button';
+import { AppProvider, RANK, useApp } from './store/AppContext';
+import { HOME, type UserRole } from './data/types';
 
 // Auth
 import { SignInPage } from './pages/auth/SignInPage';
@@ -30,7 +32,7 @@ import { SwapShiftPage } from './pages/volunteer/SwapShiftPage';
 
 // Organizer
 import { OrganizerHomePage } from './pages/organizer/OrganizerHomePage';
-import { CreateEventPage, EventFormPage, MeetingPointPage } from './pages/organizer/EventFormPages';
+import { EventFormPage, MeetingPointPage } from './pages/organizer/EventFormPages';
 import { CoordinatorsPage, EventDashboardPage } from './pages/organizer/EventDashboardPages';
 import {
   AssignmentReviewPage,
@@ -85,6 +87,32 @@ const ScrollToTop: React.FC = () => {
   return null;
 };
 
+const PUBLIC = /^\/(login|signup|forgot-password|s\/)/;
+
+/** Where this path should go instead, or null when it can be shown. */
+const useRedirect = (pathname: string): string | null => {
+  const app = useApp();
+  if (PUBLIC.test(pathname)) return null;
+  if (app.status !== 'ready') return '/login';
+
+  const home = HOME[app.me.role];
+  const area = pathname.split('/')[1];
+  if (area in RANK && RANK[app.me.role] < RANK[area as UserRole]) return home;
+
+  // Pages about one thing need that thing to exist.
+  const id = pathname.split('/')[3];
+  if (/^\/volunteer\/event\//.test(pathname) && !app.events.some((e) => e.id === id)) return '/volunteer';
+  if (/^\/volunteer\/qr\//.test(pathname) && !app.myShifts.some((m) => m.shift.id === id)) return '/volunteer/my-events';
+  if (/^\/volunteer\/(split-shift|help)$/.test(pathname) && !app.upcoming.length) return '/volunteer/my-events';
+  if (/^\/organizer\/event\//.test(pathname) && !app.events.some((e) => e.id === id)) return '/organizer';
+  if (/^\/organizer\/(shifts?|import|auto-assign|attendance|schedule|coordinators|scan|event)(\/|$)/.test(pathname) && !app.activeEvent) return '/organizer';
+  if (/^\/organizer\/shift\//.test(pathname) && id !== 'new' && !app.shifts.some((s) => s.id === id)) return '/organizer/shifts';
+  if (/^\/organizer\/volunteer\//.test(pathname) && !app.volunteers.some((v) => v.id === id)) return '/organizer/volunteers';
+  if (/^\/coordinator\/(team|scan|replacement|handover|assigned-shift)/.test(pathname) && !app.currentShift) return '/coordinator';
+  if (/^\/admin\/request\//.test(pathname) && !app.accessRequests.some((r) => r.id === id)) return '/admin';
+  return null;
+};
+
 const getBottomNavRole = (
   pathname: string
 ): 'volunteer' | 'organizer' | 'coordinator' | null => {
@@ -117,8 +145,26 @@ const getBottomNavRole = (
 
 const AnimatedRoutes: React.FC = () => {
   const location = useLocation();
-  const { toastMessage } = useApp();
+  const { toastMessage, status, errorMessage, refresh, signOut } = useApp();
+  const redirect = useRedirect(location.pathname);
   const bottomNavRole = getBottomNavRole(location.pathname);
+
+  if (!PUBLIC.test(location.pathname) || location.pathname === '/login') {
+    if (status === 'loading') {
+      return <div className="flex h-[100dvh] items-center justify-center font-display text-[30px] text-[#00543B] animate-pulse">RELAY</div>;
+    }
+    if (status === 'error') {
+      return (
+        <div className="mx-auto flex h-[100dvh] max-w-[360px] flex-col items-center justify-center gap-4 px-5 text-center">
+          <h1 className="font-display text-[30px] leading-none text-[#102D24]">COULDN’T LOAD</h1>
+          <p className="text-[14px] font-medium text-[#52665D]">{errorMessage}</p>
+          <Button onClick={refresh}>Try again</Button>
+          <Button variant="outline" onClick={signOut}>Sign out</Button>
+        </div>
+      );
+    }
+  }
+  if (redirect) return <Navigate to={redirect} replace />;
 
   return (
     <>
@@ -143,6 +189,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/volunteer/friends" element={<FriendsPage />} />
           <Route path="/volunteer/certificates" element={<CertificatesPage />} />
           <Route path="/volunteer/notifications" element={<NotificationsPage />} />
+          <Route path="/volunteer/chat" element={<ChatPage />} />
           <Route path="/volunteer/chat/:thread" element={<ChatPage />} />
           <Route path="/volunteer/split-shift" element={<SplitShiftPage />} />
           <Route path="/volunteer/swap-shift" element={<SwapShiftPage />} />
@@ -150,7 +197,7 @@ const AnimatedRoutes: React.FC = () => {
 
           {/* Organizer */}
           <Route path="/organizer" element={<OrganizerHomePage />} />
-          <Route path="/organizer/create-event" element={<CreateEventPage />} />
+          <Route path="/organizer/create-event" element={<EventFormPage />} />
           <Route path="/organizer/meeting-point" element={<MeetingPointPage />} />
           <Route path="/organizer/event/:id" element={<EventDashboardPage />} />
           <Route path="/organizer/event/:id/edit" element={<EventFormPage />} />
@@ -160,7 +207,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/organizer/shift/:id/settings" element={<ShiftSettingsPage />} />
           <Route path="/organizer/shift/:id/team" element={<ShiftTeamPage />} />
           <Route path="/organizer/shift/:id/assign" element={<AssignVolunteerPage />} />
-          <Route path="/organizer/shift/:id/assign/:name" element={<AssignmentReviewPage />} />
+          <Route path="/organizer/shift/:id/assign/:volunteerId" element={<AssignmentReviewPage />} />
           <Route path="/organizer/shift/:id/replacement" element={<OrgFindReplacementPage />} />
           <Route path="/organizer/volunteers" element={<VolunteersListPage />} />
           <Route path="/organizer/volunteer/:id" element={<VolunteerDetailsPage />} />
@@ -180,7 +227,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/organizer/settings" element={<OrgSettingsPage />} />
 
           {/* Public Guest Schedule */}
-          <Route path="/s/valea-morilor" element={<PublicGuestSchedulePage />} />
+          <Route path="/s/:slug" element={<PublicGuestSchedulePage />} />
 
           {/* Coordinator */}
           <Route path="/coordinator" element={<CoordinatorHomePage />} />
@@ -190,6 +237,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/coordinator/scan/replacement" element={<ScanQrFlowPage role="coordinator" context="replacement" />} />
           <Route path="/coordinator/replacement" element={<CoordReplacementPage />} />
           <Route path="/coordinator/handover" element={<ShiftHandoverPage />} />
+          <Route path="/coordinator/chat" element={<CoordinatorChatPage />} />
           <Route path="/coordinator/chat/:thread" element={<CoordinatorChatPage />} />
           <Route path="/coordinator/profile" element={<CoordinatorProfilePage />} />
           <Route path="/coordinator/profile/edit" element={<EditProfilePage role="coordinator" />} />

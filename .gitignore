@@ -9,5 +9,10 @@ data/
 
 
 supabase/.temp/
+supabase/.branches/
 
 *.egg-info/
+
+.vercel
+.env*
+!.env.example

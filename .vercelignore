@@ -1,0 +1,11 @@
+# The CLI uploads the folder, not the repo. data/ holds real names and phones.
+data
+.env
+.env.*
+**/.env
+**/.env.*
+backend/.venv
+backend/tests
+supabase
+Frontend/node_modules
+Frontend/dist

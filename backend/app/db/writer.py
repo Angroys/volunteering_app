@@ -47,7 +47,8 @@ def write_adapter_result(
     result: AdapterResult,
     *,
     consent_given: bool,
-    actor_jwt: str | None = None,
+    actor_claims: dict[str, Any] | None = None,
+    event_id: str | None = None,
 ) -> WriteSummary:
     """
     consent_given MUST be True (Art. 6(1)(a)); callers that upload a third-party
@@ -60,16 +61,18 @@ def write_adapter_result(
     purpose = _purpose(result.event)
     retention = _retention()
 
-    with psycopg.connect(_conninfo(), autocommit=False) as conn:
-        if actor_jwt:
+    with psycopg.connect(_conninfo(), autocommit=False, prepare_threshold=None) as conn:
+        # Sheets carry local wall-clock times; without this they land as UTC.
+        conn.execute("set local timezone to 'Europe/Chisinau'")
+        if actor_claims:
             # So triggers can read the JWT claims and audit the real actor.
             conn.execute(
                 "select set_config('request.jwt.claims', %s, true)",
-                (actor_jwt,),
+                (json.dumps(actor_claims),),
             )
         with conn.cursor() as cur:
             vs = _upsert_volunteers(cur, result, purpose=purpose, retention=retention)
-            ss = _upsert_shifts(cur, result)
+            ss = _upsert_shifts(cur, result, event_id)
             as_ = _upsert_assignments(cur, result)
         conn.commit()
     return WriteSummary(vs, ss, as_)
@@ -99,7 +102,9 @@ def _upsert_volunteers(cur, result: AdapterResult, *, purpose: str, retention: d
       phone_raw = coalesce(excluded.phone_raw, public.volunteers.phone_raw),
       email_enc = coalesce(excluded.email_enc, public.volunteers.email_enc),
       age_enc   = coalesce(excluded.age_enc,   public.volunteers.age_enc),
-      availability = excluded.availability,
+      -- an unreadable cell must not wipe times an organizer fixed by hand
+      availability = case when excluded.availability = '[]'::jsonb
+                          then public.volunteers.availability else excluded.availability end,
       availability_raw = coalesce(excluded.availability_raw, public.volunteers.availability_raw),
       source_files = (select array_agg(distinct x) from unnest(public.volunteers.source_files || excluded.source_files) x),
       purpose = excluded.purpose,
@@ -125,13 +130,13 @@ def _upsert_volunteers(cur, result: AdapterResult, *, purpose: str, retention: d
     return n
 
 
-def _upsert_shifts(cur, result: AdapterResult) -> int:
+def _upsert_shifts(cur, result: AdapterResult, event_id: str | None = None) -> int:
     sql = """
     insert into public.shifts(
-      dedupe_key, event, room, task, description,
+      dedupe_key, event, event_id, room, task, description,
       starts_at, ends_at, min_headcount, max_headcount
     ) values (
-      %(dedupe_key)s, %(event)s, %(room)s, %(task)s, %(description)s,
+      %(dedupe_key)s, %(event)s, %(event_id)s, %(room)s, %(task)s, %(description)s,
       %(starts_at)s, %(ends_at)s, %(min_headcount)s, %(max_headcount)s
     )
     on conflict (dedupe_key) do update set
@@ -148,6 +153,7 @@ def _upsert_shifts(cur, result: AdapterResult) -> int:
         cur.execute(sql, {
             "dedupe_key": s.key,
             "event": s.event,
+            "event_id": event_id,
             "room": s.room,
             "task": s.task,
             "description": s.description,
@@ -161,13 +167,16 @@ def _upsert_shifts(cur, result: AdapterResult) -> int:
 
 
 def _upsert_assignments(cur, result: AdapterResult) -> int:
-    # Resolve the dedupe_key strings to the real UUIDs the tables use.
+    # Resolve the dedupe_key strings to the real UUIDs the tables use. A shift
+    # that is already full is skipped; the trigger would abort the whole import.
     sql = """
     insert into public.assignments(shift_id, volunteer_id)
     select s.id, v.id
       from public.shifts s
       join public.volunteers v on v.dedupe_key = %(volunteer_key)s
      where s.dedupe_key = %(shift_key)s
+       and (s.max_headcount is null or s.max_headcount >
+            (select count(*) from public.assignments a where a.shift_id = s.id))
     on conflict do nothing
     """
     n = 0

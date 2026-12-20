@@ -1,20 +1,20 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
-import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
+import { PageTransition } from '../../components/ui/Overlays';
+import { fmtAvailability, fmtMinutes, initials } from '../../lib/format';
+import { AccountActions } from '../shared/account';
+import { certificates } from './CertificatesPage';
 import { useApp } from '../../store/AppContext';
-import { formatAvailabilitySlots, getInitials } from '../../utils/notifications';
 
 export const VolunteerProfilePage: React.FC = () => {
   const navigate = useNavigate();
-  const { profiles, friends, exportMyData, deleteMyAccount } = useApp();
-  const [deleteOpen, setDeleteOpen] = useState(false);
-
-  const profile = profiles.volunteer;
-  const friendCount = friends.filter((f) => f.status === 'friend').length;
+  const { me, events, completed, myShifts, signOut } = useApp();
+  const { minutes, eventCount, items } = certificates(myShifts);
+  const earned = items.filter((c) => c.earned).length;
 
   return (
     <PageTransition className="pb-28 md:pb-12">
@@ -32,196 +32,133 @@ export const VolunteerProfilePage: React.FC = () => {
 
       <main className="px-5 md:mx-auto md:max-w-[960px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="font-display text-[36px] leading-none text-[#102D24]">
-              PROFILE
-            </h1>
-            <Button
-              size="sm"
-              variant="lime"
-              fullWidth={false}
-              onClick={() => navigate('/volunteer/profile/edit')}
-            >
-              <Icon name="edit" size={16} />
-              <span>Edit profile</span>
-            </Button>
-          </div>
+        <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+          PROFILE
+        </h1>
 
-          <div className="mt-4 flex items-center gap-4">
-            <div className="flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[20px] font-bold text-white">
-              {getInitials(profile.name)}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">
-                {profile.name}
-              </p>
-              <p className="text-[14px] font-medium text-[#52665D]">
-                Volunteer  ·  {profile.city}  ·  Age {profile.age}
-              </p>
-              <p className="mt-0.5 text-[12px] font-semibold text-[#00543B]">
-                Availability: {formatAvailabilitySlots(profile.availabilitySlots)}
-              </p>
-            </div>
+        <div className="mt-4 flex items-center gap-4">
+          <div className="flex h-[62px] w-[62px] items-center justify-center rounded-full bg-[#102D24] text-[20px] font-bold text-white">
+            {initials(me.name)}
           </div>
-
-          {/* Stats Row */}
-          <div className="mt-6 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
-            <div>
-              <p className="font-display text-[26px] leading-none text-[#102D24]">12 h 30</p>
-              <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Hours</p>
-            </div>
-            <div>
-              <p className="font-display text-[26px] leading-none text-[#102D24]">3</p>
-              <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Events</p>
-            </div>
-            <div>
-              <p className="font-display text-[26px] leading-none text-[#102D24]">
-                {friendCount}
-              </p>
-              <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Friends</p>
-            </div>
-          </div>
-
-          {/* Menu Rows */}
-          <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
-            {[
-              {
-                icon: 'edit_calendar',
-                title: 'Edit profile & availability',
-                desc: `${profile.preferredRole}  ·  ${profile.availabilitySlots.length} slot(s)`,
-                to: '/volunteer/profile/edit',
-              },
-              {
-                icon: 'workspace_premium',
-                title: 'Certificates',
-                desc: 'Hours and events',
-                badge: '2 earned',
-                to: '/volunteer/certificates',
-              },
-              {
-                icon: 'group',
-                title: 'Friends',
-                desc: 'Invites and recommendations',
-                badge: `${friendCount}`,
-                to: '/volunteer/friends',
-              },
-            ].map((item) => (
-              <motion.button
-                key={item.title}
-                type="button"
-                whileTap={{ scale: 0.985 }}
-                onClick={() => navigate(item.to)}
-                className="flex items-center gap-3.5 py-4 text-left cursor-pointer"
-              >
-                <div className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
-                  <Icon name={item.icon} size={20} />
-                </div>
-                <div className="flex-1">
-                  <p className="text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">
-                    {item.title}
-                  </p>
-                  <p className="text-[13px] font-medium text-[#52665D]">{item.desc}</p>
-                </div>
-                {item.badge && (
-                  <span className="text-[13px] font-bold text-[#00543B]">{item.badge}</span>
-                )}
-                <Icon name="chevron_right" size={21} className="text-[#102D24]" />
-              </motion.button>
-            ))}
-          </div>
-
-          {/* Event History */}
-          <div className="mb-3 mt-6 flex items-baseline justify-between">
-            <h2 className="font-display text-[22px] leading-none text-[#102D24]">
-              EVENT HISTORY
-            </h2>
-            <button
-              type="button"
-              onClick={() => navigate('/volunteer/my-events')}
-              className="text-[13px] font-bold text-[#00543B] cursor-pointer"
-            >
-              See all
-            </button>
-          </div>
-
-          <div className="flex flex-col divide-y divide-[#DDE8DF]">
-            {[
-              {
-                title: 'Winter food collection',
-                meta: '12 Dec  ·  4 h 30 min',
-                image: '/images/food-drive.png',
-              },
-              {
-                title: 'Lake trail cleanup',
-                meta: '5 Dec  ·  4 hours',
-                image: '/images/valea-morilor.png',
-              },
-            ].map((h) => (
-              <div key={h.title} className="flex items-center gap-3.5 py-3">
-                <img
-                  src={h.image}
-                  alt={h.title}
-                  className="h-[68px] w-[68px] rounded-[16px] object-cover"
-                />
-                <div>
-                  <p className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
-                    {h.title}
-                  </p>
-                  <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">{h.meta}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Privacy & Data (GDPR) */}
-          <div className="mt-7 rounded-[22px] border border-[#DDE8DF] bg-[#F3F8F0] p-4">
-            <h3 className="font-display text-[18px] leading-none text-[#102D24]">
-              PRIVACY &amp; DATA
-            </h3>
-            <p className="mt-1 text-[13px] font-medium text-[#52665D]">
-              Export a copy of your Relay data or permanently delete your account.
+          <div>
+            <p className="text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">
+              {me.name}
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <Button size="sm" variant="outline" onClick={() => exportMyData('volunteer')}>
-                <Icon name="download" size={16} />
-                <span>Export my data</span>
-              </Button>
-              <Button size="sm" variant="danger" onClick={() => setDeleteOpen(true)}>
-                <Icon name="delete_forever" size={16} />
-                <span>Delete account</span>
-              </Button>
-            </div>
+            <p className="text-[14px] font-medium text-[#52665D]">
+              {me.email}
+            </p>
+            <p className="mt-0.5 text-[12px] font-semibold text-[#00543B]">
+              {me.slots.length ? `Free ${fmtAvailability(me.slots)}` : 'Add the times you’re free'}
+            </p>
           </div>
+        </div>
 
-          <div className="mt-6 md:hidden">
-            <Button variant="outline" onClick={() => navigate('/login')}>
-              Sign out
-            </Button>
+        {/* Stats Row */}
+        <div className="mt-6 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
+          <div>
+            <p className="font-display text-[26px] leading-none text-[#102D24]">
+              {fmtMinutes(minutes)}
+            </p>
+            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Hours</p>
           </div>
+          <div>
+            <p className="font-display text-[26px] leading-none text-[#102D24]">{eventCount}</p>
+            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Events</p>
+          </div>
+          <div>
+            <p className="font-display text-[26px] leading-none text-[#102D24]">
+              0
+            </p>
+            <p className="mt-1 text-[12px] font-semibold text-[#52665D]">Friends</p>
+          </div>
+        </div>
+
+        {/* Menu Rows */}
+        <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+          {[
+            {
+              icon: 'workspace_premium',
+              title: 'Certificates',
+              desc: 'Hours and events',
+              badge: `${earned} earned`,
+              to: '/volunteer/certificates',
+            },
+            {
+              icon: 'group',
+              title: 'Friends',
+              desc: 'Invites and recommendations',
+              badge: 'Soon',
+              to: '/volunteer/friends',
+            },
+          ].map((item) => (
+            <motion.button
+              key={item.title}
+              type="button"
+              whileTap={{ scale: 0.985 }}
+              onClick={() => navigate(item.to)}
+              className="flex items-center gap-3.5 py-4 text-left cursor-pointer"
+            >
+              <div className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#E3F5CE] text-[#00543B]">
+                <Icon name={item.icon} size={20} />
+              </div>
+              <div className="flex-1">
+                <p className="text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">
+                  {item.title}
+                </p>
+                <p className="text-[13px] font-medium text-[#52665D]">{item.desc}</p>
+              </div>
+              <span className="text-[13px] font-bold text-[#00543B]">{item.badge}</span>
+              <Icon name="chevron_right" size={21} className="text-[#102D24]" />
+            </motion.button>
+          ))}
+        </div>
+
+        {/* Event History */}
+        <div className="mb-3 mt-6 flex items-baseline justify-between">
+          <h2 className="font-display text-[22px] leading-none text-[#102D24]">
+            EVENT HISTORY
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate('/volunteer/my-events')}
+            className="text-[13px] font-bold text-[#00543B] cursor-pointer"
+          >
+            See all
+          </button>
+        </div>
+
+        <div className="flex flex-col divide-y divide-[#DDE8DF]">
+          {completed.length === 0 && <p className="py-3 text-[13px] font-medium text-[#52665D]">No finished shifts yet.</p>}
+          {completed.slice(0, 3).map(({ shift, minutes }) => ({
+            id: shift.id,
+            title: shift.eventTitle,
+            meta: `${shift.date}  ·  ${fmtMinutes(minutes)}`,
+            image: events.find((e) => e.id === shift.eventId)?.image,
+          })).map((h) => (
+            <div key={h.id} className="flex items-center gap-3.5 py-3">
+              <img
+                src={h.image}
+                alt={h.title}
+                className="h-[68px] w-[68px] rounded-[16px] object-cover"
+              />
+              <div>
+                <p className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
+                  {h.title}
+                </p>
+                <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">{h.meta}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <AccountActions />
+        <div className="mt-2.5 md:hidden">
+          <Button variant="outline" onClick={signOut}>
+            Sign out
+          </Button>
+        </div>
         </div>
       </main>
-
-      <BottomSheet open={deleteOpen} onClose={() => setDeleteOpen(false)} title="DELETE ACCOUNT?">
-        <p className="text-[14px] font-medium text-[#52665D]">
-          This will permanently remove your profile, registrations, friends, and swap requests from this device.
-        </p>
-        <div className="mt-5 grid grid-cols-2 gap-2.5">
-          <Button size="md" variant="outline" onClick={() => setDeleteOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            size="md"
-            variant="danger"
-            onClick={() => {
-              deleteMyAccount('volunteer');
-              setDeleteOpen(false);
-              navigate('/login');
-            }}
-          >
-            Confirm delete
-          </Button>
-        </div>
-      </BottomSheet>
     </PageTransition>
   );
 };

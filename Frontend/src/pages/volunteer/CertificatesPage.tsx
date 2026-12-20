@@ -6,17 +6,33 @@ import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
-import { INITIAL_CERTIFICATES } from '../../data/mockData';
+import { fmtMinutes } from '../../lib/format';
+import type { MyAssignment } from '../../data/types';
 import { useApp } from '../../store/AppContext';
 
-import { getInitials } from '../../utils/notifications';
+export const certificates = (myShifts: MyAssignment[]) => {
+  const done = myShifts.filter((m) => m.checkOut);
+  const minutes = done.reduce((n, m) => n + m.minutes, 0);
+  const eventCount = new Set(done.map((m) => m.shift.eventId)).size;
+  const hours = (goal: number) => ({
+    id: `h${goal}`,
+    title: `${goal} volunteer hours`,
+    subtitle: minutes >= goal * 60 ? `${fmtMinutes(minutes)} logged` : `${fmtMinutes(goal * 60 - minutes)} to go`,
+    earned: minutes >= goal * 60,
+    progressPct: Math.min(100, (minutes / (goal * 60)) * 100),
+  });
+  const events = {
+    id: 'e3', title: '3 completed events', subtitle: `${eventCount} attended`,
+    earned: eventCount >= 3, progressPct: Math.min(100, (eventCount / 3) * 100),
+  };
+  return { minutes, eventCount, items: [hours(10), events, hours(25)] };
+};
 
 export const CertificatesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { showToast, profiles } = useApp();
+  const { me, myShifts } = useApp();
+  const { minutes, eventCount, items } = certificates(myShifts);
   const [certModal, setCertModal] = useState(false);
-  const volName = profiles.volunteer.name;
-  const volInitials = getInitials(volName);
 
   return (
     <PageTransition className="flex flex-col pb-10">
@@ -32,7 +48,7 @@ export const CertificatesPage: React.FC = () => {
         </p>
 
         <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {INITIAL_CERTIFICATES.map((cert) => (
+          {items.map((cert) => (
             <motion.div
               key={cert.id}
               initial={{ opacity: 0, y: 10 }}
@@ -87,8 +103,8 @@ export const CertificatesPage: React.FC = () => {
         </div>
 
         <div className="mt-auto pt-8">
-          <Button variant="primary" onClick={() => setCertModal(true)}>
-            Generate certificate
+          <Button variant="primary" disabled={minutes === 0} onClick={() => setCertModal(true)}>
+            {minutes === 0 ? 'Finish a shift first' : 'Generate certificate'}
           </Button>
         </div>
         </div>
@@ -99,32 +115,29 @@ export const CertificatesPage: React.FC = () => {
         onClose={() => setCertModal(false)}
         title="CERTIFICATE"
       >
-        <div className="rounded-[24px] border-2 border-[#00543B] bg-[#F3F8F0] p-6 text-center">
+        <div id="certificate" className="rounded-[24px] border-2 border-[#00543B] bg-[#F3F8F0] p-6 text-center">
           <span className="font-display text-[22px] text-[#00543B]">RELAY</span>
           <p className="mt-3 text-[12px] font-bold uppercase tracking-widest text-[#52665D]">
             Certificate of Volunteering
           </p>
           <p className="font-display mt-2 text-[30px] leading-tight text-[#102D24]">
-            {volName.toUpperCase()}
+            {me.name.toUpperCase()}
           </p>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-            Completed <strong>3 events</strong> and logged <strong>12 h 30 min</strong> of
-            verified community service in {profiles.volunteer.city}.
+            Completed <strong>{eventCount} {eventCount === 1 ? 'event' : 'events'}</strong> and logged <strong>{fmtMinutes(minutes)}</strong> of
+            volunteering, counted from QR scans.
           </p>
           <p className="mt-4 text-[11px] font-semibold text-[#00543B]">
-            ID: RLY-2026-{volInitials}-019 · Dec 2026
+            ID: RLY-{me.id.slice(0, 8).toUpperCase()} · {new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}
           </p>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Button
             size="md"
             variant="primary"
-            onClick={() => {
-              setCertModal(false);
-              showToast('Certificate PDF prepared!');
-            }}
+            onClick={() => window.print()}
           >
-            Download PDF
+            Print or save PDF
           </Button>
           <Button size="md" variant="outline" onClick={() => setCertModal(false)}>
             Close

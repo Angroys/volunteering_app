@@ -1,296 +1,133 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
+import { Empty } from '../../components/ui/Empty';
+import { Select } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
-import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
+import type { ShiftItem, SwapRecord } from '../../data/types';
+import { api } from '../../lib/api';
 import { useApp } from '../../store/AppContext';
+
+const card = 'md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6';
+const started = (s: ShiftItem) => !s.startsAt || new Date(s.startsAt) <= new Date();
+const label = (s: ShiftItem) => `${s.role}, ${s.eventTitle} · ${s.date} ${s.startTime} – ${s.endTime}`;
 
 export const SwapShiftPage: React.FC = () => {
   const navigate = useNavigate();
-  const {
-    events,
-    registeredEventIds,
-    swapRequests,
-    friends,
-    canJoinEvent,
-    createShiftSwap,
-    respondToShiftSwap,
-    cancelShiftSwap,
-    showToast,
-  } = useApp();
-
-  const publishedEvents = events.filter((e) => e.published);
-  const myEvents = publishedEvents.filter((e) => registeredEventIds.includes(e.id));
-  const otherEvents = publishedEvents.filter((e) => !registeredEventIds.includes(e.id));
-  const friendNames = friends.filter((f) => f.status === 'friend').map((f) => f.name);
+  const [params] = useSearchParams();
+  const { shifts, upcoming, swaps, act } = useApp();
+  const mine = upcoming.filter((m) => !m.checkIn && !started(m.shift)).map((m) => m.shift);
+  const targets = shifts.filter((s) => !started(s) && s.registered > 0 && !upcoming.some((m) => m.shift.id === s.id));
 
   const [mode, setMode] = useState<'direct' | 'open'>('direct');
-  const [fromEventId, setFromEventId] = useState(myEvents[0]?.id ?? '');
-  const [targetEventId, setTargetEventId] = useState(otherEvents[0]?.id ?? publishedEvents[0]?.id ?? '');
-  const [targetVolunteer, setTargetVolunteer] = useState(friendNames[0] ?? 'Lia D.');
+  const [fromId, setFromId] = useState(params.get('shift') ?? '');
+  const [toId, setToId] = useState('');
+  const [partnerId, setPartnerId] = useState('');
+  const [partners, setPartners] = useState<{ id: string; name: string }[]>([]);
+  const [busy, setBusy] = useState(false);
 
-  const targetEvent = events.find((e) => e.id === targetEventId);
-  const targetCheck = targetEvent ? canJoinEvent(targetEvent) : { ok: false, reason: 'Select a target shift' };
+  // Fall back to the first option when the choice is gone after a reload.
+  const from = mine.find((s) => s.id === fromId) ?? mine[0];
+  const to = targets.find((s) => s.id === toId) ?? targets[0];
+  const targetId = to?.id;
+  const partner = partners.find((p) => p.id === partnerId) ?? partners[0];
 
-  const incoming = swapRequests.filter((sw) => sw.incoming);
-  const outgoing = swapRequests.filter((sw) => !sw.incoming);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!fromEventId || !targetEventId) return;
-    if (!targetCheck.ok) {
-      showToast(targetCheck.reason ?? 'Cannot swap into that shift.');
-      return;
+  useEffect(() => {
+    let cancelled = false;
+    setPartners([]);
+    if (targetId) {
+      api<{ partners: { id: string; name: string }[] }>(`/shifts/${targetId}/partners`)
+        .then((r) => { if (!cancelled) setPartners(r.partners); })
+        .catch(() => {});
     }
-    createShiftSwap({
-      fromEventId,
-      targetEventId,
-      targetVolunteerName: targetVolunteer,
-      mode,
-    });
-    showToast(mode === 'open' ? 'Posted to swap board!' : `Swap request sent to ${targetVolunteer}!`);
+    return () => { cancelled = true; };
+  }, [targetId]);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    await act(() => api('/me/swaps', {
+      body: { from_shift: from.id, to_shift: to.id, partner: mode === 'direct' ? partner.id : null },
+    }), mode === 'direct' ? `Asked ${partner.name}` : 'Offer posted');
+    setBusy(false);
   };
+  const answer = (s: SwapRecord, accept: boolean) =>
+    act(() => api(`/me/swaps/${s.id}`, { body: { accept } }), accept ? 'Shifts swapped' : 'Offer declined');
+
+  const list = (title: string, empty: string, items: SwapRecord[]) => (
+    <section>
+      <h2 className="font-display text-[20px] leading-none text-[#102D24]">{title}</h2>
+      <div className="mt-3 flex flex-col gap-2.5">
+        {items.length === 0 && <p className="text-[13px] font-medium text-[#52665D]">{empty}</p>}
+        {items.map((s) => (
+          <div key={s.id} className={`rounded-[18px] border border-[#DDE8DF] p-4 ${s.mine ? 'bg-[#F3F8F0]' : 'bg-[#E3F5CE]/65'}`}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[14px] font-bold text-[#102D24]">{s.mine ? 'You give' : `${s.requester} gives`}: {s.from}</p>
+                <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">{s.mine ? 'You take' : 'You give'}: {s.to}</p>
+                {s.mine && <p className="mt-0.5 text-[12px] font-medium text-[#52665D]">{s.partner ? `With ${s.partner}` : 'Open to anyone on that shift'}</p>}
+              </div>
+              <StatusBadge tone={s.status === 'Accepted' ? 'checked-in' : s.status === 'Pending' ? 'pending' : 'checked-out'}>{s.status}</StatusBadge>
+            </div>
+            {s.status === 'Pending' && (s.mine ? (
+              <Button size="sm" variant="outline" className="mt-3"
+                onClick={() => act(() => api(`/me/swaps/${s.id}`, { method: 'DELETE' }), 'Request cancelled')}>
+                Cancel request
+              </Button>
+            ) : (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button size="sm" variant="primary" onClick={() => answer(s, true)}>Accept</Button>
+                {/* An open offer isn't ours to close. */}
+                {s.partner && <Button size="sm" variant="outline" onClick={() => answer(s, false)}>Decline</Button>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <PageTransition className="pb-12">
       <TopBar title="Swap shift" onBack={() => navigate('/volunteer/my-events')} />
-
       <main className="px-5 md:mx-auto md:max-w-[920px] md:px-8">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
-          {/* Request Form */}
-          <form
-            onSubmit={handleSubmit}
-            className="flex flex-col gap-4 lg:col-span-7 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6"
-          >
-            <h1 className="font-display text-[34px] leading-none text-[#102D24]">
-              SWAP A SHIFT
-            </h1>
+          <form onSubmit={send} className={`flex flex-col gap-4 lg:col-span-7 ${card}`}>
+            <h1 className="font-display text-[34px] leading-none text-[#102D24]">SWAP A SHIFT</h1>
             <p className="text-[14px] font-medium text-[#52665D]">
-              Trade one of your registered shifts directly with a teammate or post it to the open swap board.
+              Trade your shift for someone else’s. Nothing changes until they accept.
             </p>
-
-            {myEvents.length === 0 ? (
-              <div className="rounded-[18px] bg-[#F3F8F0] p-4 border border-[#DDE8DF]">
-                <p className="text-[14px] font-bold text-[#102D24]">
-                  You have no registered shifts to swap yet.
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  fullWidth={false}
-                  className="mt-3"
-                  onClick={() => navigate('/volunteer')}
-                >
-                  Browse events
-                </Button>
-              </div>
+            {!from ? (
+              <Empty title="No shift to swap">You can swap a shift until it starts.</Empty>
+            ) : !to ? (
+              <Empty title="Nobody to swap with yet">No other upcoming shift has people on it.</Empty>
             ) : (
               <>
-                <SegmentedControl
-                  layoutId="swap-mode-switch"
-                  value={mode}
-                  onChange={setMode}
-                  activeColor="ink"
-                  options={[
-                    { value: 'direct', label: 'Direct swap' },
-                    { value: 'open', label: 'Open board' },
-                  ]}
-                />
-
-                <div className="flex flex-col gap-[6px]">
-                  <label className="text-[13px] font-semibold text-[#102D24]">
-                    Shift you want to give up
-                  </label>
-                  <select
-                    value={fromEventId}
-                    onChange={(e) => setFromEventId(e.target.value)}
-                    className="h-[52px] rounded-[16px] border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24]"
-                  >
-                    {myEvents.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.title} · {ev.dateShort} ({ev.timeRange})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-[6px]">
-                  <label className="text-[13px] font-semibold text-[#102D24]">
-                    Shift you want to take
-                  </label>
-                  <select
-                    value={targetEventId}
-                    onChange={(e) => setTargetEventId(e.target.value)}
-                    className="h-[52px] rounded-[16px] border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24]"
-                  >
-                    {publishedEvents.map((ev) => (
-                      <option key={ev.id} value={ev.id}>
-                        {ev.title} · {ev.dateShort} {ev.ageRestriction ? `(${ev.ageRestriction})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  {!targetCheck.ok && targetEvent && (
-                    <span className="text-[12px] font-semibold text-[#B91C1C]">
-                      {targetCheck.reason}
-                    </span>
-                  )}
-                </div>
-
+                <SegmentedControl layoutId="swap-mode-switch" value={mode} onChange={setMode} activeColor="ink"
+                  options={[{ value: 'direct', label: 'Ask one person' }, { value: 'open', label: 'Ask everyone' }]} />
+                <Select label="Shift you give up" value={from.id} onChange={(e) => setFromId(e.target.value)}>
+                  {mine.map((s) => <option key={s.id} value={s.id}>{label(s)}</option>)}
+                </Select>
+                <Select label="Shift you want" value={to.id} onChange={(e) => setToId(e.target.value)}>
+                  {targets.map((s) => <option key={s.id} value={s.id}>{label(s)}</option>)}
+                </Select>
                 {mode === 'direct' && (
-                  <div className="flex flex-col gap-[6px]">
-                    <label className="text-[13px] font-semibold text-[#102D24]">
-                      Volunteer to swap with
-                    </label>
-                    <select
-                      value={targetVolunteer}
-                      onChange={(e) => setTargetVolunteer(e.target.value)}
-                      className="h-[52px] rounded-[16px] border border-[#CDDCCF] bg-white px-4 text-[14px] font-medium text-[#102D24]"
-                    >
-                      {(friendNames.length > 0 ? friendNames : ['Lia D.', 'Elena R.']).map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <Select label="Swap with" value={partner?.id ?? ''} onChange={(e) => setPartnerId(e.target.value)}>
+                    {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </Select>
                 )}
-
-                <Button type="submit" variant="primary" disabled={!targetCheck.ok}>
-                  {mode === 'open' ? 'Post swap offer' : 'Send swap request'}
+                <Button type="submit" variant="primary" disabled={busy || !partner}>
+                  {mode === 'open' ? 'Post offer' : 'Send request'}
                 </Button>
               </>
             )}
           </form>
-
-          {/* Swap Requests List */}
-          <div className="mt-6 flex flex-col gap-5 lg:col-span-5 lg:mt-0 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
-            <section>
-              <h2 className="font-display text-[20px] leading-none text-[#102D24]">
-                INCOMING REQUESTS
-              </h2>
-              <div className="mt-3 flex flex-col gap-2.5">
-                {incoming.length === 0 ? (
-                  <p className="text-[13px] font-medium text-[#52665D]">No incoming swaps.</p>
-                ) : (
-                  incoming.map((sw) => {
-                    const fromEv = events.find((e) => e.id === sw.fromEventId);
-                    const targetEv = events.find((e) => e.id === sw.targetEventId);
-                    return (
-                      <div
-                        key={sw.id}
-                        className="rounded-[18px] border border-[#DDE8DF] bg-[#E3F5CE]/65 p-4"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-[14px] font-bold text-[#102D24]">
-                              {sw.fromVolunteerName} offers {fromEv?.title ?? 'shift'}
-                            </p>
-                            <p className="mt-0.5 text-[12px] font-medium text-[#52665D]">
-                              For your {targetEv?.title ?? 'shift'} · {sw.createdAt}
-                            </p>
-                          </div>
-                          <StatusBadge
-                            tone={
-                              sw.status === 'Accepted'
-                                ? 'checked-in'
-                                : sw.status === 'Declined'
-                                ? 'error'
-                                : 'pending'
-                            }
-                          >
-                            {sw.status}
-                          </StatusBadge>
-                        </div>
-                        {sw.status === 'Pending' && (
-                          <div className="mt-3 grid grid-cols-2 gap-2">
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              onClick={() => {
-                                respondToShiftSwap(sw.id, 'Accepted');
-                                showToast('Shift swap accepted!');
-                              }}
-                            >
-                              Accept
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                respondToShiftSwap(sw.id, 'Declined');
-                                showToast('Swap request declined');
-                              }}
-                            >
-                              Decline
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </section>
-
-            <section>
-              <h2 className="font-display text-[20px] leading-none text-[#102D24]">
-                YOUR REQUESTS
-              </h2>
-              <div className="mt-3 flex flex-col gap-2.5">
-                {outgoing.length === 0 ? (
-                  <p className="text-[13px] font-medium text-[#52665D]">
-                    No sent swap requests yet.
-                  </p>
-                ) : (
-                  outgoing.map((sw) => {
-                    const fromEv = events.find((e) => e.id === sw.fromEventId);
-                    const targetEv = events.find((e) => e.id === sw.targetEventId);
-                    return (
-                      <div
-                        key={sw.id}
-                        className="rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] p-4"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-start gap-2.5">
-                            <Icon name="swap_horiz" size={20} className="mt-0.5 text-[#00543B]" />
-                            <div>
-                              <p className="text-[14px] font-bold text-[#102D24]">
-                                {fromEv?.title ?? 'Shift'} → {targetEv?.title ?? 'Shift'}
-                              </p>
-                              <p className="text-[12px] font-medium text-[#52665D]">
-                                To {sw.targetVolunteerName} · {sw.createdAt}
-                              </p>
-                            </div>
-                          </div>
-                          <StatusBadge
-                            tone={sw.status === 'Cancelled' ? 'checked-out' : 'pending'}
-                          >
-                            {sw.status}
-                          </StatusBadge>
-                        </div>
-                        {sw.status === 'Pending' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="mt-3"
-                            onClick={() => {
-                              cancelShiftSwap(sw.id);
-                              showToast('Swap request cancelled');
-                            }}
-                          >
-                            Cancel request
-                          </Button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </section>
+          <div className={`mt-6 flex flex-col gap-5 lg:col-span-5 lg:mt-0 ${card}`}>
+            {list('OFFERS FOR YOU', 'No offers right now.', swaps.filter((s) => !s.mine))}
+            {list('YOUR REQUESTS', 'You haven’t asked anyone yet.', swaps.filter((s) => s.mine))}
           </div>
         </div>
       </main>

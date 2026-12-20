@@ -118,6 +118,7 @@ begin
   return n;
 end $$;
 
+create extension if not exists pg_cron;
 select cron.schedule(
   'queue_shift_reminders',
   '0 * * * *',

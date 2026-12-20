@@ -1,38 +1,51 @@
 import React from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { AuthLayout } from './AuthLayout';
+import { HOME } from '../../data/types';
+import { supabase } from '../../lib/supabase';
+import { useApp } from '../../store/AppContext';
 
 export const PendingApprovalPage: React.FC = () => {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const role = params.get('role') === 'coordinator' ? 'coordinator' : 'organizer';
+  const { me, refresh, signOut, showToast } = useApp();
+  const role = me.accessRequest?.role ?? 'organizer';
+  const reviewer = role === 'coordinator' ? 'an organizer' : 'a platform admin';
+
+  // The role sits in the session token, so ask for a new one.
+  const checkAgain = async () => {
+    const { data } = await supabase.auth.refreshSession();
+    await refresh();
+    const now = (data.user?.app_metadata.role ?? 'volunteer') as keyof typeof HOME;
+    if (now === 'volunteer') showToast('Still waiting for approval');
+    else navigate(HOME[now]);
+  };
 
   const steps = [
     {
       icon: 'check_circle',
       title: 'Request submitted',
-      desc: 'Your request went to the lead organizer.',
+      desc: `Your request went to ${reviewer}.`,
       active: true,
     },
     {
       icon: 'hourglass_top',
       title: 'Pending review',
-      desc: 'The lead organizer checks your role.',
+      desc: 'They check who you are and what you asked for.',
       active: true,
     },
     {
       icon: 'dashboard',
-      title: 'Sign in after approval',
+      title: 'Check back after approval',
       desc: `Open your ${role} dashboard.`,
       active: false,
     },
   ];
 
   return (
-    <AuthLayout onLogoClick={() => navigate('/login')}>
+    <AuthLayout>
       <div className="flex flex-1 flex-col px-5 pb-8 pt-6 md:p-0">
         <motion.div
           initial={{ scale: 0.85, opacity: 0 }}
@@ -78,9 +91,11 @@ export const PendingApprovalPage: React.FC = () => {
         </div>
 
         <div className="mt-auto pt-10">
-          <Button variant="primary" size="lg" onClick={() => navigate('/login')}>
-            Back to sign in
-          </Button>
+          <div className="flex flex-col gap-2.5">
+            <Button variant="primary" size="lg" onClick={checkAgain}>Check again</Button>
+            <Button variant="outline" size="lg" onClick={() => navigate('/volunteer')}>Continue as volunteer</Button>
+            <Button variant="outline" size="lg" onClick={signOut}>Sign out</Button>
+          </div>
         </div>
       </div>
     </AuthLayout>
