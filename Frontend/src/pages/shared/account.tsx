@@ -47,7 +47,7 @@ export const AccountActions: React.FC = () => {
     try {
       await api('/me', { method: 'DELETE' });
     } catch (e) {
-      return showToast(e instanceof Error ? e.message : tr('Something went wrong'));
+      return showToast(e instanceof Error ? e.message : tr('Something went wrong'), true);
     }
     await signOut();
   };
@@ -82,7 +82,7 @@ export const PushToggle: React.FC = () => {
       await (next ? enablePush() : disablePush());
       if (next) showToast(tr('Notifications are on for this device'));
     } catch (e) {
-      showToast(tr(e instanceof Error ? e.message : 'Something went wrong'));
+      showToast(tr(e instanceof Error ? e.message : 'Something went wrong'), true);
     }
     setOn(await pushIsOn().catch(() => false));
     setBusy(false);

@@ -76,7 +76,7 @@ export const ChatPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/volunteer/notifications')}
-              className="text-[12px] font-bold text-[#00543B] cursor-pointer"
+              className="-my-2.5 py-2.5 text-[12px] font-bold text-[#00543B] cursor-pointer"
             >
               {tr('Inbox')}
             </button>
@@ -168,7 +168,7 @@ export const ChatPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/volunteer/my-events')}
-              className="mb-3 inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
+              className="mb-3 inline-flex h-10 items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
             >
               {tr('Open my events')}
             </button>

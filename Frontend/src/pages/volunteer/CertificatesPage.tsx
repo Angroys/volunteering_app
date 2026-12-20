@@ -132,7 +132,7 @@ export const CertificatesPage: React.FC = () => {
             {me.name.toUpperCase()}
           </p>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
-            {tr('Completed')} <strong>{eventCount === 1 ? tr('{0} event', eventCount) : tr('{0} events', eventCount)}</strong> {tr('and logged')} <strong>{fmtMinutes(minutes)}</strong> {tr('of volunteering, counted from QR scans.')}
+            {tr('Completed')} <strong>{tr('{0} [event|events]', eventCount)}</strong> {tr('and logged')} <strong>{fmtMinutes(minutes)}</strong> {tr('of volunteering, counted from QR scans.')}
           </p>
           <p className="mt-4 text-[11px] font-semibold text-[#00543B]">
             {tr('ID: RLY-{0} · {1}', me.id.slice(0, 8).toUpperCase(), new Date().toLocaleDateString(trLanguage() === 'en' ? 'en-GB' : trLanguage(), { month: 'short', year: 'numeric' }))}

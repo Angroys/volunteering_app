@@ -25,8 +25,9 @@ doesn't win over "Nume Prenume". The matcher is greedy: one column serves
 one field.
 
 When the heuristic leaves fields unmapped and `TGV_INGEST_LLM=1` is set, an
-optional LLM pass (OpenAI-compatible endpoint, MiniCPM by default) looks at
-the remaining columns' headers + 5 sample values each and fills in the gaps.
+optional LLM pass (any OpenAI-compatible endpoint, such as Groq or OpenRouter)
+looks at the remaining columns' headers and the masked shape of 5 cells each,
+and fills in the gaps. Names and phones are never sent.
 When the endpoint isn't reachable, nothing breaks — the heuristic result
 stands. See `app/ingest/llm_mapper.py`.
 

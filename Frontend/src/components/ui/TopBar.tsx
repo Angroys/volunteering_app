@@ -25,7 +25,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-[64px] w-full items-center justify-between bg-white/95 px-5 backdrop-blur-sm safe-pt md:mx-auto md:h-[76px] md:max-w-[1080px] md:bg-transparent md:px-8 md:backdrop-blur-none">
+    <header className="sticky top-0 z-30 mb-2 flex h-[64px] w-full items-center justify-between bg-white/95 px-5 backdrop-blur-sm safe-pt md:mx-auto md:mb-0 md:h-[76px] md:max-w-[1080px] md:bg-transparent md:px-8 md:backdrop-blur-none">
       <div className="flex w-[44px] items-center justify-start">
         {!hideBack && (
           <motion.button

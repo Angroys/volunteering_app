@@ -54,7 +54,7 @@ export const EditProfilePage: React.FC<{ role: UserRole }> = ({ role }) => {
           </div>
         )}
         <button type="button" onClick={() => navigate('/forgot-password')}
-          className="self-start text-[14px] font-bold text-[#00543B] underline underline-offset-4 cursor-pointer">
+          className="-my-2.5 self-start py-2.5 text-[14px] font-bold text-[#00543B] underline underline-offset-4 cursor-pointer">
           {tr('Change password')}
         </button>
         <div className="mt-2 grid grid-cols-2 gap-2.5">

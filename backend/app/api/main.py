@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from app.auth.jwt_verify import Caller, verify_jwt
 from app.db.writer import write_adapter_result
 from app.ingest._text import fold
-from app.ingest.models import AdapterResult
+from app.ingest.models import AdapterResult, ShiftRecord, VolunteerRecord
 from app.ingest.parsers.phone import parse_phone
 from app.ingest.pipeline import ingest_many
 from app.notify import mail, push
@@ -164,6 +164,17 @@ def read_invite(token: str) -> dict[str, str]:
     if not rows:
         raise HTTPException(404, "this invite link is no longer valid")
     return rows[0]
+
+
+@app.get("/public/friend-link/{token}")
+def read_friend_link(token: str) -> dict[str, str]:
+    return _friend_link_name(_scalar(None, "select public.read_friend_link(%s)", (token,)))
+
+
+def _friend_link_name(name: str | None) -> dict[str, str]:
+    if name is None:
+        raise HTTPException(404, "this friend link is no longer valid")
+    return {"name": name}
 
 
 @app.get("/public/images/{image_id}")
@@ -352,6 +363,11 @@ def my_friends(c: Signed) -> dict[str, Any]:
                 "events_together": conn.execute("select public.events_with_friends() as n").fetchone()["n"]}
 
 
+@app.get("/me/friend-suggestions")
+def friend_suggestions(c: Signed) -> dict[str, Any]:
+    return {"suggestions": _all(c, "select * from public.friend_suggestions()")}
+
+
 @app.post("/me/friends")
 def add_friend(body: FriendIn, c: Signed) -> dict[str, str]:
     _all(c, "select public.request_friend(%s)", (body.who,))
@@ -368,6 +384,22 @@ def answer_friend(friend_id: UUID, body: SwapAnswerIn, c: Signed) -> dict[str, s
 def remove_friend(friend_id: UUID, c: Signed) -> dict[str, str]:
     _all(c, "select public.remove_friend(%s)", (friend_id,))
     return {"status": "ok"}
+
+
+@app.get("/me/friend-link")
+def my_friend_link(c: Signed) -> dict[str, str]:
+    return {"token": _scalar(c, "select public.my_friend_link()")}
+
+
+@app.post("/me/friend-link")
+def new_friend_link(c: Signed) -> dict[str, str]:
+    """The old link stops working."""
+    return {"token": _scalar(c, "select public.replace_friend_link()")}
+
+
+@app.post("/me/friend-link/{token}/accept")
+def accept_friend_link(token: str, c: Signed) -> dict[str, str]:
+    return _friend_link_name(_scalar(c, "select public.accept_friend_link(%s)", (token,)))
 
 
 @app.get("/me/splits")
@@ -877,6 +909,66 @@ def _parse_refs(uploads: str) -> list[UploadRef]:
         raise HTTPException(422, "check the uploaded files")
 
 
+def _rekey(volunteers: list[VolunteerRecord], known: dict[str, str]) -> dict[str, str]:
+    """{key from the sheet: key the person already has}, matched by email.
+
+    An email that several people in the import share says nothing about which
+    of them is on record, so they keep their own keys.
+    """
+    def email(v: VolunteerRecord) -> str:
+        return (v.email or "").strip().lower()
+    people = Counter(map(email, volunteers))
+    return {v.key: known[email(v)] for v in volunteers if people[email(v)] == 1 and email(v) in known}
+
+
+def _event_day(day: date, first: date, last: date) -> date:
+    """A day and month without a year, in the year of the event. For an event
+    over New Year it's the year that puts the day nearest to the event."""
+    def days_off(d: date) -> int:
+        return max((first - d).days, (d - last).days, 0)
+    fits = []
+    for year in range(first.year, last.year + 1):
+        try:
+            fits.append(day.replace(year=year))
+        except ValueError:
+            pass   # 29 February
+    return min(fits, key=days_off) if fits else first
+
+
+def _set_day(s: ShiftRecord, first: date, last: date) -> None:
+    """The parser marks a missing date, or a missing year, with 1970."""
+    if s.starts_at is None or s.starts_at.year != 1970:
+        return
+    day = _event_day(s.starts_at.date(), first, last) if s.has_day else first
+    s.starts_at = datetime.combine(day, s.starts_at.time())
+    if s.ends_at:
+        s.ends_at = datetime.combine(day, s.ends_at.time())
+        if s.ends_at <= s.starts_at:
+            s.ends_at += timedelta(days=1)
+
+
+def _preview_details(r: AdapterResult) -> dict[str, Any]:
+    """What the organizer checks before saving: columns, the first shifts."""
+    files = []
+    for name, src in r.metadata["per_source"].items():
+        sheets = src["sheets"] or {"": src["column_picks"]}
+        ignored = src["sheets_ignored"] or {"": src["ignored_columns"]}
+        files.append({"name": name, "sheets": [{
+            "title": title if len(sheets) > 1 else "",
+            "columns": [{"field": field, "index": p["index"], "header": p["header"], "samples": p["samples"],
+                         "guessed": p["method"] != "header"}
+                        for field, p in sorted(picks.items(), key=lambda x: x[1]["index"])],
+            "ignored": ignored.get(title, []),
+        } for title, picks in sheets.items()]})
+    shifts = [{
+        "room": s.room, "task": s.task,
+        "day": f"{s.starts_at:%d.%m}" if s.starts_at and s.has_day else None,
+        "start": f"{s.starts_at:%H:%M}" if s.starts_at else None,
+        "end": f"{s.ends_at:%H:%M}" if s.ends_at else None,
+    } for s in r.shifts[:5]]
+    return {"files": files, "first_shifts": shifts}
+
+
 def _parse_uploads(c: Caller, files: list[UploadFile], refs: list[UploadRef]) -> tuple[AdapterResult, dict[str, Any]]:
     uploads = [(f.filename or "upload.csv", f.file.read(MAX_UPLOAD + 1)) for f in files]
     for ref in refs:
@@ -891,14 +983,25 @@ def _parse_uploads(c: Caller, files: list[UploadFile], refs: list[UploadRef]) ->
     r = ingest_many(uploads)
     merges = [w for w in r.warnings if w.kind.startswith("merge")]
     people = Counter(a.shift_key for a in r.assignments)
-    overfull = [f"{s.task or s.room}: {people[s.key]} people for {s.max_headcount} places, the rest won't be assigned"
-                for s in r.shifts if s.max_headcount and people[s.key] > s.max_headcount]
+    # The page translates the text, then fills in the args.
+    notes = [{"file": None, "text": "{0}: {1} people for {2} place, the rest won't be assigned" if s.max_headcount == 1
+              else "{0}: {1} people for {2} places, the rest won't be assigned",
+              "args": [s.task or s.room or "–", people[s.key], s.max_headcount]}
+             for s in r.shifts if s.max_headcount and people[s.key] > s.max_headcount]
+    for w in r.warnings:
+        text = w.message
+        if w.kind == "exception":   # a Python error tells the organizer nothing
+            row = re.match(r"row \d+: ", text)
+            text = f"{row[0]}this row could not be read" if row else "this file could not be read"
+        notes.append({"file": w.source_file, "text": text, "args": []})
+    notes = notes[:20]
     summary = {
         "volunteers": len(r.volunteers), "shifts": len(r.shifts), "assignments": len(r.assignments),
         "to_review": sum(1 for v in r.volunteers if v.availability_raw and not v.availability),
         "merge_conflicts": len(merges),
         "confidence": min((p["confidence"] for p in r.metadata["per_source"].values()), default=0),
-        "warnings": (overfull + [w.message for w in r.warnings])[:20],
+        "warnings": [n["text"].format(*n["args"]) if n["args"] else n["text"] for n in notes],
+        "notes": notes,
     }
     return r, summary
 
@@ -909,7 +1012,8 @@ def import_preview(
     files: Annotated[list[UploadFile], File()] = [],
     uploads: Annotated[str, Form()] = "[]",
 ) -> dict[str, Any]:
-    return _parse_uploads(c, files, _parse_refs(uploads))[1] | {"mail_ready": mail.configured()}
+    r, summary = _parse_uploads(c, files, _parse_refs(uploads))
+    return summary | _preview_details(r) | {"mail_ready": mail.configured()}
 
 
 @app.post("/organizer/import")
@@ -929,7 +1033,8 @@ def import_commit(
 
     with connect(c) as conn:
         ev = conn.execute(
-            f"select id, name, (starts_at at time zone '{TZ}')::date as day from public.events where id = %s",
+            f"select id, name, (starts_at at time zone '{TZ}')::date as day, "
+            f"(ends_at at time zone '{TZ}')::date as last_day from public.events where id = %s",
             (event_id,)).fetchone()
         # People who already have a record under another key (signed up in the
         # app, for example) keep it instead of getting a second one.
@@ -938,20 +1043,13 @@ def import_commit(
     if ev is None:
         raise HTTPException(404, "event not found")
 
-    rekey = {v.key: known[v.email.strip().lower()] for v in r.volunteers
-             if v.email and v.email.strip().lower() in known}
+    rekey = _rekey(r.volunteers, known)
     for v in r.volunteers:
         v.key = rekey.get(v.key, v.key)
     r.event = ev["name"]
     for s in r.shifts:
         s.key, s.event = f"{ev['id']}:{s.key}", ev["name"]
-        # The sheets have times but no date; the parser marks that with 1970.
-        if s.starts_at and s.starts_at.year == 1970:
-            s.starts_at = datetime.combine(ev["day"], s.starts_at.time())
-            if s.ends_at:
-                s.ends_at = datetime.combine(ev["day"], s.ends_at.time())
-                if s.ends_at <= s.starts_at:
-                    s.ends_at += timedelta(days=1)
+        _set_day(s, ev["day"], ev["last_day"])
     for a in r.assignments:
         a.shift_key = f"{ev['id']}:{a.shift_key}"
         a.volunteer_key = rekey.get(a.volunteer_key, a.volunteer_key)

@@ -85,7 +85,7 @@ export const OrganizerHomePage: React.FC = () => {
             </p>
             <div className="mt-3 flex items-center justify-between">
               <span className="text-[15px] font-bold tracking-[-0.02em] text-[#102D24]">
-                {tr('{0} of {1} shifts covered', primary.shiftsCovered, primary.totalShifts)}
+                {tr('{0} of {1} [shift|shifts] covered', primary.shiftsCovered, primary.totalShifts)}
               </span>
               <span className="text-[14px] font-bold tracking-[-0.02em] text-[#00543B]">
                 {primary.missing > 0 && tr('{0} more needed', primary.missing)}
@@ -121,7 +121,7 @@ export const OrganizerHomePage: React.FC = () => {
                     {ev.dateShort}  ·  {ev.ended ? tr('Finished') : ev.published ? tr('Published') : tr('Not published')}
                   </p>
                   <p className="mt-1.5 text-[13px] font-bold tracking-[-0.02em] text-[#00543B]">
-                    {tr('{0} of {1} shifts covered', ev.shiftsCovered, ev.totalShifts)}
+                    {tr('{0} of {1} [shift|shifts] covered', ev.shiftsCovered, ev.totalShifts)}
                   </p>
                 </div>
               </motion.button>

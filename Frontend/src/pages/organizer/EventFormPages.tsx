@@ -84,11 +84,11 @@ export const EventFormPage: React.FC = () => {
                 photo: draft.photo.includes('valea-morilor') ? '/images/food-drive.png' : '/images/valea-morilor.png',
               })
             }
-            className="absolute bottom-3 right-3 inline-flex h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer"
+            className="absolute bottom-3 right-3 inline-flex h-10 items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer"
           >
             {tr('Change photo')}
           </button>
-          <label className="absolute bottom-3 left-3 inline-flex h-[36px] items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer">
+          <label className="absolute bottom-3 left-3 inline-flex h-10 items-center rounded-full bg-white px-3.5 text-[12px] font-bold text-[#102D24] shadow-sm cursor-pointer">
             {tr('Upload photo')}
             <input type="file" accept="image/*" className="sr-only" onChange={upload} disabled={busy} />
           </label>
@@ -108,14 +108,14 @@ export const EventFormPage: React.FC = () => {
           className="flex flex-col gap-1 text-left cursor-pointer"
         >
           <span className="text-[13px] font-semibold text-[#102D24]">{tr('Location')}</span>
-          <div className="flex h-[52px] items-center justify-between rounded-[16px] border border-[#CDDCCF] bg-white px-4">
-            <div>
+          <div className="flex min-h-[52px] items-center justify-between gap-2 rounded-[16px] border border-[#CDDCCF] bg-white px-4 py-2">
+            <div className="min-w-0 break-words">
               <p className="text-[14px] font-semibold text-[#102D24]">{place || tr('Set the meeting point')}</p>
               <p className="text-[11px] font-medium text-[#52665D]">
                 {tr('Chișinău')}
               </p>
             </div>
-            <Icon name="chevron_right" size={20} className="text-[#52665D]" />
+            <Icon name="chevron_right" size={20} className="shrink-0 text-[#52665D]" />
           </div>
         </button>
 
@@ -162,7 +162,7 @@ export const MeetingPointPage: React.FC = () => {
     const at = await findAddress(street);
     if (n !== change.current) return;
     if (at) setPoint(at);
-    else showToast(tr('Google Maps doesn’t know that address. Tap the map instead.'));
+    else showToast(tr('Google Maps doesn’t know that address. Tap the map instead.'), true);
   };
   const move = async (at: LatLng) => {
     const n = ++change.current;

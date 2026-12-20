@@ -96,7 +96,7 @@ export const MyEventsPage: React.FC = () => {
             {/* Featured Upcoming Shift */}
             {!primary && (
               <Empty title={tr('No upcoming shifts')}>
-                <button type="button" onClick={() => navigate('/volunteer')} className="font-bold text-[#00543B] cursor-pointer">{tr('Find an event')}</button>
+                <button type="button" onClick={() => navigate('/volunteer')} className="-my-2.5 py-2.5 font-bold text-[#00543B] cursor-pointer">{tr('Find an event')}</button>
               </Empty>
             )}
             {primary && <div className="overflow-hidden rounded-[24px] border border-[#DDE8DF] bg-white p-3.5 md:p-5">
@@ -202,7 +202,7 @@ export const MyEventsPage: React.FC = () => {
                 <div key={shift.id} className="flex items-center gap-3.5 border-t border-[#DDE8DF] py-3.5">
                   <img src={eventOf(shift.eventId).image} alt="" className="h-[70px] w-[70px] shrink-0 rounded-[18px] object-cover" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[16px] font-bold tracking-[-0.02em] text-[#102D24]">{shift.eventTitle}</p>
+                    <p className="line-clamp-2 text-[16px] font-bold leading-tight tracking-[-0.02em] text-[#102D24]">{shift.eventTitle}</p>
                     <p className="mt-0.5 text-[13px] font-medium text-[#52665D]">{shift.date}  ·  {fmtMinutes(minutes)}</p>
                   </div>
                   <Button size="sm" variant="outline" fullWidth={false}

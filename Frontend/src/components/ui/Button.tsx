@@ -21,9 +21,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  lg: 'h-[54px] px-6 text-[16px]',
-  md: 'h-[50px] px-5 text-[15px]',
-  sm: 'h-[38px] px-4 text-[13px]',
+  lg: 'min-h-[54px] px-6 py-1.5 leading-tight text-[16px]',
+  md: 'min-h-[50px] px-5 py-1.5 leading-tight text-[15px]',
+  sm: 'min-h-10 px-4 py-1.5 leading-tight text-[13px]',
 };
 
 export const Button: React.FC<ButtonProps> = ({

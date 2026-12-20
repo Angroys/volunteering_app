@@ -5,6 +5,7 @@ import { Input } from '../../components/ui/Input';
 import { HOME, type UserRole } from '../../data/types';
 import { api } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
+import { authErrorText } from '../../lib/authErrors';
 import { RANK, useApp } from '../../store/AppContext';
 import { AuthLayout } from './AuthLayout';
 import { tr } from '../../i18n/tr';
@@ -28,14 +29,14 @@ const MfaStep: React.FC = () => {
     (async () => {
       const { data, error } = await supabase.auth.mfa.listFactors();
       if (cancelled) return;
-      if (error) return setError(error.message);
+      if (error) return setError(authErrorText(error));
       if (data.totp[0]) return setFactorId(data.totp[0].id);
       // Half-finished setups block a new one.
       for (const f of data.all) await supabase.auth.mfa.unenroll({ factorId: f.id });
       if (cancelled) return;
       const enrolled = await supabase.auth.mfa.enroll({ factorType: 'totp', issuer: 'Relay', friendlyName: `Relay ${Date.now()}` });
       if (cancelled) return;
-      if (enrolled.error) return setError(enrolled.error.message);
+      if (enrolled.error) return setError(authErrorText(enrolled.error));
       setFactorId(enrolled.data.id);
       setSetup({ qr: enrolled.data.totp.qr_code, secret: enrolled.data.totp.secret });
     })();
@@ -45,7 +46,7 @@ const MfaStep: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
-    if (error) setError(error.message);
+    if (error) setError(authErrorText(error));
     else await refresh();
   };
 
@@ -113,7 +114,7 @@ export const SignInPage: React.FC = () => {
     setError('');
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) setError(error.message);
+    if (error) setError(authErrorText(error));
   };
 
   return (
@@ -122,7 +123,7 @@ export const SignInPage: React.FC = () => {
         <h1 className="font-display mb-3 text-[38px] leading-[1.05] text-[#102D24]">{tr('SIGN IN')}</h1>
         <p className="mb-7 text-[14px] font-medium text-[#52665D]">
           {confirmEmail
-            ? tr('We sent a link to {0}. Open it to confirm your email, then sign in.', confirmEmail)
+            ? tr('Check {0}. A new account gets a link to confirm the email. If you already had one, sign in.', confirmEmail)
             : tr('Find events, join shifts and track your hours.')}
         </p>
 

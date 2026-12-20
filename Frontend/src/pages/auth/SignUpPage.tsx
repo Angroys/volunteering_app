@@ -6,7 +6,9 @@ import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { AuthLayout } from './AuthLayout';
 import { api, ApiError } from '../../lib/api';
+import { keptFriendToken } from '../../lib/friendLink';
 import { supabase } from '../../lib/supabase';
+import { alreadyRegistered, authErrorText } from '../../lib/authErrors';
 import { tr } from '../../i18n/tr';
 
 type SignupRole = 'volunteer' | 'organizer' | 'coordinator';
@@ -61,12 +63,14 @@ export const SignUpPage: React.FC = () => {
         data: {
           full_name: fullName.trim(),
           consent: String(consent),
+          // Opened from a friend's link: AppContext accepts it on the first sign-in, on any device.
+          ...(keptFriendToken() ? { friend_link: keptFriendToken() } : {}),
           ...(needsApproval ? { requested_role: role, organization: organization.trim() } : { age, ...(invited === 'yes' ? { invite } : {}) }),
         },
       },
     });
     setBusy(false);
-    if (error) setError(error.message);
+    if (error && !alreadyRegistered(error)) setError(authErrorText(error));
     else navigate(data.session ? '/login' : `/login?confirm=${encodeURIComponent(email.trim())}`);
   };
 

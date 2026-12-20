@@ -155,7 +155,7 @@ export const VolunteerHomePage: React.FC = () => {
                       {ev.title}
                     </p>
                     <p className="mt-1 text-[12px] font-medium text-[#52665D]">
-                      {ev.dateShort}  ·  {ev.totalShifts === 1 ? tr('{0} shift', ev.totalShifts) : tr('{0} shifts', ev.totalShifts)}
+                      {ev.dateShort}  ·  {tr('{0} [shift|shifts]', ev.totalShifts)}
                     </p>
                     {going(ev.id).length > 0 && (
                       <p className="mt-0.5 truncate text-[12px] font-semibold text-[#00543B]">{tr('Friends going: {0}', going(ev.id).join(', '))}</p>
@@ -163,7 +163,7 @@ export const VolunteerHomePage: React.FC = () => {
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div>
                         <p className="text-[13px] font-semibold text-[#102D24]">
-                          {tr('{0} of {1} volunteers', ev.registered, ev.max)}
+                          {tr('{0} of {1} [volunteer|volunteers]', ev.registered, ev.max)}
                         </p>
                         <CapacityBar
                           current={ev.registered}

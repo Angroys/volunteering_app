@@ -57,6 +57,7 @@ class ShiftRecord:
     min_headcount: int
     max_headcount: int | None
     key: str = ""  # stable hash of (event, room, task, starts_at), filled by adapter
+    has_day: bool = False  # the sheet gave a day; with the year 1970 only the year is missing
 
 
 @dataclass(slots=True)

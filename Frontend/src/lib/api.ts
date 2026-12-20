@@ -1,3 +1,4 @@
+import { hasPhrase } from '../i18n/tr';
 import { supabase } from './supabase';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
@@ -7,6 +8,18 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/** Messages written for people have a phrase. The rest are for developers, so only the status counts. */
+const readable = (status: number, detail: unknown) => {
+  if (typeof detail === 'string' && hasPhrase(detail)) return detail;
+  if (Array.isArray(detail)) return 'Check the values you entered';
+  if (status === 401) return 'Your session has ended. Sign in again.';
+  if (status === 403) return 'not allowed';
+  if (status === 404) return 'not found';
+  if (status === 413) return 'That’s too large to send';
+  if (status === 429) return 'Too many tries. Wait a few minutes and try again.';
+  return status >= 500 ? 'The server had a problem' : 'That didn’t work. Try again in a minute.';
+};
 
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -35,10 +48,7 @@ async function request(path: string, { method, body, form, raw }: Options = {}):
   }
   if (!res.ok) {
     const detail = await res.json().then((j) => j.detail).catch(() => null);
-    throw new ApiError(
-      res.status,
-      typeof detail === 'string' && detail ? detail : Array.isArray(detail) ? 'Check the values you entered' : 'The server had a problem'
-    );
+    throw new ApiError(res.status, readable(res.status, detail));
   }
   return res;
 }

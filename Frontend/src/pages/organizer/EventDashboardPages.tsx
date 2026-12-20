@@ -130,9 +130,9 @@ export const EventDashboardPage: React.FC = () => {
           </div>
 
           <div className={`mt-4 grid gap-2.5 ${ev.published ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            <Button size="sm" variant="outline" className="leading-tight" onClick={() => navigate(`/organizer/event/${ev.id}/edit`)}>{tr('Edit event')}</Button>
+            <Button size="sm" variant="outline" aria-label={tr('Edit event')} onClick={() => navigate(`/organizer/event/${ev.id}/edit`)}>{tr('Edit')}</Button>
             {ev.published && <Button size="sm" variant="outline" onClick={unpublish}>{tr('Unpublish')}</Button>}
-            <Button size="sm" variant="danger" className="leading-tight" onClick={() => setDeleting(true)}>{tr('Delete event')}</Button>
+            <Button size="sm" variant="danger" aria-label={tr('Delete event')} onClick={() => setDeleting(true)}>{tr('Delete')}</Button>
           </div>
 
           {(me.role === 'admin' || me.role === 'organizer') && (
@@ -152,7 +152,7 @@ export const EventDashboardPage: React.FC = () => {
         </div>
       </main>
       <ConfirmSheet open={deleting} onClose={() => setDeleting(false)} title={tr('DELETE EVENT?')} confirm={tr('Delete event')} keep={tr('Keep event')} onConfirm={remove}>
-        {tr('{0} and its {1} shifts are removed, and everyone on them is told. This can’t be undone.', ev.title, ev.totalShifts)}
+        {tr('{0} and its {1} [shift|shifts] are removed, and everyone on them is told. This can’t be undone.', ev.title, ev.totalShifts)}
       </ConfirmSheet>
     </PageTransition>
   );

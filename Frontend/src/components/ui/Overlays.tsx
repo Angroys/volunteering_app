@@ -66,7 +66,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label={t('common.close')}
-                className="flex h-[36px] w-[36px] items-center justify-center rounded-full bg-[#F3F8F0] text-[#102D24] cursor-pointer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F8F0] text-[#102D24] cursor-pointer"
               >
                 <Icon name="close" size={20} />
               </button>
@@ -82,9 +82,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
 interface ToastProps {
   message: string | null;
+  failed?: boolean;
 }
 
-export const Toast: React.FC<ToastProps> = ({ message }) => (
+export const Toast: React.FC<ToastProps> = ({ message, failed = false }) => (
   <AnimatePresence>
     {message && (
       <motion.div
@@ -94,9 +95,9 @@ export const Toast: React.FC<ToastProps> = ({ message }) => (
         transition={{ type: 'spring', stiffness: 460, damping: 32 }}
         className="pointer-events-none fixed left-1/2 top-4 z-[70] w-[calc(100%-32px)] max-w-[390px] -translate-x-1/2 md:left-auto md:right-6 md:top-6 md:max-w-[360px] md:translate-x-0"
       >
-        <div className="flex items-center gap-2.5 rounded-full bg-[#102D24] px-4 py-3 text-[13px] font-semibold text-white shadow-[0_12px_28px_rgba(16,45,36,0.28)]">
-          <Icon name="check_circle" size={18} className="text-[#E3F5CE]" filled />
-          <span className="truncate">{tr(message)}</span>
+        <div className="flex items-center gap-2.5 rounded-[22px] bg-[#102D24] px-4 py-3 text-[13px] font-semibold text-white shadow-[0_12px_28px_rgba(16,45,36,0.28)]">
+          <Icon name={failed ? 'info' : 'check_circle'} size={18} className={`shrink-0 ${failed ? 'text-[#FECACA]' : 'text-[#E3F5CE]'}`} filled />
+          <span className="min-w-0 break-words leading-snug">{tr(message)}</span>
         </div>
       </motion.div>
     )}

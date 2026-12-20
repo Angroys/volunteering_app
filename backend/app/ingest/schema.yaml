@@ -2,22 +2,147 @@
 # Aliases are folded (lowercase, no diacritics). Extend without touching code.
 # Content is scored independently of this list.
 
+# Beginnings of words that make a column somebody else's: "Telefon mama",
+# "Numele facultății", "Data nașterii". Such a column is never used.
+ignore:
+  - facult
+  - universit
+  - specialit
+  - studi
+  - study
+  - scoal
+  - school
+  - лице
+  - учеб
+  - naster
+  - nascut
+  - birth
+  - рожд
+  - inscrier
+  - registration
+  - регистрации
+  - signup
+  - mam
+  - tata
+  - tatal
+  - parint
+  - parent
+  - мам
+  - родител
+  - urgent
+  - emergency
+  - экстрен
+  - utilizator
+  - user
+  - telegram
+  - instagram
+  - facebook
+  - linkedin
+  - compan
+  - компани
+  - munc
+  - job title
+  - current job
+  - место работы
+  - resedint
+  - domicili
+  - idnp
+  - postal
+  - marime
+  - size
+  - размер
+
+# What people would like is not what they were given: "Ce rol ai prefera?"
+# names no task, room or time.
+wishes:
+  - prefer
+  - dori
+  - vrea
+  - want
+  - interes
+  - хот
+  - предпоч
+  - желае
+
+# Whole words that start a heading or a placeholder where a name is expected.
+not_people:
+  - echipa
+  - team
+  - group
+  - grupa
+  - команда
+  - группа
+  - tura
+  - schimb
+  - shift
+  - смена
+  - sala
+  - zona
+  - room
+  - зал
+  - зона
+  - ziua
+  - day
+  - день
+  - voluntari
+  - volunteers
+  - волонтеры
+  - lista
+  - список
+  - tbd
+  - de confirmat
+  - de stabilit
+  - liber
+  - vacant
+  - nimeni
+  - nobody
+  - свободно
+  - никто
+
 fields:
   name:
     threshold: 0.75
     aliases:
       - nume prenume
+      - nume si prenume
+      - numele si prenumele
+      - numele prenumele
+      - prenume nume
+      - prenume si nume
+      - prenumele si numele
+      - prenumele numele
       - nume complet
+      - numele complet
       - nume
-      - prenume
+      - numele
       - name
       - full name
+      - first and last name
       - participant
       - фио
       - имя и фамилия
+      - имя фамилия
       - фамилия и имя
+      - фамилия имя
+      - фамилия имя отчество
       - имя
       - student
+  first_name:
+    threshold: 0.9
+    aliases:
+      - prenume
+      - prenumele
+      - first name
+      - given name
+  last_name:
+    threshold: 0.9
+    aliases:
+      - nume de familie
+      - numele de familie
+      - last name
+      - surname
+      - family name
+      - фамилия
   phone:
     aliases:
       - nr de contact
@@ -78,6 +203,45 @@ fields:
       - notes
       - note
       - observatii
+  date:
+    threshold: 0.9
+    aliases:
+      - data
+      - date
+      - ziua
+      - zi
+      - day
+      - дата
+      - день
+  start_time:
+    threshold: 0.9
+    aliases:
+      - ora inceput
+      - ora de inceput
+      - ora inceperii
+      - inceput
+      - de la
+      - start
+      - start time
+      - from
+      - начало
+      - время начала
+  end_time:
+    threshold: 0.9
+    aliases:
+      - ora sfarsit
+      - ora de sfarsit
+      - ora sfarsitului
+      - sfarsit
+      - pana la
+      - end
+      - end time
+      - to
+      - until
+      - finish
+      - конец
+      - окончание
+      - время окончания
   time_range:
     aliases:
       - interval orar
@@ -106,6 +270,7 @@ fields:
       - numar persoane
       - nr. persoane
       - nr persoane
+      - persoane
       - headcount
       - capacity
       - slots
@@ -128,7 +293,9 @@ fields:
       - when
       - cand poti
       - zile disponibile
+      - когда
       - когда свободны
+      - когда вы можете
       - доступность
   age:
     threshold: 0.9
@@ -137,3 +304,5 @@ fields:
       - age
       - vârstă
       - возраст
+      - сколько вам лет
+      - how old are you

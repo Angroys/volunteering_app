@@ -49,7 +49,7 @@ export const CapacityBar: React.FC<CapacityBarProps> = ({
         <div className="relative mt-[6px] h-[16px] w-full text-[12px] font-semibold text-[#102D24]">
           <span
             className="absolute -translate-x-1/2 whitespace-nowrap"
-            style={{ left: `${Math.min(82, Math.max(12, minPct ?? 50))}%` }}
+            style={{ left: `${Math.min(70, Math.max(12, minPct ?? 50))}%` }}
           >
             {t('common.min', { n: min })}
           </span>

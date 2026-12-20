@@ -1161,3 +1161,46 @@ def test_personal_data_is_stored_encrypted(world, user):
     for role_sql in ("select app_blind('a')", "select app_pii_key()"):
         with psycopg.connect(DB) as c, pytest.raises(psycopg.errors.InsufficientPrivilege):
             _as(c, claims, role_sql, ())
+
+
+def _suggested(h):
+    return {s["name"]: s for s in api.get("/me/friend-suggestions", headers=h).json()["suggestions"]}
+
+
+def test_people_from_my_events_are_suggested(world, user):
+    (sam, _), (sue, sue_me), (sid, _), (shy, _), (far, far_me) = (user(n) for n in ("Sam", "Sue", "Sid", "Shy", "Far"))
+    ev, day = _event(world, "Suggest")
+    a, b = _shift(world, ev, day, "Doors", "09:00", "10:00"), _shift(world, ev, day, "Bar", "11:00", "12:00")
+    for h, s in ((sam, a), (sue, a), (sid, b), (shy, a)):
+        _join(world, h, s)
+    api.put("/me/settings", headers=shy, json={"share_events": False})
+
+    got = _suggested(sam)
+    assert list(got) == ["Sue T.", "Sid T."] and [s["same_shifts"] for s in got.values()] == [1, 0]
+    assert set(got["Sue T."]) == {"id", "name", "same_shifts", "event", "mutual"}
+    assert api.post("/me/friends", headers=sam, json={"who": far_me["self"]["id"]}).status_code == 400  # a stranger's id
+    assert _suggested(far) == {}
+
+    assert api.post("/me/friends", headers=sam, json={"who": got["Sue T."]["id"]}).status_code == 200
+    assert [f["name"] for f in api.get("/me/friends", headers=sue).json()["friends"]] == ["Sam T."]
+    assert list(_suggested(sam)) == ["Sid T."] and "Sam T." not in _suggested(sue)
+    sam_id = api.get("/me", headers=sam).json()["self"]["id"]
+    assert api.post(f"/me/friends/{sam_id}", headers=sue, json={"accept": True}).status_code == 200
+    assert _suggested(sid)["Sam T."]["mutual"] == 0
+    assert api.get("/me/friend-suggestions").status_code == 401
+
+
+@pytest.mark.parametrize("route, body", [("mark_attendance", {"status": "present"}), ("mark", {"mark": "in"})])
+def test_every_way_of_marking_uses_the_clock(world, user, route, body):
+    now = world["now"]
+    ev, _ = _event(world, f"Clock {route}")
+    for n, start, want in (("Tardy", now - timedelta(hours=1), "late"), ("Prompt", now - timedelta(minutes=5), "present")):
+        _, me = user(n + route[-2:])
+        s = api.post("/organizer/shifts", headers=world["org"], json=world["shift_body"] | {
+            "event_id": ev, "starts_at": start.isoformat(), "ends_at": (now + timedelta(hours=2)).isoformat()}).json()["id"]
+        vid = me["self"]["id"]
+        _db("insert into public.assignments(shift_id, volunteer_id) values (%s, %s)", (s, vid))
+        r = api.post(f"/coordinator/{route}", headers=world["org"], json={"volunteer_id": vid, "shift_id": s, **body})
+        assert r.status_code == 200, r.text
+        got = next(x for x in api.get("/staff/roster", headers=world["org"]).json()["roster"] if x["volunteer_id"] == vid and x["shift_id"] == s)
+        assert got["status"] == want

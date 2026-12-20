@@ -81,13 +81,13 @@ Both the frontend and the API run on Vercel. People sign in with Supabase Auth. 
 
 | Role | What they can see |
 |---|---|
-| Public | Published schedule, coverage and total hours. No contact details. |
+| Public | Published schedule with first names and last initials, coverage and total hours. No contact details. |
 | Volunteer | Their own profile, shifts and pass |
 | Coordinator | Their own shifts, and the phone numbers of people on them |
 | Organizer | Events, volunteers with contact details, exports |
 | Admin | The same as an organizer, plus organizer approvals |
 
-Names, contacts, age, availability, messages, notifications and access requests are encrypted in the database. The key stays in Supabase Vault. Admins sign in with a second step from an authenticator app. Imports need confirmation that the people on the list agreed to share their details. Everyone can download or delete their own data.
+Names, contacts, age, availability, messages, notifications and access requests are encrypted in Relay's own tables. The key stays in Supabase Vault. Supabase Auth keeps the sign-in email and the details given at sign-up. Admins sign in with a second step from an authenticator app. Imports need confirmation that the people on the list agreed to share their details. Everyone can download or delete their own data.
 
 ## Project layout
 
@@ -121,6 +121,7 @@ Google Maps, phone notifications and sign-up emails are optional for local work.
 On macOS or Linux you can use Make:
 
 ```bash
+(cd backend && python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]")
 make migrate
 make api
 make web

@@ -20,13 +20,13 @@ export const AvailabilityEditor: React.FC<{ slots: Slot[]; onChange: (slots: Slo
         <p className="text-[13px] font-medium text-[#52665D]">{tr('No times yet. Auto-assign skips people without any.')}</p>
       )}
       {slots.map((s, i) => (
-        <div key={`${s.weekday}-${s.start}-${i}`} className="flex items-center justify-between rounded-[14px] border border-[#DDE8DF] bg-white px-3.5 py-2.5">
+        <div key={`${s.weekday}-${s.start}-${i}`} className="flex items-center justify-between rounded-[14px] border border-[#DDE8DF] bg-white px-3.5 py-1.5">
           <span className="text-[14px] font-bold text-[#102D24]">{dayName(s.weekday)}  ·  {s.start} – {s.end}</span>
           <button
             type="button"
             aria-label={tr('Remove {0} {1}', dayName(s.weekday), s.start)}
             onClick={() => onChange(slots.filter((_, k) => k !== i))}
-            className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#FEF2F2] text-[#B91C1C] cursor-pointer"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF2F2] text-[#B91C1C] cursor-pointer"
           >
             <Icon name="delete" size={17} />
           </button>

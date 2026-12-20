@@ -66,7 +66,7 @@ export const ScanQrFlowPage: React.FC<ScanQrFlowProps> = ({
       void refresh();
     } catch (e) {
       const msg = (e as Error).message;
-      showToast(msg[0].toUpperCase() + msg.slice(1));
+      showToast(msg[0].toUpperCase() + msg.slice(1), true);
     }
   };
 

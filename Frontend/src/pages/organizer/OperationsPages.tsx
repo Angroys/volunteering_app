@@ -47,7 +47,7 @@ export const AttendanceHoursPage: React.FC = () => {
       URL.revokeObjectURL(url);
       navigate('/organizer/confirm/export');
     } catch (e) {
-      showToast((e as Error).message);
+      showToast((e as Error).message, true);
     }
   };
 
@@ -87,11 +87,11 @@ export const AttendanceHoursPage: React.FC = () => {
           {rows.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody is registered yet.')}</p>}
           {rows.map((row) => (
             <div key={row.shiftId + row.id} className="flex items-center justify-between py-3">
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="text-[15px] font-bold text-[#102D24]">{row.name}</p>
                 <p className="text-[12px] font-medium text-[#52665D]">{row.shift.role}  ·  {memberTimes(row)}</p>
               </div>
-              <span className="text-[14px] font-bold text-[#00543B]">{fmtMinutes(row.minutes)}</span>
+              <span className="shrink-0 whitespace-nowrap pl-3 text-[14px] font-bold text-[#00543B]">{fmtMinutes(row.minutes)}</span>
             </div>
           ))}
         </div>
@@ -188,7 +188,7 @@ export const PublishedSchedulePage: React.FC = () => {
       await navigator.clipboard.writeText(publicUrl(ev));
       navigate('/organizer/confirm/link');
     } catch {
-      showToast(tr('Couldn’t copy. Select the link and copy it by hand.'));
+      showToast(tr('Couldn’t copy. Select the link and copy it by hand.'), true);
     }
   };
 
@@ -328,10 +328,10 @@ export const OrganizerProfilePage: React.FC = () => {
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">{tr('PROFILE')}</h1>
         <div className="mt-4 flex items-center gap-4">
-          <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#00543B] text-[19px] font-bold text-white">
+          <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#00543B] text-[19px] font-bold text-white">
             {initials(me.name)}
           </div>
-          <div>
+          <div className="min-w-0 break-words">
             <p className="text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">{me.name}</p>
             <p className="text-[14px] font-medium text-[#52665D]">
               {tr('Organizer · {0}', me.email)}
@@ -527,7 +527,7 @@ export const ShiftTeamPage: React.FC = () => {
     <PageTransition className="flex flex-col pb-8">
       <TopBar title={tr('Shift team')} onBack={() => navigate(`/organizer/shift/${shift.id}`)} />
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+        <h1 className="font-display break-words text-[36px] leading-none text-[#102D24]">
           {shift.role.toUpperCase()}
         </h1>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
@@ -544,17 +544,17 @@ export const ShiftTeamPage: React.FC = () => {
         <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           {members.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody here yet.')}</p>}
           {members.map((m) => (
-            <div key={m.id} className="flex items-center justify-between gap-2 py-3.5">
+            <div key={m.id} className="flex flex-wrap items-center gap-2 py-3.5">
               <button
                 type="button"
                 onClick={() => navigate(`/organizer/volunteer/${m.id}`)}
-                className="min-w-0 flex-1 text-left cursor-pointer"
+                className="min-w-0 flex-1 break-words text-left cursor-pointer"
               >
                 <p className="text-[15px] font-bold text-[#102D24]">{m.name}</p>
                 <p className="text-[12px] font-medium text-[#52665D]">{memberTimes(m)}</p>
               </button>
-              <MarkButtons member={m} />
               {m.status !== 'Expected' && <StatusBadge tone={memberTone(m)}>{m.status}</StatusBadge>}
+              <div className="flex basis-full flex-wrap items-center gap-2 md:basis-auto"><MarkButtons member={m} /></div>
             </div>
           ))}
         </div>

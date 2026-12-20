@@ -300,21 +300,21 @@ export const TeamAttendancePage: React.FC = () => {
           {filtered.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody here yet.')}</p>}
           {filtered.map((v) => {
             return (
-              <div key={v.id} className="flex items-center justify-between gap-2 py-3.5">
+              <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-3.5">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-bold text-[#102D24]">{v.shortName}</p>
+                  <p className="break-words text-[15px] font-bold text-[#102D24]">{v.shortName}</p>
                   <p className="text-[12px] font-medium text-[#52665D]">{memberTimes(v)}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                {v.status !== 'Expected' && <StatusBadge tone={memberTone(v)}>{v.status}</StatusBadge>}
+                <div className="flex basis-full flex-wrap items-center gap-2 md:basis-auto">
                   <MarkButtons member={v} />
-                  {v.status !== 'Expected' && <StatusBadge tone={memberTone(v)}>{v.status}</StatusBadge>}
                   {reachable.has(v.id) && (
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.9 }}
                       onClick={() => navigate(`/coordinator/chat/${v.id}`)}
                       aria-label={tr('Message {0}', v.shortName)}
-                      className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#F3F8F0] text-[#00543B] cursor-pointer"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3F8F0] text-[#00543B] cursor-pointer"
                     >
                       <Icon name="chat_bubble_outline" size={17} />
                     </motion.button>
@@ -396,7 +396,7 @@ export const ShiftHandoverPage: React.FC = () => {
                   () => api('/coordinator/announce', {
                     body: {
                       shift_id: current.id,
-                      // Goes to other people, who may read another language: English like every notification.
+                      // Goes to other people in English. The server translates this wording for each reader (notify/text.py).
                       title: `Can you stay until ${until}?`,
                       body: `${current.role} needs more time. Message your coordinator if you can.`,
                     },
@@ -443,10 +443,10 @@ export const ShiftHandoverPage: React.FC = () => {
           <div className="mt-4 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
             {incoming.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nobody has joined this shift yet.')}</p>}
             {incoming.map((m) => (
-              <div key={m.id} className="flex items-center justify-between gap-2 py-3">
-                <span className="flex-1 text-[15px] font-bold text-[#102D24]">{m.shortName}</span>
-                <MarkButtons member={m} />
+              <div key={m.id} className="flex flex-wrap items-center gap-2 py-3">
+                <span className="min-w-0 flex-1 break-words text-[15px] font-bold text-[#102D24]">{m.shortName}</span>
                 {m.status !== 'Expected' && <StatusBadge tone={memberTone(m)}>{m.status}</StatusBadge>}
+                <div className="flex basis-full flex-wrap items-center gap-2 md:basis-auto"><MarkButtons member={m} /></div>
               </div>
             ))}
           </div>
@@ -558,10 +558,10 @@ export const CoordinatorProfilePage: React.FC = () => {
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
         <h1 className="font-display text-[36px] leading-none text-[#102D24]">{tr('PROFILE')}</h1>
         <div className="mt-4 flex items-center gap-4">
-          <div className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#102D24] text-[19px] font-bold text-white">
+          <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[19px] font-bold text-white">
             {initials(me.name)}
           </div>
-          <div>
+          <div className="min-w-0 break-words">
             <p className="text-[21px] font-bold text-[#102D24]">{me.name}</p>
             <p className="text-[14px] font-medium text-[#52665D]">
               {tr('Coordinator · {0}', me.email)}
@@ -665,7 +665,7 @@ export const AssignedShiftPage: React.FC = () => {
             {tr('Your team')}
           </p>
           <p className="mt-1 text-[16px] font-bold text-[#102D24]">
-            {tr('{0} volunteers · Min {1}{2}', shift.registered, shift.min, shift.capped && (' '+tr('· Max {0}', shift.max)))}
+            {tr('{0} [volunteer|volunteers] · Min {1}{2}', shift.registered, shift.min, shift.capped && (' '+tr('· Max {0}', shift.max)))}
           </p>
           <p className="mt-2 text-[14px] font-medium text-[#52665D]">
             {shift.task || tr('No task description yet.')}

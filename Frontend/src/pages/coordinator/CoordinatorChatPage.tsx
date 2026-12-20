@@ -203,14 +203,14 @@ export const CoordinatorChatPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/coordinator/team')}
-                className="inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
+                className="inline-flex h-10 items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
               >
                 {tr('View team')}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/coordinator/replacement')}
-                className="inline-flex h-[36px] items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
+                className="inline-flex h-10 items-center rounded-full bg-[#E3F5CE] px-4 text-[13px] font-bold text-[#102D24] cursor-pointer"
               >
                 {tr('Find replacement')}
               </button>

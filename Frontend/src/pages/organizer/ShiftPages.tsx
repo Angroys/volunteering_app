@@ -223,7 +223,7 @@ export const ShiftOverviewPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(`/organizer/shift/${shift.id}/settings`)}
-            className="text-[14px] font-bold text-[#00543B] cursor-pointer"
+            className="-my-2.5 py-2.5 text-[14px] font-bold text-[#00543B] cursor-pointer"
           >
             {tr('Edit')}
           </button>
@@ -231,7 +231,7 @@ export const ShiftOverviewPage: React.FC = () => {
       />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+        <h1 className="font-display break-words text-[36px] leading-none text-[#102D24]">
           {shift.role.toUpperCase()}
         </h1>
         <p className="mt-1.5 text-[15px] font-semibold text-[#102D24]">
@@ -266,7 +266,7 @@ export const ShiftOverviewPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(`/organizer/shift/${shift.id}/team`)}
-            className="text-[13px] font-bold text-[#00543B] cursor-pointer"
+            className="-my-2.5 py-2.5 text-[13px] font-bold text-[#00543B] cursor-pointer"
           >
             {tr('View all {0}', members.length)}
           </button>

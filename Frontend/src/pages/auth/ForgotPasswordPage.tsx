@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { supabase } from '../../lib/supabase';
+import { authErrorText } from '../../lib/authErrors';
 import { useApp } from '../../store/AppContext';
 import { AuthLayout } from './AuthLayout';
 import { tr } from '../../i18n/tr';
@@ -34,7 +35,7 @@ export const ForgotPasswordPage: React.FC = () => {
       ? await supabase.auth.updateUser({ password })
       : await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/forgot-password` });
     setBusy(false);
-    if (error) return setError(error.message);
+    if (error) return setError(authErrorText(error));
     if (!signedIn) return setSentTo(email.trim());
     showToast(tr('Password changed'));
     navigate('/login');

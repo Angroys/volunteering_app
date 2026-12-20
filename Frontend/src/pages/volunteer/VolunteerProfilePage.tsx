@@ -39,10 +39,10 @@ export const VolunteerProfilePage: React.FC = () => {
         </h1>
 
         <div className="mt-4 flex items-center gap-4">
-          <div className="flex h-[62px] w-[62px] items-center justify-center rounded-full bg-[#102D24] text-[20px] font-bold text-white">
+          <div className="flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full bg-[#102D24] text-[20px] font-bold text-white">
             {initials(me.name)}
           </div>
-          <div>
+          <div className="min-w-0 break-words">
             <p className="text-[21px] font-bold tracking-[-0.02em] text-[#102D24]">
               {me.name}
             </p>
@@ -123,7 +123,7 @@ export const VolunteerProfilePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/volunteer/my-events')}
-            className="text-[13px] font-bold text-[#00543B] cursor-pointer"
+            className="-my-2.5 py-2.5 text-[13px] font-bold text-[#00543B] cursor-pointer"
           >
             {tr('See all')}
           </button>

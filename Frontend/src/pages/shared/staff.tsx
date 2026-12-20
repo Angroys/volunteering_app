@@ -117,7 +117,7 @@ export const useCandidates = (shiftId: string) => {
           id: c.id, name: fullName(c.first_name, c.last_name), fit: c.fit, availability: fmtAvailability(c.availability),
         })));
       })
-      .catch((e: Error) => { if (!cancelled) { setCandidates([]); showToast(e.message); } });
+      .catch((e: Error) => { if (!cancelled) { setCandidates([]); showToast(e.message, true); } });
     return () => { cancelled = true; };
   }, [shiftId, showToast]);
   return candidates;
@@ -144,7 +144,7 @@ export const ReplacementPage: React.FC<{ shift: ShiftItem; back: string; team: s
   const loadInvites = useCallback(
     () => api<{ invites: Invite[] }>(`/staff/shifts/${shift.id}/invites`)
       .then((r) => setInvites(r.invites))
-      .catch((e: Error) => showToast(e.message)),
+      .catch((e: Error) => showToast(e.message, true)),
     [shift.id, showToast]
   );
   // `shift.registered` changes when somebody accepts.

@@ -3,6 +3,7 @@ import { tr, trLanguage } from '../i18n/tr';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { api, ApiError, imageUrl } from '../lib/api';
+import { dropFriendToken, keptFriendToken } from '../lib/friendLink';
 import { disablePush, syncPush } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import {
@@ -14,6 +15,7 @@ import type {
 } from '../data/types';
 
 const POLL_MS = 30_000;
+const NEWS_MS = 4_000;
 const LANG_SENT = 'relay-language-sent';
 const COORDINATOR_EVENT = 'relay-coordinator-event';
 const DEFAULT_PHOTO = '/images/valea-morilor.png';
@@ -375,7 +377,8 @@ interface AppContextValue extends View {
   /** True after pressing Sign out, so the next person doesn't land on the last page. */
   leftOnPurpose: boolean;
   toastMessage: string | null;
-  showToast: (msg: string) => void;
+  toastFailed: boolean;
+  showToast: (msg: string, failed?: boolean) => void;
   draft: EventDraft;
   setDraft: (patch: Partial<EventDraft> | null) => void;
   importFiles: File[];
@@ -410,12 +413,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const latestOff = useRef<string[] | null>(null);
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastFailed, setToastFailed] = useState(false);
   const [draft, setDraftState] = useState(newDraft);
   const [importFiles, setImportFiles] = useState<File[]>([]);
   const loadId = useRef(0);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, failed = false) => {
     setToastMessage(msg);
+    setToastFailed(failed);
     setTimeout(() => setToastMessage((prev) => (prev === msg ? null : prev)), 2800);
   }, []);
 
@@ -473,6 +478,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
   }, [status, load]);
 
+  // Every request, answer and change comes with a notice. Looking only for new
+  // notices is cheap, so it runs often; the rest reloads when there is one.
+  // Asking again after a cancel sends no second notice, so organizers also get the waiting list.
+  const shown = useRef<Data | null>(null);
+  shown.current = data;
+  useEffect(() => {
+    if (status !== 'ready') return;
+    let busy = false;
+    let stopped = false;
+    const look = async () => {
+      if (busy || document.visibilityState !== 'visible') return;
+      busy = true;
+      try {
+        const { notifications } = await api<Pick<Data, 'notifications'>>(`/me/notifications?lang=${trLanguage()}`);
+        const known = new Set(shown.current?.notifications.map((n) => n.id));
+        const news = notifications.filter((n) => !known.has(n.id));
+        const me = shown.current?.me;
+        const { waiting } = me && RANK[me.role] >= RANK.organizer ? await api<Pick<Data, 'waiting'>>('/organizer/joins') : { waiting: null };
+        const ids = (list?: { id: string }[]) => (list ?? []).map((w) => w.id).sort().join();
+        if (!stopped && (news.length || (waiting && ids(waiting) !== ids(shown.current?.waiting)))) {
+          await load(true);
+          const fresh = news.find((n) => !n.read_at);
+          if (!stopped && fresh) showToast(fresh.title);
+        }
+      } catch { /* the next look tries again */ } finally { busy = false; }
+    };
+    const timer = setInterval(look, NEWS_MS);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [status, load, showToast]);
+
   // Once data is on screen, a failed reload must not replace it with an error page.
   const refresh = useCallback(() => load(status === 'ready'), [load, status]);
 
@@ -481,7 +516,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await change();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Something went wrong';
-      showToast(msg[0].toUpperCase() + msg.slice(1));
+      showToast(msg[0].toUpperCase() + msg.slice(1), true);
       return false;
     }
     await load(true);
@@ -491,6 +526,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signOut = useCallback(async () => {
     setLeftOnPurpose(true);
+    dropFriendToken();
     await disablePush().catch(() => {}); // the next person on this device must not get my notifications
     await supabase.auth.signOut({ scope: 'local' });
   }, []);
@@ -532,7 +568,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setData((d) => d && { ...d, me: { ...d.me, settings: { ...d.me.settings, notify_off: off } } });
         settle();
       },
-      () => { if (settle()) showToast('Couldn’t save that setting. Try again.'); }
+      () => { if (settle()) showToast('Couldn’t save that setting. Try again.', true); }
     );
   }, [savedOff, load, saveSettings, showToast]);
 
@@ -567,6 +603,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => { if (myId) syncPush().catch(() => {}); }, [myId]);
 
+  // A friend's link opened before signing in or signing up. Runs with every load, so a lost connection only delays it.
+  const acceptingLink = useRef('');
+  useEffect(() => {
+    if (status !== 'ready' || !data) return;
+    void (async () => {
+      const { data: auth } = await supabase.auth.getSession();
+      const saved = auth.session?.user.user_metadata.friend_link as string | undefined;
+      const token = keptFriendToken() ?? saved;
+      if (!token || acceptingLink.current === token) return;
+      acceptingLink.current = token;
+      try {
+        const { name } = await api<{ name: string }>(`/me/friend-link/${encodeURIComponent(token)}/accept`, { method: 'POST' });
+        showToast(tr('You and {0} are friends now', name || tr('Someone')));
+      } catch (e) {
+        if (!(e instanceof ApiError) || ![400, 404].includes(e.status)) {
+          acceptingLink.current = '';
+          return;
+        }
+        showToast(e.message[0].toUpperCase() + e.message.slice(1), true);
+      }
+      dropFriendToken();
+      // Otherwise the next sign-in would bring back a friend removed since.
+      if (saved) await supabase.auth.updateUser({ data: { friend_link: null } });
+      void load(true);
+    })();
+  }, [status, data, load, showToast]);
+
   // lang: dates and placeholders in the view are translated text
   const view = useMemo(() => (data ? buildView(data, activeEventId, coordinatorEventId) : EMPTY), [data, activeEventId, coordinatorEventId, lang]);
   useEffect(() => {
@@ -577,7 +640,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider
       value={{
-        ...view, status, errorMessage, team, setActiveEvent, setCoordinatorEvent, refresh, act, signOut, leftOnPurpose, toastMessage, showToast,
+        ...view, status, errorMessage, team, setActiveEvent, setCoordinatorEvent, refresh, act, signOut, leftOnPurpose, toastMessage, toastFailed, showToast,
         eventHome: view.activeEvent ? `/organizer/event/${view.activeEvent.id}` : '/organizer',
         draft, setDraft, importFiles, setImportFiles, prefs, setPref,
       }}

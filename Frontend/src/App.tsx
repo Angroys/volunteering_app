@@ -24,6 +24,7 @@ import { MyEventsPage } from './pages/volunteer/MyEventsPage';
 import { QrPassPage } from './pages/volunteer/QrPassPage';
 import { VolunteerProfilePage } from './pages/volunteer/VolunteerProfilePage';
 import { FriendsPage } from './pages/volunteer/FriendsPage';
+import { FriendLinkPage } from './pages/volunteer/FriendLinkPage';
 import { CertificatesPage } from './pages/volunteer/CertificatesPage';
 import { NotificationsPage } from './pages/volunteer/NotificationsPage';
 import { ChatPage } from './pages/volunteer/ChatPage';
@@ -89,7 +90,7 @@ const ScrollToTop: React.FC = () => {
   return null;
 };
 
-const PUBLIC = /^\/(login|signup|forgot-password|s\/)/;
+const PUBLIC = /^\/(login|signup|forgot-password|[sf]\/)/;
 
 /** Where this path should go instead, or null when it can be shown. */
 const useRedirect = (pathname: string): string | null => {
@@ -148,7 +149,7 @@ const getBottomNavRole = (
 const AnimatedRoutes: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { toastMessage, status, errorMessage, refresh, signOut, leftOnPurpose } = useApp();
+  const { toastMessage, toastFailed, status, errorMessage, refresh, signOut, leftOnPurpose } = useApp();
   const redirect = useRedirect(location.pathname);
   const bottomNavRole = getBottomNavRole(location.pathname);
 
@@ -182,7 +183,7 @@ const AnimatedRoutes: React.FC = () => {
   return (
     <>
       <ScrollToTop />
-      <Toast message={toastMessage} />
+      <Toast message={toastMessage} failed={toastFailed} />
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
           {/* Auth */}
@@ -242,6 +243,9 @@ const AnimatedRoutes: React.FC = () => {
 
           {/* Public Guest Schedule */}
           <Route path="/s/:slug" element={<PublicGuestSchedulePage />} />
+
+          {/* A friend's invite link */}
+          <Route path="/f/:token" element={<FriendLinkPage />} />
 
           {/* Coordinator */}
           <Route path="/coordinator" element={<CoordinatorHomePage />} />

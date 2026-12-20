@@ -17,13 +17,20 @@ import { shiftLine } from '../shared/staff';
 import { useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
 
-interface ImportSummary {
+interface ImportColumn { field: string; index: number; header: string; samples: string[]; guessed: boolean }
+interface ImportDetails {
+  files: { name: string; sheets: { title: string; columns: ImportColumn[]; ignored: { index: number; header: string }[] }[] }[];
+  first_shifts: { room: string | null; task: string | null; day: string | null; start: string | null; end: string | null }[];
+}
+
+interface ImportSummary extends Partial<ImportDetails> {
   volunteers: number;
   shifts: number;
   assignments: number;
   to_review: number;
   merge_conflicts: number;
-  warnings: string[];
+  /** Translated first, then filled with the args. */
+  notes: { file: string | null; text: string; args: (string | number)[] }[];
   /** Sign-up links queued for people with an email and no account. */
   invited?: number;
   mail_ready?: boolean;
@@ -148,7 +155,7 @@ export const VolunteerDetailsPage: React.FC = () => {
       <TopBar title={tr('Volunteer details')} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[760px] md:w-full md:flex-none md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8 md:my-2">
-        <h1 className="font-display text-[36px] leading-none text-[#102D24]">
+        <h1 className="font-display break-words text-[36px] leading-none text-[#102D24]">
           {v.name.toUpperCase()}
         </h1>
         <p className="mt-1.5 text-[14px] font-semibold text-[#00543B]">
@@ -159,7 +166,7 @@ export const VolunteerDetailsPage: React.FC = () => {
           {rows.map((r) => (
             <div key={r.label} className="flex items-center justify-between gap-4 py-3.5">
               <span className="text-[13px] font-medium text-[#52665D]">{r.label}</span>
-              <span className="text-right text-[14px] font-bold text-[#102D24]">{r.value}</span>
+              <span className="min-w-0 break-words text-right text-[14px] font-bold text-[#102D24]">{r.value}</span>
             </div>
           ))}
         </div>
@@ -216,7 +223,7 @@ export const ImportCsvPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => { removeUploads([f]); setImportFiles(importFiles.filter((x) => x !== f)); }}
-                className="text-[13px] font-bold text-[#00543B] cursor-pointer"
+                className="-my-2.5 py-2.5 text-[13px] font-bold text-[#00543B] cursor-pointer"
               >
                 {tr('Remove')}
               </button>
@@ -233,7 +240,7 @@ export const ImportCsvPage: React.FC = () => {
               onChange={(e) => {
                 const all = [...(e.target.files ?? [])];
                 const tooBig = all.find((f) => f.size > MAX_FILE);
-                if (tooBig) showToast(tr('{0} is larger than 20 MB', tooBig.name));
+                if (tooBig) showToast(tr('{0} is larger than 20 MB', tooBig.name), true);
                 const picked = all.filter((f) => f.size <= MAX_FILE);
                 // Picking the same name again replaces the file.
                 const replaced = importFiles.filter((f) => picked.some((p) => p.name === f.name));
@@ -261,6 +268,81 @@ export const ImportCsvPage: React.FC = () => {
     </PageTransition>
   );
 };
+
+const FIELDS: Record<string, string> = {
+  name: 'Full name', first_name: 'First name', last_name: 'Last name', phone: 'Phone', email: 'Email', age: 'Age',
+  availability: 'Availability', room: 'Room', task: 'Task', description: 'Description', date: 'Date', time_range: 'Time',
+  start_time: 'Start time', end_time: 'End time', headcount: 'Number of people', coordinator: 'Coordinator',
+};
+
+/** A column without a name goes by its letter, as in Excel. */
+const columnName = ({ header, index }: { header: string; index: number }) => {
+  if (header.trim()) return header;
+  let letters = '';
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  return tr('Column {0}', letters);
+};
+
+const ImportDetailsView: React.FC<ImportDetails> = ({ files, first_shifts }) => (
+  <>
+    {first_shifts.length > 0 && (
+      <section className="mt-6">
+        <h2 className="font-display mb-2 text-[17px] leading-none text-[#52665D]">{tr('FIRST SHIFTS')}</h2>
+        <ul className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+          {first_shifts.map((s, i) => (
+            <li key={i} className="flex items-start justify-between gap-3 py-3">
+              <div className="min-w-0 break-words">
+                <p className="text-[15px] font-bold text-[#102D24]">{s.task || tr('No task')}</p>
+                <p className="text-[13px] font-medium text-[#52665D]">{s.room || tr('No room')}</p>
+              </div>
+              <p className="shrink-0 text-right text-[13px] font-bold text-[#102D24]">
+                {s.day && <span className="block font-medium text-[#52665D]">{s.day}</span>}
+                {s.start ? `${s.start} – ${s.end ?? '…'}` : tr('Time not set')}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section className="mt-6">
+      <h2 className="font-display mb-2 text-[17px] leading-none text-[#52665D]">{tr('COLUMNS')}</h2>
+      <div className="flex flex-col gap-3">
+        {files.map((f) => (
+          <div key={f.name} className="rounded-[18px] bg-[#F3F8F0] p-4">
+            <p className="break-words text-[14px] font-bold text-[#102D24]">{f.name}</p>
+            {f.sheets.map((sheet) => (
+              <div key={sheet.title} className="mt-2">
+                {sheet.title && <p className="break-words text-[13px] font-bold text-[#00543B]">{tr('Sheet “{0}”', sheet.title)}</p>}
+                {!sheet.columns.length && <p className="text-[13px] font-medium text-[#52665D]">{tr('No columns recognised')}</p>}
+                <ul className="flex flex-col divide-y divide-[#DDE8DF]">
+                  {sheet.columns.map((c) => (
+                    <li key={c.field} className="py-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 break-words text-[13px] font-medium text-[#102D24]">
+                          <b>{tr(FIELDS[c.field] ?? c.field)}</b> ← {columnName(c)}
+                        </p>
+                        {c.guessed && <StatusBadge tone="error" className="shrink-0">{tr('Guessed')}</StatusBadge>}
+                      </div>
+                      <p className="mt-0.5 break-words text-[13px] font-medium text-[#52665D]">
+                        {c.samples.length ? c.samples.join(' · ') : tr('Empty column')}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                {sheet.ignored.length > 0 && (
+                  <p className="mt-1 break-words text-[13px] font-medium text-[#52665D]">
+                    <b>{tr('Not used')}:</b> {sheet.ignored.map(columnName).join(', ')}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  </>
+);
 
 export const ImportPreviewPage: React.FC = () => {
   const navigate = useNavigate();
@@ -290,7 +372,7 @@ export const ImportPreviewPage: React.FC = () => {
     });
     setBusy(false);
     if (!ok) return;
-    const done = tr('{0} volunteers and {1} shifts imported', summary!.volunteers, summary!.shifts);
+    const done = tr('{0} [volunteer|volunteers] and {1} [shift|shifts] imported', summary!.volunteers, summary!.shifts);
     showToast(invited && summary!.mail_ready ? `${done}. ${tr('Sign-up links on their way: {0}', invited)}` : done);
     navigate(summary!.to_review ? '/organizer/import/review' : '/organizer/shifts');
     setImportFiles([]);
@@ -348,11 +430,17 @@ export const ImportPreviewPage: React.FC = () => {
               </p>
             )}
 
-            {summary.warnings.length > 0 && (
+            {summary.files && summary.first_shifts && (
+              <ImportDetailsView files={summary.files} first_shifts={summary.first_shifts} />
+            )}
+
+            {summary.notes.length > 0 && (
               <details className="mt-5 rounded-[18px] bg-[#F3F8F0] p-4">
                 <summary className="text-[14px] font-bold text-[#102D24] cursor-pointer">{tr('Notes from the import')}</summary>
                 <ul className="mt-2 flex flex-col gap-1 text-[13px] font-medium text-[#52665D]">
-                  {summary.warnings.map((w, i) => <li key={i}>{tr(w)}</li>)}
+                  {summary.notes.map((n, i) => (
+                    <li key={i} className="break-words">{n.file && <b>{n.file}: </b>}{tr(n.text, ...n.args)}</li>
+                  ))}
                 </ul>
               </details>
             )}
@@ -421,7 +509,7 @@ const AvailabilityForm: React.FC<{ person: VolunteerRecord; onSkip: () => void }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (until <= from) return showToast(tr('“Until” must be after “From”'));
+    if (until <= from) return showToast(tr('“Until” must be after “From”'), true);
     setBusy(true);
     await act(
       () => api(`/organizer/volunteers/${person.id}/availability`, {
@@ -550,7 +638,7 @@ export const AssignmentPreviewPage: React.FC = () => {
         {!plan && <p className="mt-4 text-[14px] font-medium text-[#52665D]">{error ? tr(error) : tr('Working out the plan…')}</p>}
         {plan && (
           <>
-            <div className="mt-5 grid grid-cols-3 gap-3 rounded-[22px] bg-[#F3F8F0] p-4">
+            <div className="mt-5 grid grid-cols-[1fr_1fr_auto] gap-3 rounded-[22px] bg-[#F3F8F0] p-4 md:grid-cols-3">
               {[
                 { label: tr('New assignments'), value: plan.length },
                 { label: tr('Shifts'), value: after.length },

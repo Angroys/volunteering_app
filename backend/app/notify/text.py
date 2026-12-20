@@ -35,6 +35,12 @@ TITLES: dict[str, tuple[str, str]] = {
         ("Партнёр отказался, вся смена снова ваша", "Partenerul a renunțat, ai din nou toată tura"),
     "Handover in 15 minutes": ("Передача смены через 15 минут", "Predarea turei în 15 minute"),
 }
+# The coordinator's ready-made request goes out as an announcement. Its exact
+# wording is in CoordinatorPages.tsx; anything else in an announcement is a person's own.
+STAY_TITLE = re.compile(r"^Can you stay until (\d{1,2}:\d{2})\?$")
+STAY_BODY = re.compile(r"^(.+) needs more time\. Message your coordinator if you can\.$", re.S)
+STAY = (("Сможете остаться до {}?", "{}: нужно больше времени. Напишите координатору, если сможете."),
+        ("Poți rămâne până la {}?", "{}: e nevoie de mai mult timp. Scrie-i coordonatorului dacă poți."))
 BODIES: dict[str, tuple[str, str]] = {
     "You no longer have a shift there.": ("У вас там больше нет смены.", "Nu mai ai tură acolo."),
     "coordinator": ("Координатор", "Coordonator"),
@@ -48,9 +54,13 @@ _PATTERNS = [(re.compile("^" + re.escape(en).replace(r"\{\}", "(.+)") + "$", re.
 
 
 def translate(kind: str, title: str, body: str | None, lang: str) -> tuple[str, str | None]:
-    if lang not in ("ru", "ro") or kind in OWN_WORDS:
+    if lang not in ("ru", "ro"):
         return title, body
     i = 0 if lang == "ru" else 1
+    if kind == "announcement" and (t := STAY_TITLE.match(title)) and (b := STAY_BODY.match(body or "")):
+        return STAY[i][0].replace("{}", t[1]), STAY[i][1].replace("{}", b[1])
+    if kind in OWN_WORDS:
+        return title, body
     for pattern, both in _PATTERNS:
         if m := pattern.match(title):
             title = both[i].replace("{}", m[1] if m.groups() else "")

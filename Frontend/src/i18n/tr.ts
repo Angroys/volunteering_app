@@ -12,6 +12,12 @@ for (const [key, text] of Object.entries(TRANSLATIONS.en)) {
   if (!keyOf.has(text)) keyOf.set(text, key as TranslationKey);
 }
 
+/** False for a server message nobody has written a translation for. */
+export const hasPhrase = (text: string) => {
+  let i = 0;
+  return text in PHRASES || keyOf.has(text) || text.replace(/\d+/g, () => `{${i++}}`) in PHRASES;
+};
+
 const lookup = (text: string) => {
   if (current === 'en') return text;
   const own = PHRASES[text];
@@ -28,9 +34,22 @@ const lookup = (text: string) => {
   return counted ? counted[current === 'ru' ? 0 : 1].replace(/\{(\d)\}/g, (_, i) => numbers[Number(i)]) : text;
 };
 
-/** tr('{0} of {1} here', 3, 8). Text without a translation comes back as it is. */
-export const tr = (text: string, ...args: unknown[]): string =>
-  lookup(text).replace(/\{(\d)\}/g, (_, i) => {
-    const v = args[Number(i)];
-    return v === null || v === undefined || typeof v === 'boolean' ? '' : String(v);
+// The form that fits a number: [one|other], Russian [one|few|many], Romanian [one|few|other].
+const pickForm = (forms: string[], n: number) => {
+  const rule = new Intl.PluralRules(current).select(n);
+  return rule === 'one' ? forms[0] : rule === 'few' ? forms[1] : forms[forms.length - 1];
+};
+
+/**
+ * tr('{0} of {1} here', 3, 8). Text without a translation comes back as it is.
+ * tr('{0} [shift|shifts]', 1): the brackets follow the number before them.
+ */
+export const tr = (text: string, ...args: unknown[]): string => {
+  let last: unknown;
+  return lookup(text).replace(/\{(\d)\}(\.?)|\[([^[\]|]+(?:\|[^[\]|]+)+)\]/g, (whole, i, stop, forms) => {
+    if (forms) return typeof last === 'number' ? pickForm(forms.split('|'), last) : whole;
+    last = args[Number(i)];
+    const v = last === null || last === undefined || typeof last === 'boolean' ? '' : String(last);
+    return v.endsWith('.') ? v : v + stop; // "Nina T." already ends the sentence
   });
+};
