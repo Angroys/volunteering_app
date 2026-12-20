@@ -5,7 +5,7 @@ export interface LatLng { lat: number; lng: number }
 interface MapEvent { latLng: { lat(): number; lng(): number } }
 export interface GMap { setCenter(p: LatLng): void; getCenter(): { lat(): number; lng(): number } | undefined; setOptions(o: object): void; panTo(p: LatLng): void; getZoom(): number | undefined; setZoom(z: number): void; fitBounds(b: unknown, pad?: number): void; addListener(e: string, f: (e: MapEvent) => void): void }
 export interface GMarker { setMap(m: GMap | null): void; addListener(e: string, f: (e: MapEvent) => void): void }
-interface GeoResult { formatted_address: string; geometry: { location: { lat(): number; lng(): number } }; address_components: { long_name: string; types: string[] }[] }
+interface GeoResult { formatted_address: string; geometry: { location: { lat(): number; lng(): number } }; address_components: { long_name: string; types: string[] }[]; types: string[] }
 export interface GoogleMaps {
   Map: new (el: HTMLElement, o: object) => GMap;
   Marker: new (o: object) => GMarker;
@@ -45,11 +45,26 @@ export const loadMaps = (): Promise<GoogleMaps> =>
 export async function findAddress(address: string): Promise<LatLng | null> {
   try {
     const { results } = await new (await loadMaps()).Geocoder().geocode({ address: `${address}, Chișinău, Moldova` });
-    const at = results[0]?.geometry.location;
+    // For an unknown street Google answers with the whole city.
+    const hit = results.find((r) => !r.types.some((t) => ['locality', 'political', 'country', 'postal_code'].includes(t)));
+    const at = hit?.geometry.location;
     return at ? { lat: at.lat(), lng: at.lng() } : null;
   } catch {
     return null; // Google answers "nothing found" with an error
   }
+}
+
+const PLACES = 'relay-places-v1';
+const readPlaces = (): Record<string, LatLng | null> => {
+  try { return JSON.parse(localStorage.getItem(PLACES) ?? '{}'); } catch { return {}; }
+};
+/** findAddress, asking Google once per address and browser. */
+export async function placeOf(address: string): Promise<LatLng | null> {
+  const known = readPlaces();
+  if (address in known) return known[address];
+  const at = await findAddress(address);
+  try { localStorage.setItem(PLACES, JSON.stringify({ ...readPlaces(), [address]: at })); } catch { /* storage is off */ }
+  return at;
 }
 
 export async function streetAt(location: LatLng): Promise<string> {

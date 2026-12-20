@@ -1,5 +1,6 @@
 /** English text: [Russian, Romanian]. For texts that aren't in translations.ts. */
 export const PHRASES: Record<string, [string, string]> = {
+  "{0} · approximate": ["{0} · примерно", "{0} · aproximativ"],
   "{0} checked in": ["{0}: приход отмечен", "{0}: sosire înregistrată"],
   "{0} checked out": ["{0}: уход отмечен", "{0}: plecare înregistrată"],
   "Check out {0}": ["Отметить уход: {0}", "Înregistrează plecarea: {0}"],

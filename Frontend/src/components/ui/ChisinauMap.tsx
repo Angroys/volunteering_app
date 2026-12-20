@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
-import { CHISINAU, hasGoogleMaps, loadMaps, mapsRefused, refuseMaps, type GMap, type GMarker, type GoogleMaps, type LatLng } from '../../lib/maps';
+import { CHISINAU, hasGoogleMaps, loadMaps, mapsRefused, placeOf, refuseMaps, type GMap, type GMarker, type GoogleMaps, type LatLng } from '../../lib/maps';
 import { useI18n } from '../../i18n/I18nContext';
+import { tr } from '../../i18n/tr';
 
 export interface MapPinData {
   id: string;
@@ -13,6 +14,8 @@ export interface MapPinData {
   y: number; // percent
   lat?: number | null;
   lng?: number | null;
+  /** Looked up when the event has no position yet. */
+  address?: string;
 }
 
 interface ChisinauMapProps {
@@ -34,6 +37,11 @@ const STYLES = [
   { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
   { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
 ];
+
+const HEART = 'M12 21.3l-1.4-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5L12 21.3z';
+/** A drawn pin. White with a dashed edge when the place is only a guess. */
+const drawing = (color: string, guess: boolean) => `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="54" viewBox="0 0 44 54"><ellipse cx="22" cy="50.5" rx="8" ry="2.5" fill="#102D24" opacity=".22"/><path d="M22 2C11.5 2 3 10.3 3 20.7 3 34 22 50 22 50s19-16 19-29.3C41 10.3 32.5 2 22 2z" fill="${guess ? '#fff' : color}" stroke="${guess ? color : '#fff'}" stroke-width="2.5"${guess ? ' stroke-dasharray="4 3"' : ''}/><path transform="translate(11 10) scale(.92)" d="${HEART}" fill="${guess ? color : '#fff'}"/></svg>`)}`;
 
 // Where the person left each map, so opening an event and coming back keeps it.
 const views = new Map<string, { center: LatLng; zoom: number }>();
@@ -70,21 +78,41 @@ const RealMap: React.FC<ChisinauMapProps & { onFail: () => void }> = ({
     return () => { cancelled = true; };
   }, []);
 
+  // Events saved without a position: find their street, or show them by the centre as a guess.
+  const [found, setFound] = useState<Record<string, LatLng | null>>({});
+  const missing = point === undefined ? [...new Set(pins.filter((p) => p.lat == null || p.lng == null).map((p) => p.address ?? ''))] : [];
+  const unknown = missing.filter((a) => !(a in found));
+  useEffect(() => {
+    if (!gm || !unknown.length) return;
+    let cancelled = false;
+    void Promise.all(unknown.map(async (a) => [a, a ? await placeOf(a) : null] as const))
+      .then((all) => { if (!cancelled) setFound((f) => ({ ...f, ...Object.fromEntries(all) })); });
+    return () => { cancelled = true; };
+  }, [gm, unknown.join('|')]);
+
+  let guesses = 0;
   const places = point !== undefined
-    ? (point ? [{ id: '', label: '', color: '#00543B', ...point }] : [])
-    : pins.flatMap((p) => (p.lat != null && p.lng != null ? [{ id: p.id, label: p.label, color: p.color, lat: p.lat, lng: p.lng }] : []));
+    ? (point ? [{ id: '', label: '', color: '#00543B', guess: false, ...point }] : [])
+    : pins.map((p) => {
+      const at = p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : found[p.address ?? ''];
+      if (at) return { id: p.id, label: p.label, color: p.color, guess: false, lat: at.lat, lng: at.lng };
+      const turn = guesses++; // side by side, so none hides another
+      return {
+        id: p.id, label: p.label, color: p.color, guess: true,
+        lat: CHISINAU.lat + 0.012 * Math.ceil(turn / 6) * Math.sin(turn), lng: CHISINAU.lng + 0.018 * Math.ceil(turn / 6) * Math.cos(turn),
+      };
+    });
+  const ready = !!gm && unknown.length === 0;
   const key = JSON.stringify(places);
 
   useEffect(() => {
-    if (!gm) return;
+    if (!gm || !ready) return;
     const { maps, map } = gm;
     const markers: GMarker[] = places.map((p) => {
       const marker = new maps.Marker({
         map, position: { lat: p.lat, lng: p.lng }, title: p.label, draggable: !!calls.current.onMovePoint,
-        icon: {
-          path: 'M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z',
-          fillColor: p.color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 1.5, scale: 1.7, anchor: { x: 12, y: 22 },
-        },
+        icon: { url: drawing(p.color, p.guess), anchor: { x: 22, y: 50 }, labelOrigin: { x: 22, y: 64 } },
+        label: p.label ? { text: p.guess ? tr('{0} · approximate', p.label) : p.label, className: 'map-label', color: '#102D24', fontSize: '12px', fontWeight: '700' } : undefined,
       });
       marker.addListener('click', () => calls.current.onSelectPin?.(p.id));
       marker.addListener('dragend', (e) => calls.current.onMovePoint?.({ lat: e.latLng.lat(), lng: e.latLng.lng() }));
@@ -105,13 +133,13 @@ const RealMap: React.FC<ChisinauMapProps & { onFail: () => void }> = ({
       } else if (!zoomed.current) {
         const bounds = new maps.LatLngBounds();
         places.forEach((p) => bounds.extend(p));
-        map.setOptions({ maxZoom: 15 });
+        map.setOptions({ maxZoom: places.every((p) => p.guess) ? 13 : 15 });
         map.fitBounds(bounds, 48);
       }
       zoomed.current = true;
     }
     return () => markers.forEach((m) => m.setMap(null));
-  }, [gm, key]);
+  }, [gm, ready, key]);
 
   return <div ref={box} data-testid="google-map" className="w-full overflow-hidden rounded-[24px] bg-[#F3F8F0]" style={{ height }} />;
 };

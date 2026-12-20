@@ -10,7 +10,7 @@ import type { ShiftItem } from '../../data/types';
 import { LeaveSheet } from '../shared/account';
 import { useApp } from '../../store/AppContext';
 import { api } from '../../lib/api';
-import { hasGoogleMaps, mapsLink } from '../../lib/maps';
+import { mapsLink } from '../../lib/maps';
 import { tr } from '../../i18n/tr';
 
 export const EventDetailsPage: React.FC = () => {
@@ -109,7 +109,7 @@ export const EventDetailsPage: React.FC = () => {
               {tr('Open in Google Maps')}
             </a>
 
-            {(placed || !hasGoogleMaps) && <div className="mt-3">
+            <div className="mt-3">
               <ChisinauMap
                 height={180}
                 compact
@@ -125,10 +125,11 @@ export const EventDetailsPage: React.FC = () => {
                     y: ev.mapPin.y,
                     lat: ev.lat,
                     lng: ev.lng,
+                    address: ev.street,
                   },
                 ]}
               />
-            </div>}
+            </div>
           </div>
 
           {/* Right sticky registration card */}

@@ -1,34 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { BrandHeader } from '../../components/ui/TopBar';
 import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Icon } from '../../components/ui/Icon';
 import { PageTransition } from '../../components/ui/Overlays';
-import { api, imageUrl } from '../../lib/api';
-import { fmtDate, fmtRange, isoDay } from '../../lib/format';
 import { tr } from '../../i18n/tr';
-
-interface PublicEvent {
-  event: string; first_shift: string; last_shift: string; open_spots: number; total_hours: string;
-  image: string | null; place: string | null;
-}
-
-const isSameDay = (e: PublicEvent) => isoDay(e.first_shift) === isoDay(e.last_shift);
 
 interface AuthLayoutProps {
   onLogoClick?: () => void;
   children: React.ReactNode;
 }
 
-export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children }) => {
-  const [events, setEvents] = useState<PublicEvent[]>([]);
-  useEffect(() => {
-    api<{ events: PublicEvent[] }>('/public/events').then((r) => setEvents(r.events)).catch(() => {});
-  }, []);
-  const next = events.find((e) => new Date(e.last_shift) > new Date());
-  const hours = Math.round(events.reduce((n, e) => n + Number(e.total_hours), 0));
-
-  return (
+export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children }) => (
   <PageTransition className="flex flex-col md:grid md:min-h-[100dvh] md:grid-cols-12 md:bg-[#F3F8F0]">
     {/* Mobile-only header */}
     <BrandHeader
@@ -73,37 +56,11 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
         <p className="mt-4 max-w-[440px] text-[15px] leading-relaxed font-medium text-white/80">
           {tr('One platform for volunteers, organizers, and coordinators to plan shifts, communicate in real time, and track every hour of community impact.')}
         </p>
-
-        {/* Next published event */}
-        {next && <div className="relative mt-7 overflow-hidden rounded-[26px] border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
-          <div className="relative h-[190px] w-full overflow-hidden rounded-[20px]">
-            <img
-              src={imageUrl(next.image || '/images/valea-morilor.png')}
-              alt=""
-              className="h-full w-full object-cover object-top"
-            />
-            <span className="absolute right-3 top-3 rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[11px] font-bold text-[#102D24]">
-              {fmtDate(next.first_shift)}
-            </span>
-          </div>
-          <div className="mt-3 flex items-center justify-between px-1 pb-1">
-            <div>
-              <p className="text-[16px] font-bold text-white">{next.event}</p>
-              <p className="text-[13px] font-medium text-white/75">
-                {[isSameDay(next) && fmtRange(next.first_shift, next.last_shift), next.place].filter(Boolean).join('  ·  ')}
-              </p>
-            </div>
-            <span className="rounded-full bg-white/15 px-3 py-1 text-[12px] font-bold text-[#E3F5CE]">
-              {next.open_spots ? tr('{0} open spots', next.open_spots) : tr('Full')}
-            </span>
-          </div>
-        </div>}
       </div>
 
       {/* Bottom Stat Pills */}
       <div className="relative z-10 flex flex-wrap gap-2.5">
         {[
-          ...(hours ? [{ icon: 'groups', label: tr('{0} volunteer hours', hours) }] : []),
           { icon: 'location_on', label: tr('Chișinău') },
           { icon: 'schedule', label: tr('Live shift coverage') },
         ].map((pill) => (
@@ -128,5 +85,4 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
       </div>
     </div>
   </PageTransition>
-  );
-};
+);

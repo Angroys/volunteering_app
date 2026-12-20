@@ -144,3 +144,14 @@ html[lang="ru"] .font-logo {
   #certificate, #certificate * { visibility: visible !important; }
   #certificate { position: fixed; inset: 20mm; height: fit-content; }
 }
+
+/* Event names under the pins on Google Maps. */
+.map-label {
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 999px;
+  background: #fff;
+  padding: 3px 9px;
+  box-shadow: 0 2px 8px rgba(16, 45, 36, 0.18);
+}

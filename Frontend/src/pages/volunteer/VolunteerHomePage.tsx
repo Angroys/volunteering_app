@@ -106,6 +106,7 @@ export const VolunteerHomePage: React.FC = () => {
                 y: ev.mapPin.y,
                 lat: ev.lat,
                 lng: ev.lng,
+                address: ev.street,
               }))}
               selectedPinId={selectedPin}
               onSelectPin={(id) => {
