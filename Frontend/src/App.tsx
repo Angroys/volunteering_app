@@ -153,7 +153,7 @@ const AnimatedRoutes: React.FC = () => {
 
   if (!PUBLIC.test(location.pathname) || location.pathname === '/login') {
     if (status === 'loading') {
-      return <div className="flex h-[100dvh] items-center justify-center font-display text-[30px] text-[#00543B] animate-pulse">RELAY</div>;
+      return <div className="flex h-[100dvh] items-center justify-center font-display font-logo text-[30px] text-[#00543B] animate-pulse">RELAY</div>;
     }
     if (status === 'error') {
       return (

@@ -117,7 +117,7 @@ export const CertificatesPage: React.FC = () => {
         title={tr('CERTIFICATE')}
       >
         <div id="certificate" className="rounded-[24px] border-2 border-[#00543B] bg-[#F3F8F0] p-6 text-center">
-          <span className="font-display text-[22px] text-[#00543B]">RELAY</span>
+          <span className="font-display font-logo text-[22px] text-[#00543B]">RELAY</span>
           <p className="mt-3 text-[12px] font-bold uppercase tracking-widest text-[#52665D]">
             {tr('Certificate of Volunteering')}
           </p>

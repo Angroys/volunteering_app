@@ -57,7 +57,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ onLogoClick, children })
           onClick={onLogoClick}
           className="inline-flex items-baseline gap-1.5 cursor-pointer"
         >
-          <span className="font-display text-[36px] leading-none text-white">
+          <span className="font-display font-logo text-[36px] leading-none text-white">
             RELAY
           </span>
           <span className="h-[8px] w-[8px] rounded-full bg-[#E3F5CE]" />

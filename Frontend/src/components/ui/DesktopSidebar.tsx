@@ -110,7 +110,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
           onClick={() => navigate(items[0].to)}
           className="inline-flex items-baseline gap-1 cursor-pointer"
         >
-          <span className="font-display text-[30px] leading-none text-[#102D24]">
+          <span className="font-display font-logo text-[30px] leading-none text-[#102D24]">
             RELAY
           </span>
           <span className="h-[7px] w-[7px] rounded-full bg-[#00543B]" />

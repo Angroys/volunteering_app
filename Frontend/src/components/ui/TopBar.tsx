@@ -72,7 +72,7 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
       onClick={onLogoClick}
       className="inline-flex items-baseline gap-1 cursor-pointer"
     >
-      <span className="font-display text-[29px] leading-none text-[#102D24]">
+      <span className="font-display font-logo text-[29px] leading-none text-[#102D24]">
         RELAY
       </span>
       {showDot && <span className="h-[7px] w-[7px] rounded-full bg-[#00543B]" />}
