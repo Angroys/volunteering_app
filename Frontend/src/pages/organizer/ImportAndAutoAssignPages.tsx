@@ -557,7 +557,7 @@ export const AutoAssignPage: React.FC = () => {
   // What assign_volunteers() in the database does, in its order.
   const rules = [
     { title: tr('Full availability'), desc: tr('Only people who are free for the whole shift.') },
-    { title: tr('Earliest shifts first'), desc: tr('Shifts are filled in the order they start.') },
+    { title: tr('Earliest shifts first'), desc: tr('Shifts are filled in the order they start. Started ones are skipped.') },
     { title: tr('Respect capacity'), desc: tr('Stops at the maximum, or at the minimum when there is no limit.') },
     { title: tr('No overlapping shifts'), desc: tr('Nobody gets two shifts at the same time.') },
     { title: tr('Share the work'), desc: tr('People with fewer shifts are picked first.') },
@@ -602,28 +602,33 @@ export const AssignmentPreviewPage: React.FC = () => {
   const navigate = useNavigate();
   const { activeEvent, act } = useApp();
   const ev = activeEvent!;
-  const [plan, setPlan] = useState<{ shift_id: string }[] | null>(null);
+  const [plan, setPlan] = useState<{ shift_id: string; volunteer_id: string; name: string }[] | null>(null);
+  const [noTimes, setNoTimes] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [round, setRound] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    api<{ assigned: { shift_id: string }[] }>('/organizer/assign', { body: { event: ev.title, dry_run: true } })
-      .then((r) => { if (!cancelled) setPlan(r.assigned); })
+    api<{ assigned: NonNullable<typeof plan>; no_times: number }>('/organizer/assign', { body: { event: ev.title, dry_run: true } })
+      .then((r) => { if (!cancelled) { setPlan(r.assigned); setNoTimes(r.no_times); } })
       .catch((e: Error) => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
-  }, [ev.title]);
+  }, [ev.title, round]);
 
   const after = ev.shifts.map((s) => ({
     ...s, registered: s.registered + (plan ?? []).filter((a) => a.shift_id === s.id).length,
   }));
-  const short = after.filter((s) => s.registered < s.min);
+  const filled = after.map((s) => ({ ...s, people: (plan ?? []).filter((a) => a.shift_id === s.id) })).filter((s) => s.people.length);
+  // Shifts that have started are not filled any more.
+  const short = after.filter((s) => s.registered < s.min && (!s.startsAt || new Date(s.startsAt) > new Date()));
 
   const handleConfirm = async () => {
     setBusy(true);
-    const ok = await act(() => api('/organizer/assign', { body: { event: ev.title } }), tr('Volunteers assigned and notified'));
+    const ok = await act(() => api('/organizer/assign', { body: { event: ev.title, expected: plan!.map((a) => [a.shift_id, a.volunteer_id]) } }), tr('Volunteers assigned and notified'));
     setBusy(false);
     if (ok) navigate('/organizer/shifts');
+    else setRound((n) => n + 1);
   };
 
   return (
@@ -642,7 +647,7 @@ export const AssignmentPreviewPage: React.FC = () => {
               {[
                 { label: tr('New assignments'), value: plan.length },
                 { label: tr('Shifts'), value: after.length },
-                { label: tr('Covered'), value: after.length - short.length },
+                { label: tr('Covered'), value: after.filter((s) => s.registered >= s.min).length },
               ].map((x) => (
                 <div key={x.label}>
                   <p className="font-display text-[30px] leading-none text-[#102D24]">{x.value}</p>
@@ -650,6 +655,27 @@ export const AssignmentPreviewPage: React.FC = () => {
                 </div>
               ))}
             </div>
+
+            {noTimes > 0 && (
+              <p className="mt-3 text-[13px] font-medium text-[#52665D]">{tr('Skipped, no available times set: {0}', noTimes)}</p>
+            )}
+
+            {filled.length > 0 && (
+              <>
+                <h2 className="font-display mb-2 mt-6 text-[17px] leading-none text-[#52665D]">
+                  {tr('WHO GOES WHERE')}
+                </h2>
+                <div className="flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
+                  {filled.map((s) => (
+                    <div key={s.id} className="py-4">
+                      <p className="text-[15px] font-bold text-[#102D24]">{s.role}</p>
+                      <p className="text-[13px] font-medium text-[#52665D]">{s.date}, {s.startTime} – {s.endTime}</p>
+                      <p className="mt-1.5 text-[14px] font-semibold text-[#00543B]">{s.people.map((a) => a.name).join(', ')}</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
 
             {short.length > 0 && (
               <>

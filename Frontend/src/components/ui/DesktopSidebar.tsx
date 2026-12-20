@@ -2,7 +2,6 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
-import { LanguageSwitcher } from './LanguageSwitcher';
 import { AdminViewBar, showsViewBar } from './AdminViewBar';
 import { useApp } from '../../store/AppContext';
 import { initials } from '../../lib/format';
@@ -54,6 +53,7 @@ const SIDEBAR_ITEMS: Record<ShellRole, SidebarItem[]> = {
     { label: 'Shift Handover', icon: 'swap_horiz', to: '/coordinator/handover' },
     { label: 'Find Replacement', icon: 'person_search', to: '/coordinator/replacement' },
     { label: 'Messages', icon: 'chat_bubble', to: '/coordinator/chat', match: ['/coordinator/chat'] },
+    { label: 'Inbox', icon: 'notifications', to: '/coordinator/notifications', dot: true },
     { label: 'Scan QR', icon: 'qr_code_scanner', to: '/coordinator/scan', match: ['/coordinator/scan'], mobileOnly: true },
   ],
   admin: [
@@ -168,9 +168,6 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ role }) => {
 
       {/* Bottom User Card + Sign Out */}
       <div className="mt-4 border-t border-[#DDE8DF] pt-4">
-        <div className="mb-3">
-          <LanguageSwitcher variant="compact" layoutId="lang-sidebar" className="w-full" />
-        </div>
         <button
           type="button"
           onClick={() => navigate(`${profileHome}/profile`)}

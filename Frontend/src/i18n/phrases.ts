@@ -1,5 +1,9 @@
 /** English text: [Russian, Romanian]. For texts that aren't in translations.ts. */
 export const PHRASES: Record<string, [string, string]> = {
+  "the plan has changed, check it again": ["План изменился, проверьте его ещё раз", "Planul s-a schimbat, verifică-l din nou"],
+  "WHO GOES WHERE": ["КТО КУДА ИДЁТ", "CINE UNDE MERGE"],
+  "Skipped, no available times set: {0}": ["Пропущены, не указали свободное время: {0}", "Omiși, nu au indicat orele libere: {0}"],
+  "Shifts are filled in the order they start. Started ones are skipped.": ["Смены заполняются по времени начала. Уже начавшиеся пропускаются.", "Turele se completează în ordinea începerii. Cele începute sunt omise."],
   "PEOPLE YOU MAY KNOW": ["ВОЗМОЖНО, ВЫ ЗНАКОМЫ", "POATE ÎI CUNOȘTI"],
   "Same shift: {0}": ["Одна смена: {0}", "Aceeași tură: {0}"],
   "Same event: {0}": ["Одно событие: {0}", "Același eveniment: {0}"],

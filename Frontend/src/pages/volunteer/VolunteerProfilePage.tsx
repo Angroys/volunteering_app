@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BrandHeader } from '../../components/ui/TopBar';
+import { ProfileHeader } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
@@ -20,17 +20,7 @@ export const VolunteerProfilePage: React.FC = () => {
 
   return (
     <PageTransition className="pb-28 md:pb-12">
-      <BrandHeader
-        right={
-          <button
-            type="button"
-            onClick={() => navigate('/volunteer/notifications')}
-            className="flex h-[40px] w-[40px] items-center justify-center rounded-full border border-[#102D24] text-[#102D24] cursor-pointer"
-          >
-            <Icon name="notifications" size={20} />
-          </button>
-        }
-      />
+      <ProfileHeader role="volunteer" />
 
       <main className="px-5 md:mx-auto md:max-w-[960px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BrandHeader, TopBar } from '../../components/ui/TopBar';
-import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -62,7 +61,6 @@ export const AdminRequestsPage: React.FC = () => {
             <span className="rounded-full bg-[#E3F5CE] px-3 py-1.5 text-[11px] font-bold text-[#00543B]">
               {tr('PLATFORM ADMIN')}
             </span>
-            <LanguageSwitcher variant="compact" layoutId="lang-admin-mobile" />
           </>
         }
       />

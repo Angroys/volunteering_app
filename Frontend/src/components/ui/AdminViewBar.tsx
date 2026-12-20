@@ -60,7 +60,8 @@ export const AdminViewBar: React.FC<{ role: ViewRole; sidebar?: boolean }> = ({ 
         ? 'mb-4 flex flex-col gap-2.5 rounded-[18px] bg-[#E3F5CE] p-3'
         : 'admin-strip sticky top-0 z-40 flex items-end gap-2 bg-[#E3F5CE] px-5 pb-2 md:hidden'}
     >
-      {!sidebar && me.role === 'admin' && (
+      {/* On the profile the way back is in the header, next to the inbox. */}
+      {!sidebar && me.role === 'admin' && !pathname.endsWith('/profile') && (
         <button type="button" onClick={() => navigate('/admin')}
           className="flex h-[34px] shrink-0 items-center gap-1 rounded-full bg-[#00543B] pl-2 pr-3 text-[13px] font-bold text-white cursor-pointer">
           <Icon name="arrow_back" size={17} /> {tr('Admin')}

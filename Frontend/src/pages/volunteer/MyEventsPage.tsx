@@ -15,7 +15,7 @@ import { tr } from '../../i18n/tr';
 
 export const MyEventsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { events, upcoming, completed, notifications, act, shifts, myRequests, splits } = useApp();
+  const { events, upcoming, completed, act, shifts, myRequests, splits } = useApp();
   const waiting = shifts.filter((s) => !s.ended && myRequests.get(s.id) === 'pending');
   const splitAsks = splits.filter((s) => !s.shared && !s.mine).length;
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -61,20 +61,7 @@ export const MyEventsPage: React.FC = () => {
 
   return (
     <PageTransition className="pb-28 md:pb-12">
-      <BrandHeader
-        right={
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.92 }}
-            onClick={() => navigate('/volunteer/notifications')}
-            aria-label={tr('Inbox')}
-            className="relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer"
-          >
-            <Icon name="notifications" size={21} />
-            {notifications.some((n) => n.unread) && <span className="absolute right-[1px] top-0 h-[10px] w-[10px] rounded-full border-[1.5px] border-white bg-[#00543B]" />}
-          </motion.button>
-        }
-      />
+      <BrandHeader />
 
       <main className="px-5 md:mx-auto md:max-w-[1080px] md:px-8 md:py-8">
         <div className="mb-3 flex items-baseline justify-between md:mb-6">

@@ -73,17 +73,6 @@ export const VolunteerHomePage: React.FC = () => {
             >
               {tr('With friends')}
             </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.92 }}
-              onClick={() => navigate('/volunteer/notifications')}
-              aria-label={tr('Inbox')}
-              className="relative inline-flex h-[42px] items-center gap-2 rounded-full border border-[#102D24] bg-white px-4 text-[13px] font-bold text-[#102D24] hover:bg-[#F3F8F0] transition-colors cursor-pointer"
-            >
-              <Icon name="notifications" size={19} />
-              <span>{tr('Inbox')}</span>
-              {unread && <span className="h-[8px] w-[8px] rounded-full bg-[#00543B]" />}
-            </motion.button>
           </div>
         </div>
 

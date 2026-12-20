@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { BrandHeader, TopBar } from '../../components/ui/TopBar';
+import { BrandHeader, ProfileHeader, TopBar } from '../../components/ui/TopBar';
 import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Button } from '../../components/ui/Button';
 import { Toggle } from '../../components/ui/Input';
@@ -312,17 +312,7 @@ export const OrganizerProfilePage: React.FC = () => {
 
   return (
     <PageTransition className="pb-28 md:pb-12">
-      <BrandHeader
-        right={
-          <button
-            type="button"
-            onClick={() => navigate('/organizer/settings')}
-            className="flex h-[40px] w-[40px] items-center justify-center rounded-full border border-[#102D24] text-[#102D24] cursor-pointer"
-          >
-            <Icon name="settings" size={20} />
-          </button>
-        }
-      />
+      <ProfileHeader role="organizer" />
 
       <main className="px-5 md:mx-auto md:max-w-[880px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
@@ -687,8 +677,6 @@ export const OrgSettingsPage: React.FC = () => {
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
           {tr('Organizer · {0}', me.name)}
         </p>
-
-        <LanguageSwitcher variant="card" layoutId="lang-org-settings" className="mt-6" />
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <PushToggle />

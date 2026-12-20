@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Icon } from './Icon';
 import { useI18n } from '../../i18n/I18nContext';
+import { useApp } from '../../store/AppContext';
+import { tr } from '../../i18n/tr';
 
 interface TopBarProps {
   title: string;
@@ -44,6 +46,30 @@ export const TopBar: React.FC<TopBarProps> = ({
       </h1>
       <div className="flex min-w-[44px] items-center justify-end">{right}</div>
     </header>
+  );
+};
+
+const round = 'relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-[#102D24] bg-white text-[#102D24] cursor-pointer';
+
+/** Phone header of the profile pages: the inbox and the way back, next to each other. */
+export const ProfileHeader: React.FC<{ role: 'volunteer' | 'organizer' | 'coordinator' }> = ({ role }) => {
+  const navigate = useNavigate();
+  const { t } = useI18n();
+  const { me, notifications } = useApp();
+  return (
+    <BrandHeader
+      right={
+        <>
+          <button type="button" aria-label={tr('Inbox')} onClick={() => navigate(`/${role}/notifications`)} className={round}>
+            <Icon name="notifications" size={21} />
+            {notifications.some((n) => n.unread) && <span className="absolute right-[1px] top-0 h-[10px] w-[10px] rounded-full border-[1.5px] border-white bg-[#00543B]" />}
+          </button>
+          <button type="button" aria-label={t('common.back')} onClick={() => navigate(me.role === 'admin' ? '/admin' : `/${role}`)} className={round}>
+            <Icon name="arrow_back" size={21} />
+          </button>
+        </>
+      }
+    />
   );
 };
 

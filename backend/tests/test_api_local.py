@@ -1191,10 +1191,10 @@ def test_people_from_my_events_are_suggested(world, user):
 
 
 @pytest.mark.parametrize("route, body", [("mark_attendance", {"status": "present"}), ("mark", {"mark": "in"})])
-def test_every_way_of_marking_uses_the_clock(world, user, route, body):
+def test_marked_by_hand_is_present_whatever_the_time(world, user, route, body):
     now = world["now"]
     ev, _ = _event(world, f"Clock {route}")
-    for n, start, want in (("Tardy", now - timedelta(hours=1), "late"), ("Prompt", now - timedelta(minutes=5), "present")):
+    for n, start, want in (("Tardy", now - timedelta(hours=1), "present"), ("Prompt", now - timedelta(minutes=5), "present")):
         _, me = user(n + route[-2:])
         s = api.post("/organizer/shifts", headers=world["org"], json=world["shift_body"] | {
             "event_id": ev, "starts_at": start.isoformat(), "ends_at": (now + timedelta(hours=2)).isoformat()}).json()["id"]

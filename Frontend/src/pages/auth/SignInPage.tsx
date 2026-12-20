@@ -3,7 +3,6 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { HOME, type UserRole } from '../../data/types';
-import { api } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { authErrorText } from '../../lib/authErrors';
 import { RANK, useApp } from '../../store/AppContext';
@@ -91,16 +90,6 @@ export const SignInPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [publicSlug, setPublicSlug] = useState<string | null>(null);
-
-  useEffect(() => {
-    api<{ events: { slug: string; last_shift: string | null }[] }>('/public/events')
-      .then(({ events }) => {
-        const next = events.find((e) => e.last_shift && new Date(e.last_shift) > new Date()) ?? events[events.length - 1];
-        setPublicSlug(next?.slug ?? null);
-      })
-      .catch(() => {});
-  }, []);
 
   if (status === 'ready') {
     const waiting = me.role === 'volunteer' && me.accessRequest?.status === 'pending';
@@ -142,13 +131,6 @@ export const SignInPage: React.FC = () => {
         <div className="mt-auto flex flex-col gap-2 pt-10">
           <Button type="submit" variant="primary" size="lg" disabled={busy}>{tr('Sign in')}</Button>
           <button type="button" onClick={() => navigate('/signup')} className={linkClass}>{tr('Create an account')}</button>
-          {publicSlug && (
-            <div className="mt-3 flex justify-center border-t border-[#DDE8DF] pt-4 text-[12px] font-semibold text-[#52665D]">
-              <button type="button" onClick={() => navigate(`/s/${publicSlug}`)} className="hover:text-[#00543B] cursor-pointer">
-                {tr('Public Schedule')}
-              </button>
-            </div>
-          )}
         </div>
       </form>
     </AuthLayout>

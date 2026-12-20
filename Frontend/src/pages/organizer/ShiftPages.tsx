@@ -47,6 +47,17 @@ export const ShiftsPage: React.FC = () => {
         </div>
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">{ev.title}</p>
 
+        <div className="mt-5">
+          <Button
+            size="lg"
+            variant="secondary"
+            disabled={!ev.shifts.length}
+            onClick={() => navigate('/organizer/auto-assign')}
+          >
+            {tr('Auto-assign volunteers')}
+          </Button>
+        </div>
+
         <div className="mt-5 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF] md:grid md:grid-cols-2 md:gap-4 md:divide-y-0 md:border-none">
           {ev.shifts.length === 0 && <Empty title={tr('No shifts yet')}>{tr('Add one or import your sheets.')}</Empty>}
           {ev.shifts.map((s) => {
@@ -93,14 +104,6 @@ export const ShiftsPage: React.FC = () => {
               {tr('Import CSV')}
             </Button>
           </div>
-          <Button
-            size="lg"
-            variant="secondary"
-            disabled={!ev.shifts.length}
-            onClick={() => navigate('/organizer/auto-assign')}
-          >
-            {tr('Auto-assign volunteers')}
-          </Button>
         </div>
         </div>
       </main>

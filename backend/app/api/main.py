@@ -675,6 +675,7 @@ class ShiftIn(BaseModel):
 class AssignIn(BaseModel):
     event: str
     dry_run: bool = False
+    expected: list[tuple[UUID, UUID]] | None = None  # (shift, volunteer) pairs from the preview
 
 
 def _event_args(b: EventIn) -> dict[str, Any]:
@@ -868,10 +869,20 @@ def coordinators(c: Organizer) -> dict[str, Any]:
 def org_assign(body: AssignIn, c: Organizer) -> dict[str, Any]:
     """With dry_run the same engine runs and the transaction is rolled back."""
     with connect(c) as conn:
-        rows = conn.execute("select * from public.assign_volunteers(%s)", (body.event,)).fetchall()
+        rows = conn.execute("""
+            select a.shift_id, a.volunteer_id,
+                   (select public.short_name(v.first_name, v.last_name) from public.volunteers v where v.id = a.volunteer_id) as name
+              from public.assign_volunteers(%s) a""", (body.event,)).fetchall()
+        no_times = conn.execute("""
+            select count(*) as n from public.volunteers v
+             where v.deleted_at is null and v.availability = '[]'::jsonb
+               and v.id not in (select id from public.staff_volunteers())""").fetchone()["n"]
+        if body.expected is not None and {(r["shift_id"], r["volunteer_id"]) for r in rows} != set(body.expected):
+            conn.rollback()
+            raise HTTPException(409, "the plan has changed, check it again")
         if body.dry_run:
             conn.rollback()
-    return {"assigned": rows, "count": len(rows)}
+    return {"assigned": rows, "count": len(rows), "no_times": no_times}
 
 
 class UploadRef(BaseModel):

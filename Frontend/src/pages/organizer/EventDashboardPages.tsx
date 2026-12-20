@@ -42,6 +42,7 @@ export const EventDashboardPage: React.FC = () => {
       meta: `${joinRequests.filter((j) => j.shift.eventId === id).length}`, to: '/organizer/access-requests',
     },
     { icon: 'groups', label: tr('Volunteers'), meta: `${ev.registered}`, to: '/organizer/volunteers' },
+    { icon: 'auto_awesome', label: tr('Auto-assign volunteers'), meta: '', to: ev.shifts.length ? '/organizer/auto-assign' : '/organizer/shifts' },
     {
       icon: 'badge',
       label: tr('Coordinators'),

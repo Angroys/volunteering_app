@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BrandHeader, TopBar } from '../../components/ui/TopBar';
+import { BrandHeader, ProfileHeader, TopBar } from '../../components/ui/TopBar';
 import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Button } from '../../components/ui/Button';
 import { Input, Toggle } from '../../components/ui/Input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Icon } from '../../components/ui/Icon';
-import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
+import { PageTransition } from '../../components/ui/Overlays';
 import { Empty } from '../../components/ui/Empty';
 import { api } from '../../lib/api';
 import { initials } from '../../lib/format';
@@ -19,29 +19,29 @@ import { tr } from '../../i18n/tr';
 
 export const CoordinatorHomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { me, coordinatorEvent, currentShift, nextShift, events, team, notifications, refresh } = useApp();
-  const [inboxOpen, setInboxOpen] = useState(false);
+  const { me, coordinatorEvent, currentShift, nextShift, events, team, notifications } = useApp();
   const unread = notifications.filter((n) => n.unread).length;
 
-  const inboxItems = notifications.slice(0, 12).map((n) => ({
-    id: n.id,
-    icon: n.kind === 'help' ? 'support_agent' : n.kind === 'reminder' ? 'schedule' : 'notifications',
-    highlight: n.unread,
-    title: n.title,
-    meta: [n.body, n.time].filter(Boolean).join(' · '),
-    badge: n.unread ? tr('New') : undefined,
-    to: n.kind === 'message' ? '/coordinator/chat' : '/coordinator/team',
-  }));
-  const openItem = (to: string) => {
-    if (unread) void api('/me/notifications/read', { method: 'POST' }).then(refresh).catch(() => {});
-    setInboxOpen(false);
-    navigate(to);
-  };
+  // Phones have no sidebar, so the inbox opens from here.
+  const header = (
+    <BrandHeader
+      right={
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          onClick={() => navigate('/coordinator/notifications')}
+          className="h-[38px] rounded-full bg-[#00543B] px-4 text-[13px] font-bold tracking-[-0.02em] text-white cursor-pointer"
+        >
+          {tr('Inbox · {0}', unread)}
+        </motion.button>
+      }
+    />
+  );
 
   if (!currentShift) {
     return (
       <PageTransition className="pb-32 md:pb-12">
-        <BrandHeader />
+        {header}
         <main className="px-5 md:mx-auto md:max-w-[680px] md:py-8">
           {coordinatorEvent ? (
             <Empty title={tr('No shifts yet')}>{tr('This event has no shifts yet.')}</Empty>
@@ -61,18 +61,7 @@ export const CoordinatorHomePage: React.FC = () => {
 
   return (
     <PageTransition className="pb-32 md:pb-12">
-      <BrandHeader
-        right={
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.94 }}
-            onClick={() => setInboxOpen(true)}
-            className="h-[38px] rounded-full bg-[#00543B] px-4 text-[13px] font-bold tracking-[-0.02em] text-white cursor-pointer"
-          >
-            {tr('Inbox · {0}', unread)}
-          </motion.button>
-        }
-      />
+      {header}
 
       <main className="px-5 md:mx-auto md:max-w-[1120px] md:px-8 md:py-8">
         <div className="mb-3 flex items-baseline justify-between md:mb-6">
@@ -82,9 +71,8 @@ export const CoordinatorHomePage: React.FC = () => {
           <span className="text-[14px] font-bold text-[#52665D]">{currentShift.role}</span>
         </div>
 
-        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
-          {/* Left Operations Column */}
-          <div className="lg:col-span-7 md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
+        <div>
+          <div className="md:mx-auto md:max-w-[760px] md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-6">
             <div className="h-[132px] w-full overflow-hidden rounded-[22px] md:h-[220px]">
               <img
                 src={ev.image}
@@ -173,92 +161,9 @@ export const CoordinatorHomePage: React.FC = () => {
             </Button>
           </div>
 
-          {/* Desktop Persistent Inline Inbox Card */}
-          <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-8 rounded-[28px] border border-[#DDE8DF] bg-white p-6">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-[24px] leading-none text-[#102D24]">
-                {tr('INBOX')}
-              </h2>
-              <span className="rounded-full bg-[#00543B] px-3 py-1 text-[11px] font-bold text-white">
-                {tr('{0} new', unread)}
-              </span>
-            </div>
-            <div className="flex flex-col divide-y divide-[#DDE8DF]">
-              {inboxItems.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nothing new.')}</p>}
-              {inboxItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => openItem(item.to)}
-                  className="flex w-full items-center gap-3 py-4 text-left hover:bg-[#F3F8F0]/70 rounded-[16px] px-2 -mx-2 transition-colors cursor-pointer"
-                >
-                  <div
-                    className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full ${
-                      item.highlight
-                        ? 'bg-[#E3F5CE] text-[#00543B]'
-                        : 'bg-[#F3F8F0] text-[#102D24]'
-                    }`}
-                  >
-                    <Icon name={item.icon} size={20} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-bold text-[#102D24]">
-                      {item.title}
-                    </p>
-                    <p className="truncate text-[13px] font-medium text-[#52665D]">
-                      {item.meta}
-                    </p>
-                  </div>
-                  {item.badge && (
-                    <span className="text-[12px] font-bold text-[#00543B]">
-                      {item.badge}
-                    </span>
-                  )}
-                  <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
-                </button>
-              ))}
-            </div>
-          </aside>
         </div>
       </main>
 
-      <BottomSheet open={inboxOpen} onClose={() => setInboxOpen(false)} title={tr('INBOX')}>
-        <div className="flex flex-col divide-y divide-[#DDE8DF]">
-          {inboxItems.length === 0 && <p className="py-4 text-[13px] font-medium text-[#52665D]">{tr('Nothing new.')}</p>}
-              {inboxItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => openItem(item.to)}
-              className="flex w-full items-center gap-3 py-4 text-left cursor-pointer"
-            >
-              <div
-                className={`flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full ${
-                  item.highlight
-                    ? 'bg-[#E3F5CE] text-[#00543B]'
-                    : 'bg-[#F3F8F0] text-[#102D24]'
-                }`}
-              >
-                <Icon name={item.icon} size={20} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold text-[#102D24]">
-                  {item.title}
-                </p>
-                <p className="truncate text-[13px] font-medium text-[#52665D]">
-                  {item.meta}
-                </p>
-              </div>
-              {item.badge && (
-                <span className="text-[12px] font-bold text-[#00543B]">
-                  {item.badge}
-                </span>
-              )}
-              <Icon name="chevron_right" size={20} className="shrink-0 text-[#102D24]" />
-            </button>
-          ))}
-        </div>
-      </BottomSheet>
     </PageTransition>
   );
 };
@@ -542,17 +447,7 @@ export const CoordinatorProfilePage: React.FC = () => {
   const { me, myLed, currentShift, signOut } = useApp();
   return (
     <PageTransition className="pb-32 md:pb-12">
-      <BrandHeader
-        right={
-          <button
-            type="button"
-            onClick={() => navigate('/coordinator/settings')}
-            className="flex h-[40px] w-[40px] items-center justify-center rounded-full border border-[#102D24] text-[#102D24] cursor-pointer"
-          >
-            <Icon name="settings" size={20} />
-          </button>
-        }
-      />
+      <ProfileHeader role="coordinator" />
 
       <main className="px-5 md:mx-auto md:max-w-[860px] md:px-8 md:py-8">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
@@ -696,8 +591,6 @@ export const CoordinatorSettingsPage: React.FC = () => {
         <p className="mt-1 text-[14px] font-medium text-[#52665D]">
           {tr('Coordinator · {0}', me.name)}
         </p>
-
-        <LanguageSwitcher variant="card" layoutId="lang-coord-settings" className="mt-6" />
 
         <div className="mt-6 flex flex-col divide-y divide-[#DDE8DF] border-t border-b border-[#DDE8DF]">
           <PushToggle />

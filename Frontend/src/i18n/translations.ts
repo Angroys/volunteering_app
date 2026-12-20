@@ -1047,7 +1047,7 @@ const ru: Record<TranslationKey, string> = {
   'nav.volunteers': 'Волонтёры',
   'nav.coordinators': 'Координаторы',
   'nav.attendanceHours': 'Явка и часы',
-  'nav.publicSchedule': 'Публ. расписание',
+  'nav.publicSchedule': 'Публичное расписание',
   'nav.importCsv': 'Импорт CSV',
   'nav.autoAssign': 'Автоназначение',
   'nav.accessRequests': 'Запросы доступа',

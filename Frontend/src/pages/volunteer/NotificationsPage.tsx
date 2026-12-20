@@ -4,7 +4,6 @@ import { TopBar } from '../../components/ui/TopBar';
 import { Button } from '../../components/ui/Button';
 import { Toggle } from '../../components/ui/Input';
 import { Icon } from '../../components/ui/Icon';
-import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { BottomSheet, PageTransition } from '../../components/ui/Overlays';
 import { api } from '../../lib/api';
 import type { NotificationItem } from '../../data/types';
@@ -12,7 +11,6 @@ import { useContacts } from './ChatPage';
 import { PushToggle } from '../shared/account';
 import { useApp } from '../../store/AppContext';
 import { tr } from '../../i18n/tr';
-import { useI18n } from '../../i18n/I18nContext';
 
 const ICONS: Record<string, string> = {
   reminder: 'schedule', announcement: 'campaign', assigned: 'event_available', invite: 'person_add',
@@ -23,10 +21,10 @@ const ICONS: Record<string, string> = {
 
 export const NotificationsPage: React.FC = () => {
   const navigate = useNavigate();
-  const staff = useLocation().pathname.startsWith('/organizer');
+  const area = useLocation().pathname.split('/')[1];
+  const staff = area !== 'volunteer';
   const { prefs, setPref, notifications, messages, shifts, refresh, showToast, me } = useApp();
   const contacts = useContacts();
-  const { t } = useI18n();
   // Keep the "New" labels while the page is open, even though opening it marks them read.
   const [fresh] = useState(() => new Set(notifications.filter((n) => n.unread).map((n) => n.id)));
 
@@ -35,6 +33,7 @@ export const NotificationsPage: React.FC = () => {
   }, [fresh, refresh]);
   const open = (n: NotificationItem) => {
     const shift = shifts.find((s) => s.id === n.shiftId);
+    if (area === 'coordinator') return navigate(n.kind === 'message' ? '/coordinator/chat' : '/coordinator/team');
     if (n.kind.startsWith('swap')) return navigate('/volunteer/swap-shift');
     if (n.kind.startsWith('split')) return navigate('/volunteer/split-shift');
     if (n.kind === 'friend') return navigate('/volunteer/friends');
@@ -48,7 +47,7 @@ export const NotificationsPage: React.FC = () => {
 
   return (
     <PageTransition className="flex flex-col pb-10">
-      <TopBar title={tr('Inbox')} onBack={staff ? () => navigate('/organizer') : undefined} />
+      <TopBar title={tr('Inbox')} onBack={staff ? () => navigate(`/${area}`) : undefined} />
 
       <main className="flex flex-1 flex-col px-5 md:mx-auto md:max-w-[880px] md:w-full md:px-8 md:py-2">
         <div className="md:rounded-[28px] md:border md:border-[#DDE8DF] md:bg-white md:p-8">
@@ -121,7 +120,7 @@ export const NotificationsPage: React.FC = () => {
         </>}
 
         <div className="mt-auto pt-8">
-          <Button variant="primary" onClick={() => (staff ? navigate('/organizer/settings') : setSettingsOpen(true))}>
+          <Button variant="primary" onClick={() => (staff ? navigate(`/${area}/settings`) : setSettingsOpen(true))}>
             {tr('Reminder settings')}
           </Button>
         </div>
@@ -133,10 +132,6 @@ export const NotificationsPage: React.FC = () => {
         onClose={() => setSettingsOpen(false)}
         title={tr('REMINDERS')}
       >
-        <div className="flex items-center justify-between rounded-[18px] border border-[#DDE8DF] bg-[#F3F8F0] px-4 py-3">
-          <span className="text-[14px] font-semibold text-[#102D24]">{t('lang.shortLabel')}</span>
-          <LanguageSwitcher variant="compact" layoutId="lang-vol-sheet" />
-        </div>
         <div className="flex flex-col divide-y divide-[#DDE8DF]">
           <PushToggle />
           {prefs('volunteer').map(({ topic, label, on }) => (

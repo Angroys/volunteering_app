@@ -160,6 +160,28 @@ def test_auto_assign_picks_the_same_people(world, user):
         _as(_claims("Vito", "volunteer"), "select * from public.assign_volunteers(%s)", (f"Auto {TAG}",))
 
 
+def test_auto_assign_leaves_out_started_shifts_and_staff(world, user):
+    _, ada = user("Adaline")
+    _available(world, ada, "00:00", "23:59")
+    _available(world, world["coord_id"], "00:00", "23:59")
+    ev = _event(world, "Started")
+    ahead = _shift(world, ev, "Ahead", "09:00", "10:00", cap=5000)
+    begun = _shift(world, ev, "Begun", "11:00", "12:00", cap=5000)
+    _db("update public.shifts set starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour' where id = %s", (begun,))
+    r = api.post("/organizer/assign", headers=world["org"], json={"event": f"Started {TAG}", "dry_run": True}).json()
+    assert {a["shift_id"] for a in r["assigned"]} == {ahead}
+    names = {a["volunteer_id"]: a["name"] for a in r["assigned"]}
+    assert names[ada] == "Adaline T." and world["coord_id"] not in names and r["no_times"] >= 0
+    assert _db("select count(*) from public.assignments where shift_id = %s", (ahead,)) == [(0,)]  # only a preview
+    pairs = [[a["shift_id"], a["volunteer_id"]] for a in r["assigned"]]
+    body = {"event": f"Started {TAG}", "expected": pairs[1:]}
+    assert api.post("/organizer/assign", headers=world["org"], json=body).status_code == 409
+    assert _db("select count(*) from public.assignments where shift_id = %s", (ahead,)) == [(0,)]
+    assert api.post("/organizer/assign", headers=world["org"], json=body | {"expected": pairs}).json()["count"] == len(pairs)
+    for vid in (ada, world["coord_id"]):  # so they don't take a place in other tests
+        assert api.put(f"/organizer/volunteers/{vid}/availability", headers=world["org"], json=[]).status_code == 200
+
+
 def test_auto_assign_decrypts_once_however_many_shifts(world):
     ev, org = _event(world, "Count"), _claims("Orla", "organizer")
     count = lambda: _decrypts(org, "select * from public.assign_volunteers(%s)", (f"Count {TAG}",))[1]  # noqa: E731

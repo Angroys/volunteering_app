@@ -260,6 +260,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="/coordinator/profile" element={<CoordinatorProfilePage />} />
           <Route path="/coordinator/profile/edit" element={<EditProfilePage role="coordinator" />} />
           <Route path="/coordinator/assigned-shift" element={<AssignedShiftPage />} />
+          <Route path="/coordinator/notifications" element={<NotificationsPage />} />
           <Route path="/coordinator/settings" element={<CoordinatorSettingsPage />} />
 
           {/* Platform Administrator */}
